@@ -1,8 +1,8 @@
 ## lss_trees decision
 
-- synth: ratio 1.004 (0.995–1.018), 1 better, 14 tied, 1 worse over 16 tasks
-- real: ratio 0.998 (0.958–1.036), 1 better, 31 tied, 3 worse over 35 tasks
-- median time ratio 1.22; adopt `lss_trees=True`: False
+- synth: ratio 1.000 (1.000–1.000), 0 better, 16 tied, 0 worse over 16 tasks
+- real: ratio 1.000 (1.000–1.000), 0 better, 35 tied, 0 worse over 35 tasks
+- median time ratio 0.99; adopt `lss_trees=True`: False
 
 ## Held-out mean accuracy of mb.fit
 

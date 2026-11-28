@@ -18,7 +18,7 @@ Geometric-mean CRPS ratio, version 2 over version 1, on tasks complete in both (
 | mboostrs.LSS_select | 1.000 (1.000–1.000) | 0 / 16 / 0 | 0.999 (0.998–1.001) | 1 / 34 / 0 |
 | mboostrs.LSS_select_noncyclic | – | – | – | – |
 | mboostrs.LSS_select_tree | – | – | – | – |
-| mboostrs.fit | 0.957 (0.891–1.000) | 2 / 14 / 0 | 0.984 (0.806–1.313) | 18 / 10 / 6 |
+| mboostrs.fit | 0.973 (0.915–1.013) | 2 / 10 / 4 | 0.703 (0.560–0.856) | 24 / 3 / 7 |
 | mboostrs.fit_lss_trees | – | – | – | – |
 | mboostrs.quantiles | 1.000 (1.000–1.001) | 0 / 16 / 0 | 1.025 (0.977–1.083) | 3 / 22 / 9 |
 | ngboost.normal | 1.000 (1.000–1.000) | 0 / 16 / 0 | 1.000 (0.999–1.001) | 1 / 34 / 0 |

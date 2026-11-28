@@ -2,7 +2,7 @@
 """Verify that the real-data refresh kept its comparison rows unchanged.
 
 Run after ``python benches/refresh_autospec.py --studies realdata``. The
-refresh intentionally remeasures only autospec variants; other methods
+refresh intentionally remeasures only mboostrs methods; other methods
 retain their original results and provenance. This check catches a partial
 or mislabeled assembly before the book consumes it.
 """
@@ -43,16 +43,16 @@ def validate() -> dict[str, int]:
         new_key = (row["data_id"], row["method"], row["seed"])
         if old_key != new_key:
             raise ValueError(f"row {index} changed its dataset, method or seed")
-        if "autospec" in old["method"]:
+        if str(old["method"]).startswith("mboostrs"):
             refreshed_count += 1
-            if row.get("refresh_status") != "current autospec":
-                raise ValueError(f"autospec row {index} is not marked as remeasured")
+            if row.get("refresh_status") != "current mboostrs":
+                raise ValueError(f"mboostrs row {index} is not marked as remeasured")
             identity = row.get("_identity", {})
             if not identity.get("fingerprint") or not identity.get("measured_at"):
-                raise ValueError(f"autospec row {index} lacks job provenance")
+                raise ValueError(f"mboostrs row {index} lacks job provenance")
             status = row.get("_status")
             if status not in {"success", "fit_failure", "crash", "timeout"}:
-                raise ValueError(f"autospec row {index} has invalid status {status!r}")
+                raise ValueError(f"mboostrs row {index} has invalid status {status!r}")
             statuses[status] += 1
         elif row != {**old, "refresh_status": "retained original measurement"}:
             raise ValueError(f"comparison row {index} was changed")
