@@ -1,11 +1,11 @@
-"""Remeasure the autospec rows of the real-data study on the current build.
+"""Remeasure the mboostrs rows of the real-data study on the current build.
 
-The real-data study (``benches/bench_realdata.py``) compares mboostrs's
-autospec workflows with mgcv, EBM, gradient-boosted trees, neural networks and
-penalized linear models on 24 OpenML-CTR23 data sets. Its comparison methods
-take hours to refit and do not change when mboostrs changes, so a refresh
-remeasures only the rows whose method contains ``autospec`` and keeps every
-other row byte for byte, marked ``"retained original measurement"``.
+The real-data study (``benches/bench_realdata.py``) compares mboostrs with
+mgcv, EBM, gradient-boosted trees, neural networks and penalized linear models
+on 24 OpenML-CTR23 data sets. Its comparison methods take hours to refit and do
+not change when mboostrs changes, so a refresh remeasures only the rows whose
+method belongs to mboostrs and keeps every other row byte for byte, marked
+``"retained original measurement"``.
 
     python benches/refresh_autospec.py --studies realdata --workers 8
 
@@ -42,7 +42,7 @@ def refresh_realdata(workers: int) -> None:
     previous = json.loads(OUT.read_text()) if OUT.exists() else {}
     rows = original["results"]
     specs = sorted({(int(r["data_id"]), r["method"], int(r["seed"]))
-                    for r in rows if "autospec" in r["method"]})
+                    for r in rows if str(r["method"]).startswith("mboostrs")})
     for data_id in sorted({spec[0] for spec in specs}):
         bench_realdata.load(data_id)  # download once, before the workers start
     env = dict(os.environ, OMP_NUM_THREADS="1", RAYON_NUM_THREADS="1",
@@ -59,11 +59,11 @@ def refresh_realdata(workers: int) -> None:
         by_key[key] = r
     results = []
     for row in rows:
-        if "autospec" in row["method"]:
+        if str(row["method"]).startswith("mboostrs"):
             new = dict(by_key[(int(row["data_id"]), row["method"], int(row["seed"]))])
             new.setdefault("dataset", row.get("dataset"))
             results.append({**new, "refresh_study": "realdata",
-                            "refresh_status": "current autospec"})
+                            "refresh_status": "current mboostrs"})
         else:
             results.append({**row, "refresh_status": "retained original measurement"})
     protocol = dict(original["protocol"])
@@ -73,7 +73,7 @@ def refresh_realdata(workers: int) -> None:
         "source": SOURCE.name,
         "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
         "rows_remeasured": len(specs),
-        "scope": "all rows whose method contains autospec",
+        "scope": "all rows whose method starts with mboostrs",
         "retained_rows": "original values, timestamps and fingerprints unchanged",
         "timing": "mixed measurement dates; no fixed-workload speed ratio",
     }
@@ -89,7 +89,7 @@ def refresh_realdata(workers: int) -> None:
         "results": results,
     }
     OUT.write_text(json.dumps(document, default=float))
-    print(f"wrote {OUT}: {len(specs)} autospec rows remeasured, "
+    print(f"wrote {OUT}: {len(specs)} mboostrs rows remeasured, "
           f"{len(results) - len(specs)} retained")
 
 
