@@ -1,9 +1,11 @@
 """One (task, seed, arm) run of the competitive study; prints one JSON line.
 
-See PROTOCOL.md. Real tasks (integer ids) come from ../proof/data with a
+See PROTOCOL.md. Real tasks (integer ids) come from ../fit_heldout/data (or
+$HELDOUT_DATA_DIR) with a
 seeded 80/20 split; planted tasks (S*_g) from ./data with fixed rows.
 """
 import json
+import os
 import pathlib
 import sys
 import time
@@ -15,7 +17,10 @@ import polars as pl
 from sklearn.model_selection import train_test_split
 
 HERE = pathlib.Path(__file__).resolve().parent
-REAL = HERE.parent / "fit_heldout" / "data"
+# HELDOUT_DATA_DIR points the same harness at another set of real tables
+# (../fresh_heldout uses it); the default is the 95-table development set.
+REAL = pathlib.Path(os.environ.get("HELDOUT_DATA_DIR", HERE.parent / "fit_heldout" / "data"))
+MANIFESTS = [f for f in ("manifest.json", "manifest_uci.json", "manifest_mb.json") if (REAL / f).exists()]
 tid, seed, arm = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 planted = tid.startswith("S")
 
@@ -26,8 +31,7 @@ if planted:
     known = []
 else:
     did = int(tid)
-    task = {t["id"]: t for f in ("manifest.json", "manifest_uci.json", "manifest_mb.json")
-            for t in json.load(open(REAL / f))["tasks"]}[did]
+    task = {t["id"]: t for f in MANIFESTS for t in json.load(open(REAL / f))["tasks"]}[did]
     frame = pl.read_parquet(REAL / f"{did}.parquet")
     strat = frame["y"].to_numpy() if task["kind"] == "binary" else None
     tr, te = train_test_split(np.arange(frame.height), test_size=0.2, random_state=seed, stratify=strat)

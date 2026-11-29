@@ -1,0 +1,4744 @@
+{
+ "suites": {
+  "99": "OpenML-CC18",
+  "218": "AutoML Benchmark",
+  "269": "AMLB regression",
+  "271": "AMLB classification",
+  "297": "Grinsztajn numerical regression",
+  "299": "Grinsztajn categorical regression",
+  "334": "Grinsztajn categorical classification",
+  "335": "Grinsztajn categorical regression",
+  "336": "Grinsztajn numerical regression",
+  "337": "Grinsztajn numerical classification",
+  "353": "OpenML-CTR23",
+  "379": "TabZilla hard",
+  "457": "TabArena v0.1",
+  "293": "AMLB training datasets"
+ },
+ "selected": [
+  {
+   "id": 470,
+   "name": "profb",
+   "n": 672,
+   "p": 9,
+   "suites": [
+    "293",
+    "379"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 1049,
+   "name": "pc4",
+   "n": 1458,
+   "p": 37,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 1050,
+   "name": "pc3",
+   "n": 1563,
+   "p": 37,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 1486,
+   "name": "nomao",
+   "n": 34465,
+   "p": 118,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 23381,
+   "name": "dresses-sales",
+   "n": 500,
+   "p": 12,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 23517,
+   "name": "numerai28.6",
+   "n": 96320,
+   "p": 21,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 40536,
+   "name": "SpeedDating",
+   "n": 8378,
+   "p": 120,
+   "suites": [
+    "293",
+    "379"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 41143,
+   "name": "jasmine",
+   "n": 2984,
+   "p": 144,
+   "suites": [
+    "218",
+    "271",
+    "379"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 41144,
+   "name": "madeline",
+   "n": 3140,
+   "p": 259,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 41146,
+   "name": "sylvine",
+   "n": 5124,
+   "p": 20,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 41156,
+   "name": "ada",
+   "n": 4147,
+   "p": 48,
+   "suites": [
+    "271"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 42733,
+   "name": "Click_prediction_small",
+   "n": 39948,
+   "p": 11,
+   "suites": [
+    "271"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 42742,
+   "name": "porto-seguro",
+   "n": 595212,
+   "p": 57,
+   "suites": [
+    "271"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 44128,
+   "name": "MiniBooNE",
+   "n": 72998,
+   "p": 50,
+   "suites": [
+    "337"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 44157,
+   "name": "eye_movements",
+   "n": 7608,
+   "p": 23,
+   "suites": [
+    "334"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 45019,
+   "name": "Bioresponse",
+   "n": 3434,
+   "p": 419,
+   "suites": [
+    "337"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 45021,
+   "name": "jannis",
+   "n": 57580,
+   "p": 54,
+   "suites": [
+    "337"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 45038,
+   "name": "road-safety",
+   "n": 111762,
+   "p": 32,
+   "suites": [
+    "334"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 45039,
+   "name": "compas-two-years",
+   "n": 4966,
+   "p": 11,
+   "suites": [
+    "334"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46905,
+   "name": "Amazon_employee_access",
+   "n": 32769,
+   "p": 9,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46911,
+   "name": "Bank_Customer_Churn",
+   "n": 10000,
+   "p": 10,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46916,
+   "name": "coil2000_insurance_policies",
+   "n": 9822,
+   "p": 85,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46920,
+   "name": "customer_satisfaction_in_airline",
+   "n": 129880,
+   "p": 21,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46924,
+   "name": "E-CommereShippingData",
+   "n": 10999,
+   "p": 10,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46927,
+   "name": "Fitness_Club",
+   "n": 1500,
+   "p": 6,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46929,
+   "name": "GiveMeSomeCredit",
+   "n": 150000,
+   "p": 10,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46930,
+   "name": "hazelnut-spread-contaminant-detection",
+   "n": 2400,
+   "p": 30,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46935,
+   "name": "HR_Analytics_Job_Change_of_Data_Scientists",
+   "n": 19158,
+   "p": 12,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46938,
+   "name": "Is-this-a-good-customer",
+   "n": 1723,
+   "p": 13,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46939,
+   "name": "kddcup09_appetency",
+   "n": 50000,
+   "p": 212,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46952,
+   "name": "qsar-biodeg",
+   "n": 1054,
+   "p": 41,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46956,
+   "name": "seismic-bumps",
+   "n": 2584,
+   "p": 15,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 46979,
+   "name": "jm1",
+   "n": 10885,
+   "p": 21,
+   "suites": [
+    "457"
+   ],
+   "kind": "binary"
+  },
+  {
+   "id": 4549,
+   "name": "Buzzinsocialmedia_Twitter",
+   "n": 583250,
+   "p": 77,
+   "suites": [
+    "269"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 41980,
+   "name": "SAT11-HAND-runtime-regression",
+   "n": 4440,
+   "p": 116,
+   "suites": [
+    "269"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 42705,
+   "name": "Yolanda",
+   "n": 400000,
+   "p": 100,
+   "suites": [
+    "269"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 43071,
+   "name": "MIP-2016-regression",
+   "n": 1090,
+   "p": 144,
+   "suites": [
+    "269"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44055,
+   "name": "analcatdata_supreme",
+   "n": 4052,
+   "p": 7,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44056,
+   "name": "visualizing_soil",
+   "n": 8641,
+   "p": 4,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44057,
+   "name": "black_friday",
+   "n": 166821,
+   "p": 9,
+   "suites": [
+    "299"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44061,
+   "name": "Mercedes_Benz_Greener_Manufacturing",
+   "n": 4209,
+   "p": 359,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44068,
+   "name": "particulate-matter-ukair-2017",
+   "n": 394299,
+   "p": 6,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44133,
+   "name": "pol",
+   "n": 15000,
+   "p": 26,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44134,
+   "name": "elevators",
+   "n": 16599,
+   "p": 16,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44137,
+   "name": "Ailerons",
+   "n": 13750,
+   "p": 33,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44143,
+   "name": "nyc-taxi-green-dec-2016",
+   "n": 581835,
+   "p": 9,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 44144,
+   "name": "house_sales",
+   "n": 21613,
+   "p": 15,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 45032,
+   "name": "yprop_4_1",
+   "n": 8885,
+   "p": 42,
+   "suites": [
+    "336"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 45041,
+   "name": "topo_2_1",
+   "n": 8885,
+   "p": 255,
+   "suites": [
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 45043,
+   "name": "seattlecrime6",
+   "n": 52031,
+   "p": 4,
+   "suites": [
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 45046,
+   "name": "Allstate_Claims_Severity",
+   "n": 188318,
+   "p": 124,
+   "suites": [
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 45047,
+   "name": "Airlines_DepDelay_1M",
+   "n": 1000000,
+   "p": 5,
+   "suites": [
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 45048,
+   "name": "medical_charges",
+   "n": 163065,
+   "p": 3,
+   "suites": [
+    "335"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 46907,
+   "name": "Another-Dataset-on-used-Fiat-500",
+   "n": 1538,
+   "p": 7,
+   "suites": [
+    "457"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 46928,
+   "name": "Food_Delivery_Time",
+   "n": 45451,
+   "p": 9,
+   "suites": [
+    "457"
+   ],
+   "kind": "regression"
+  },
+  {
+   "id": 46931,
+   "name": "healthcare_insurance_expenses",
+   "n": 1338,
+   "p": 6,
+   "suites": [
+    "457"
+   ],
+   "kind": "regression"
+  }
+ ],
+ "excluded": [
+  {
+   "id": 2,
+   "name": "anneal",
+   "n": 898,
+   "p": 38,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 3,
+   "name": "kr-vs-kp",
+   "n": 3196,
+   "p": 36,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "same data as a used table: uci:Chess (King-Rook vs. King-Pawn)"
+  },
+  {
+   "id": 6,
+   "name": "letter",
+   "n": 20000,
+   "p": 16,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 7,
+   "name": "audiology",
+   "n": 226,
+   "p": 69,
+   "suites": [
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 10,
+   "name": "lymph",
+   "n": 148,
+   "p": 18,
+   "suites": [
+    "379"
+   ],
+   "reason": "name in repo; id in repo"
+  },
+  {
+   "id": 11,
+   "name": "balance-scale",
+   "n": 625,
+   "p": 4,
+   "suites": [
+    "293",
+    "379",
+    "99"
+   ],
+   "reason": "name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 12,
+   "name": "mfeat-factors",
+   "n": 2000,
+   "p": 216,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "id in repo"
+  },
+  {
+   "id": 14,
+   "name": "mfeat-fourier",
+   "n": 2000,
+   "p": 76,
+   "suites": [
+    "379",
+    "99"
+   ],
+   "reason": "id in repo"
+  },
+  {
+   "id": 15,
+   "name": "breast-w",
+   "n": 699,
+   "p": 9,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "same data as a used table: uci:Breast Cancer Wisconsin (Original)"
+  },
+  {
+   "id": 16,
+   "name": "mfeat-karhunen",
+   "n": 2000,
+   "p": 64,
+   "suites": [
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 18,
+   "name": "mfeat-morphological",
+   "n": 2000,
+   "p": 6,
+   "suites": [
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 22,
+   "name": "mfeat-zernike",
+   "n": 2000,
+   "p": 47,
+   "suites": [
+    "379",
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 23,
+   "name": "cmc",
+   "n": 1473,
+   "p": 9,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 24,
+   "name": "mushroom",
+   "n": 8124,
+   "p": 22,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 25,
+   "name": "colic",
+   "n": 368,
+   "p": 26,
+   "suites": [
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 26,
+   "name": "nursery",
+   "n": 12960,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 28,
+   "name": "optdigits",
+   "n": 5620,
+   "p": 64,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 29,
+   "name": "credit-approval",
+   "n": 690,
+   "p": 15,
+   "suites": [
+    "379",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 30,
+   "name": "page-blocks",
+   "n": 5473,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo; id in repo"
+  },
+  {
+   "id": 31,
+   "name": "credit-g",
+   "n": 1000,
+   "p": 20,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 32,
+   "name": "pendigits",
+   "n": 10992,
+   "p": 16,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id in repo"
+  },
+  {
+   "id": 37,
+   "name": "diabetes",
+   "n": 768,
+   "p": 8,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 38,
+   "name": "sick",
+   "n": 3772,
+   "p": 29,
+   "suites": [
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 42,
+   "name": "soybean",
+   "n": 683,
+   "p": 35,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo; id in repo"
+  },
+  {
+   "id": 44,
+   "name": "spambase",
+   "n": 4601,
+   "p": 57,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46,
+   "name": "splice",
+   "n": 3190,
+   "p": 60,
+   "suites": [
+    "293",
+    "379",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 50,
+   "name": "tic-tac-toe",
+   "n": 958,
+   "p": 9,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in repo; id in repo"
+  },
+  {
+   "id": 51,
+   "name": "heart-h",
+   "n": 294,
+   "p": 13,
+   "suites": [
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 54,
+   "name": "vehicle",
+   "n": 846,
+   "p": 18,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 57,
+   "name": "hypothyroid",
+   "n": 3772,
+   "p": 29,
+   "suites": [
+    "293"
+   ],
+   "reason": "4 classes"
+  },
+  {
+   "id": 60,
+   "name": "waveform-5000",
+   "n": 5000,
+   "p": 40,
+   "suites": [
+    "293"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 151,
+   "name": "electricity",
+   "n": 45312,
+   "p": 8,
+   "suites": [
+    "293",
+    "379",
+    "99"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 155,
+   "name": "pokerhand",
+   "n": 829201,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 181,
+   "name": "yeast",
+   "n": 1484,
+   "p": 8,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 182,
+   "name": "satimage",
+   "n": 6430,
+   "p": 36,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "6 classes"
+  },
+  {
+   "id": 183,
+   "name": "abalone",
+   "n": 4177,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 184,
+   "name": "kropt",
+   "n": 28056,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 185,
+   "name": "baseball",
+   "n": 1340,
+   "p": 16,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 188,
+   "name": "eucalyptus",
+   "n": 736,
+   "p": 19,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 201,
+   "name": "pol",
+   "n": 15000,
+   "p": 48,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 44133 (regression)"
+  },
+  {
+   "id": 216,
+   "name": "elevators",
+   "n": 16599,
+   "p": 18,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 44134 (regression)"
+  },
+  {
+   "id": 279,
+   "name": "meta_stream_intervals.arff",
+   "n": 45164,
+   "p": 74,
+   "suites": [
+    "293"
+   ],
+   "reason": "11 classes"
+  },
+  {
+   "id": 287,
+   "name": "wine_quality",
+   "n": 6497,
+   "p": 11,
+   "suites": [
+    "269"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 300,
+   "name": "isolet",
+   "n": 7797,
+   "p": 617,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 307,
+   "name": "vowel",
+   "n": 990,
+   "p": 12,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 310,
+   "name": "mammography",
+   "n": 11183,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 311,
+   "name": "oil_spill",
+   "n": 937,
+   "p": 49,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 333,
+   "name": "monks-problems-1",
+   "n": 556,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 334,
+   "name": "monks-problems-2",
+   "n": 601,
+   "p": 6,
+   "suites": [
+    "293",
+    "379"
+   ],
+   "reason": "same data as a used table: uci:MONK's Problems"
+  },
+  {
+   "id": 335,
+   "name": "monks-problems-3",
+   "n": 554,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 375,
+   "name": "JapaneseVowels",
+   "n": 9961,
+   "p": 14,
+   "suites": [
+    "293"
+   ],
+   "reason": "9 classes"
+  },
+  {
+   "id": 377,
+   "name": "synthetic_control",
+   "n": 600,
+   "p": 60,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 416,
+   "name": "yprop_4_1",
+   "n": 8885,
+   "p": 251,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 45032 (regression)"
+  },
+  {
+   "id": 422,
+   "name": "topo_2_1",
+   "n": 8885,
+   "p": 266,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 45041 (regression)"
+  },
+  {
+   "id": 451,
+   "name": "irish",
+   "n": 500,
+   "p": 5,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 458,
+   "name": "analcatdata_authorship",
+   "n": 841,
+   "p": 70,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "4 classes"
+  },
+  {
+   "id": 469,
+   "name": "analcatdata_dmft",
+   "n": 797,
+   "p": 4,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "6 classes"
+  },
+  {
+   "id": 505,
+   "name": "tecator",
+   "n": 240,
+   "p": 124,
+   "suites": [
+    "269"
+   ],
+   "reason": "rows outside 500..1,000,000"
+  },
+  {
+   "id": 507,
+   "name": "space_ga",
+   "n": 3107,
+   "p": 6,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 531,
+   "name": "boston",
+   "n": 506,
+   "p": 13,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 541,
+   "name": "socmob",
+   "n": 1156,
+   "p": 5,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 546,
+   "name": "sensory",
+   "n": 576,
+   "p": 11,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 550,
+   "name": "quake",
+   "n": 2178,
+   "p": 3,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 554,
+   "name": "mnist_784",
+   "n": 70000,
+   "p": 784,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 574,
+   "name": "house_16H",
+   "n": 22784,
+   "p": 16,
+   "suites": [
+    "269"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 715,
+   "name": "fri_c3_1000_25",
+   "n": 1000,
+   "p": 25,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 717,
+   "name": "rmftsa_ladata",
+   "n": 508,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 722,
+   "name": "pol",
+   "n": 15000,
+   "p": 48,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 725,
+   "name": "bank8FM",
+   "n": 8192,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 727,
+   "name": "2dplanes",
+   "n": 40768,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 728,
+   "name": "analcatdata_supreme",
+   "n": 4052,
+   "p": 7,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 734,
+   "name": "ailerons",
+   "n": 13750,
+   "p": 40,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 735,
+   "name": "cpu_small",
+   "n": 8192,
+   "p": 12,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 737,
+   "name": "space_ga",
+   "n": 3107,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 740,
+   "name": "fri_c3_1000_10",
+   "n": 1000,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 742,
+   "name": "fri_c4_500_100",
+   "n": 500,
+   "p": 100,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 750,
+   "name": "pm10",
+   "n": 500,
+   "p": 7,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 752,
+   "name": "puma32H",
+   "n": 8192,
+   "p": 32,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 757,
+   "name": "meta",
+   "n": 528,
+   "p": 21,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 761,
+   "name": "cpu_act",
+   "n": 8192,
+   "p": 21,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 770,
+   "name": "strikes",
+   "n": 625,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 772,
+   "name": "quake",
+   "n": 2178,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 799,
+   "name": "fri_c0_1000_5",
+   "n": 1000,
+   "p": 5,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 802,
+   "name": "pbcseq",
+   "n": 1945,
+   "p": 18,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 803,
+   "name": "delta_ailerons",
+   "n": 7129,
+   "p": 5,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 807,
+   "name": "kin8nm",
+   "n": 8192,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 816,
+   "name": "puma8NH",
+   "n": 8192,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 819,
+   "name": "delta_elevators",
+   "n": 9517,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 821,
+   "name": "house_16H",
+   "n": 22784,
+   "p": 16,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 823,
+   "name": "houses",
+   "n": 20640,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 825,
+   "name": "boston_corrected",
+   "n": 506,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 826,
+   "name": "sensory",
+   "n": 576,
+   "p": 11,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 833,
+   "name": "bank32nh",
+   "n": 8192,
+   "p": 32,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 837,
+   "name": "fri_c1_1000_50",
+   "n": 1000,
+   "p": 50,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 839,
+   "name": "kdd_el_nino-small",
+   "n": 782,
+   "p": 8,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 841,
+   "name": "stock",
+   "n": 950,
+   "p": 9,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 846,
+   "name": "elevators",
+   "n": 16599,
+   "p": 18,
+   "suites": [
+    "293",
+    "379"
+   ],
+   "reason": "duplicate name; kept 44134 (regression)"
+  },
+  {
+   "id": 847,
+   "name": "wind",
+   "n": 6574,
+   "p": 14,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 871,
+   "name": "pollen",
+   "n": 3848,
+   "p": 5,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 881,
+   "name": "mv",
+   "n": 40768,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 884,
+   "name": "fri_c0_500_5",
+   "n": 500,
+   "p": 5,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 886,
+   "name": "no2",
+   "n": 500,
+   "p": 7,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 897,
+   "name": "colleges_aaup",
+   "n": 1161,
+   "p": 15,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 901,
+   "name": "fried",
+   "n": 40768,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 903,
+   "name": "fri_c2_1000_25",
+   "n": 1000,
+   "p": 25,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 920,
+   "name": "fri_c2_500_50",
+   "n": 500,
+   "p": 50,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 923,
+   "name": "visualizing_soil",
+   "n": 8641,
+   "p": 4,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 930,
+   "name": "colleges_usnews",
+   "n": 1302,
+   "p": 33,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 934,
+   "name": "socmob",
+   "n": 1156,
+   "p": 5,
+   "suites": [
+    "293",
+    "379"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 936,
+   "name": "fri_c3_500_10",
+   "n": 500,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 937,
+   "name": "fri_c3_500_50",
+   "n": 500,
+   "p": 50,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 940,
+   "name": "water-treatment",
+   "n": 527,
+   "p": 36,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 947,
+   "name": "arsenic-male-bladder",
+   "n": 559,
+   "p": 4,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 949,
+   "name": "arsenic-female-bladder",
+   "n": 559,
+   "p": 4,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 950,
+   "name": "arsenic-female-lung",
+   "n": 559,
+   "p": 4,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 951,
+   "name": "arsenic-male-lung",
+   "n": 559,
+   "p": 4,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 981,
+   "name": "kdd_internet_usage",
+   "n": 10108,
+   "p": 68,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 1039,
+   "name": "hiva_agnostic",
+   "n": 4229,
+   "p": 1617,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1044,
+   "name": "eye_movements",
+   "n": 10936,
+   "p": 27,
+   "suites": [
+    "293"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 1046,
+   "name": "mozilla4",
+   "n": 15545,
+   "p": 5,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 1053,
+   "name": "jm1",
+   "n": 10885,
+   "p": 21,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "duplicate name; kept 46979 (binary)"
+  },
+  {
+   "id": 1056,
+   "name": "mc1",
+   "n": 9466,
+   "p": 38,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 1063,
+   "name": "kc2",
+   "n": 522,
+   "p": 21,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; id in repo"
+  },
+  {
+   "id": 1067,
+   "name": "kc1",
+   "n": 2109,
+   "p": 21,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "reason": "id seen; id in repo"
+  },
+  {
+   "id": 1068,
+   "name": "pc1",
+   "n": 1109,
+   "p": 21,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; id in repo"
+  },
+  {
+   "id": 1069,
+   "name": "pc2",
+   "n": 5589,
+   "p": 36,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 1111,
+   "name": "KDDCup09_appetency",
+   "n": 50000,
+   "p": 230,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "duplicate name; kept 46939 (binary)"
+  },
+  {
+   "id": 1116,
+   "name": "musk",
+   "n": 6598,
+   "p": 167,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1120,
+   "name": "MagicTelescope",
+   "n": 19020,
+   "p": 11,
+   "suites": [
+    "293"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 1128,
+   "name": "OVA_Breast",
+   "n": 1545,
+   "p": 10935,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1130,
+   "name": "OVA_Lung",
+   "n": 1545,
+   "p": 10935,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1134,
+   "name": "OVA_Kidney",
+   "n": 1545,
+   "p": 10935,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1142,
+   "name": "OVA_Endometrium",
+   "n": 1545,
+   "p": 10935,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1146,
+   "name": "OVA_Prostate",
+   "n": 1545,
+   "p": 10936,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1161,
+   "name": "OVA_Colon",
+   "n": 1545,
+   "p": 10935,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1166,
+   "name": "OVA_Ovary",
+   "n": 1545,
+   "p": 10935,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 1169,
+   "name": "airlines",
+   "n": 539383,
+   "p": 7,
+   "suites": [
+    "218",
+    "271",
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1233,
+   "name": "eating",
+   "n": 945,
+   "p": 6373,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1457,
+   "name": "amazon-commerce-reviews",
+   "n": 1500,
+   "p": 10000,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "50 classes"
+  },
+  {
+   "id": 1459,
+   "name": "artificial-characters",
+   "n": 10218,
+   "p": 7,
+   "suites": [
+    "293",
+    "379"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 1461,
+   "name": "bank-marketing",
+   "n": 45211,
+   "p": 16,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 1462,
+   "name": "banknote-authentication",
+   "n": 1372,
+   "p": 4,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 1464,
+   "name": "blood-transfusion-service-center",
+   "n": 748,
+   "p": 4,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 1466,
+   "name": "cardiotocography",
+   "n": 2126,
+   "p": 35,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 1468,
+   "name": "cnae-9",
+   "n": 1080,
+   "p": 856,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "reason": "9 classes"
+  },
+  {
+   "id": 1471,
+   "name": "eeg-eye-state",
+   "n": 14980,
+   "p": 14,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 1475,
+   "name": "first-order-theorem-proving",
+   "n": 6118,
+   "p": 51,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "6 classes"
+  },
+  {
+   "id": 1478,
+   "name": "har",
+   "n": 10299,
+   "p": 561,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "6 classes"
+  },
+  {
+   "id": 1479,
+   "name": "hill-valley",
+   "n": 1212,
+   "p": 100,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 1480,
+   "name": "ilpd",
+   "n": 583,
+   "p": 10,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 1481,
+   "name": "kr-vs-k",
+   "n": 28056,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "18 classes"
+  },
+  {
+   "id": 1483,
+   "name": "ldpa",
+   "n": 164860,
+   "p": 7,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1485,
+   "name": "madelon",
+   "n": 2600,
+   "p": 500,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1487,
+   "name": "ozone-level-8hr",
+   "n": 2534,
+   "p": 72,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "same data as a used table: uci:Ozone Level Detection"
+  },
+  {
+   "id": 1489,
+   "name": "phoneme",
+   "n": 5404,
+   "p": 5,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 1491,
+   "name": "one-hundred-plants-margin",
+   "n": 1600,
+   "p": 64,
+   "suites": [
+    "293"
+   ],
+   "reason": "100 classes"
+  },
+  {
+   "id": 1493,
+   "name": "one-hundred-plants-texture",
+   "n": 1599,
+   "p": 64,
+   "suites": [
+    "379"
+   ],
+   "reason": "100 classes"
+  },
+  {
+   "id": 1494,
+   "name": "qsar-biodeg",
+   "n": 1055,
+   "p": 41,
+   "suites": [
+    "271",
+    "293",
+    "379",
+    "99"
+   ],
+   "reason": "id seen"
+  },
+  {
+   "id": 1496,
+   "name": "ringnorm",
+   "n": 7400,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1497,
+   "name": "wall-robot-navigation",
+   "n": 5456,
+   "p": 24,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "4 classes"
+  },
+  {
+   "id": 1501,
+   "name": "semeion",
+   "n": 1593,
+   "p": 256,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 1502,
+   "name": "skin-segmentation",
+   "n": 245057,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 1503,
+   "name": "spoken-arabic-digit",
+   "n": 263256,
+   "p": 14,
+   "suites": [
+    "293"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 1504,
+   "name": "steel-plates-fault",
+   "n": 1941,
+   "p": 33,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1507,
+   "name": "twonorm",
+   "n": 7400,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 1509,
+   "name": "walking-activity",
+   "n": 149332,
+   "p": 4,
+   "suites": [
+    "293"
+   ],
+   "reason": "22 classes"
+  },
+  {
+   "id": 1510,
+   "name": "wdbc",
+   "n": 569,
+   "p": 30,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 1515,
+   "name": "micro-mass",
+   "n": 571,
+   "p": 1300,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "20 classes"
+  },
+  {
+   "id": 1528,
+   "name": "volcanoes-a2",
+   "n": 1623,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1529,
+   "name": "volcanoes-a3",
+   "n": 1521,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1530,
+   "name": "volcanoes-a4",
+   "n": 1515,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1531,
+   "name": "volcanoes-b1",
+   "n": 10176,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1532,
+   "name": "volcanoes-b2",
+   "n": 10668,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1535,
+   "name": "volcanoes-b5",
+   "n": 9989,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1536,
+   "name": "volcanoes-b6",
+   "n": 10130,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1538,
+   "name": "volcanoes-d1",
+   "n": 8753,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1541,
+   "name": "volcanoes-d4",
+   "n": 8654,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1542,
+   "name": "volcanoes-e1",
+   "n": 1183,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1547,
+   "name": "autoUniv-au1-1000",
+   "n": 1000,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 1549,
+   "name": "autoUniv-au6-750",
+   "n": 750,
+   "p": 40,
+   "suites": [
+    "293"
+   ],
+   "reason": "8 classes"
+  },
+  {
+   "id": 1552,
+   "name": "autoUniv-au7-1100",
+   "n": 1100,
+   "p": 12,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 1553,
+   "name": "autoUniv-au7-700",
+   "n": 700,
+   "p": 12,
+   "suites": [
+    "293"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 1567,
+   "name": "poker-hand",
+   "n": 1025009,
+   "p": 10,
+   "suites": [
+    "379"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 1590,
+   "name": "adult",
+   "n": 48842,
+   "p": 14,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 1596,
+   "name": "covertype",
+   "n": 581012,
+   "p": 54,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 3050,
+   "name": "QSAR-TID-11",
+   "n": 5742,
+   "p": 1025,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 3277,
+   "name": "QSAR-TID-10980",
+   "n": 5766,
+   "p": 1025,
+   "suites": [
+    "269"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 4134,
+   "name": "Bioresponse",
+   "n": 3751,
+   "p": 1776,
+   "suites": [
+    "271",
+    "293",
+    "379",
+    "99"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 4135,
+   "name": "Amazon_employee_access",
+   "n": 32769,
+   "p": 9,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "duplicate name; kept 46905 (binary)"
+  },
+  {
+   "id": 4534,
+   "name": "PhishingWebsites",
+   "n": 11055,
+   "p": 30,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 4538,
+   "name": "GesturePhaseSegmentationProcessed",
+   "n": 9873,
+   "p": 32,
+   "suites": [
+    "271",
+    "293",
+    "379",
+    "99"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 4541,
+   "name": "Diabetes130US",
+   "n": 101766,
+   "p": 49,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 4552,
+   "name": "BachChoralHarmony",
+   "n": 5665,
+   "p": 16,
+   "suites": [
+    "293"
+   ],
+   "reason": "102 classes"
+  },
+  {
+   "id": 6332,
+   "name": "cylinder-bands",
+   "n": 540,
+   "p": 39,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 23380,
+   "name": "cjs",
+   "n": 2796,
+   "p": 34,
+   "suites": [
+    "293"
+   ],
+   "reason": "6 classes"
+  },
+  {
+   "id": 23512,
+   "name": "higgs",
+   "n": 98050,
+   "p": 28,
+   "suites": [
+    "218",
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40496,
+   "name": "LED-display-domain-7digit",
+   "n": 500,
+   "p": 7,
+   "suites": [
+    "293"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 40498,
+   "name": "wine-quality-white",
+   "n": 4898,
+   "p": 11,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40499,
+   "name": "texture",
+   "n": 5500,
+   "p": 40,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40645,
+   "name": "GAMETES_Epistasis_2-Way_1000atts_0.4H_EDM-1_EDM-1_1",
+   "n": 1600,
+   "p": 1000,
+   "suites": [
+    "293"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 40646,
+   "name": "GAMETES_Epistasis_2-Way_20atts_0.1H_EDM-1_1",
+   "n": 1600,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40647,
+   "name": "GAMETES_Epistasis_2-Way_20atts_0.4H_EDM-1_1",
+   "n": 1600,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40648,
+   "name": "GAMETES_Epistasis_3-Way_20atts_0.2H_EDM-1_1",
+   "n": 1600,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40649,
+   "name": "GAMETES_Heterogeneity_20atts_1600_Het_0.4_0.2_50_EDM-2_001",
+   "n": 1600,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40650,
+   "name": "GAMETES_Heterogeneity_20atts_1600_Het_0.4_0.2_75_EDM-2_001",
+   "n": 1600,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40668,
+   "name": "connect-4",
+   "n": 67557,
+   "p": 42,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 40670,
+   "name": "dna",
+   "n": 3186,
+   "p": 180,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 40672,
+   "name": "fars",
+   "n": 100968,
+   "p": 29,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40677,
+   "name": "led24",
+   "n": 3200,
+   "p": 24,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40680,
+   "name": "mofn-3-7-10",
+   "n": 1324,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40685,
+   "name": "shuttle",
+   "n": 58000,
+   "p": 9,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40691,
+   "name": "wine-quality-red",
+   "n": 1599,
+   "p": 11,
+   "suites": [
+    "293"
+   ],
+   "reason": "6 classes"
+  },
+  {
+   "id": 40693,
+   "name": "xd6",
+   "n": 973,
+   "p": 9,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40701,
+   "name": "churn",
+   "n": 5000,
+   "p": 20,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 40704,
+   "name": "Titanic",
+   "n": 2201,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40705,
+   "name": "tokyo1",
+   "n": 959,
+   "p": 44,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40706,
+   "name": "parity5_plus_5",
+   "n": 1124,
+   "p": 10,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40900,
+   "name": "Satellite",
+   "n": 5100,
+   "p": 36,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40922,
+   "name": "Run_or_walk_information",
+   "n": 88588,
+   "p": 6,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 40923,
+   "name": "Devnagari-Script",
+   "n": 92000,
+   "p": 1024,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "46 classes"
+  },
+  {
+   "id": 40927,
+   "name": "CIFAR_10",
+   "n": 60000,
+   "p": 3072,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 40966,
+   "name": "MiceProtein",
+   "n": 1080,
+   "p": 81,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "name in repo; id in repo"
+  },
+  {
+   "id": 40971,
+   "name": "collins",
+   "n": 1000,
+   "p": 23,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40975,
+   "name": "car",
+   "n": 1728,
+   "p": 6,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "4 classes"
+  },
+  {
+   "id": 40978,
+   "name": "Internet-Advertisements",
+   "n": 3279,
+   "p": 1558,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 40979,
+   "name": "mfeat-pixel",
+   "n": 2000,
+   "p": 240,
+   "suites": [
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 40981,
+   "name": "Australian",
+   "n": 690,
+   "p": 14,
+   "suites": [
+    "218",
+    "271",
+    "379"
+   ],
+   "reason": "name in repo; id in repo"
+  },
+  {
+   "id": 40982,
+   "name": "steel-plates-fault",
+   "n": 1941,
+   "p": 27,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40983,
+   "name": "wilt",
+   "n": 4839,
+   "p": 5,
+   "suites": [
+    "271",
+    "293",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40984,
+   "name": "segment",
+   "n": 2310,
+   "p": 19,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 40985,
+   "name": "tamilnadu-electricity",
+   "n": 45781,
+   "p": 3,
+   "suites": [
+    "293"
+   ],
+   "reason": "20 classes"
+  },
+  {
+   "id": 40994,
+   "name": "climate-model-simulation-crashes",
+   "n": 540,
+   "p": 20,
+   "suites": [
+    "293",
+    "99"
+   ],
+   "reason": "same data as a used table: climate-model-crashes (1467, bench_realclass)"
+  },
+  {
+   "id": 40996,
+   "name": "Fashion-MNIST",
+   "n": 70000,
+   "p": 784,
+   "suites": [
+    "218",
+    "271",
+    "99"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 41021,
+   "name": "Moneyball",
+   "n": 1232,
+   "p": 14,
+   "suites": [
+    "269",
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 41027,
+   "name": "jungle_chess_2pcs_raw_endgame_complete",
+   "n": 44819,
+   "p": 6,
+   "suites": [
+    "218",
+    "271",
+    "379",
+    "99"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 41082,
+   "name": "USPS",
+   "n": 9298,
+   "p": 256,
+   "suites": [
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41084,
+   "name": "UMIST_Faces_Cropped",
+   "n": 575,
+   "p": 10304,
+   "suites": [
+    "293"
+   ],
+   "reason": "20 classes"
+  },
+  {
+   "id": 41138,
+   "name": "APSFailure",
+   "n": 76000,
+   "p": 170,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41142,
+   "name": "christine",
+   "n": 5418,
+   "p": 1636,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41145,
+   "name": "philippine",
+   "n": 5832,
+   "p": 308,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41147,
+   "name": "albert",
+   "n": 425240,
+   "p": 78,
+   "suites": [
+    "218",
+    "271",
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41150,
+   "name": "MiniBooNE",
+   "n": 130064,
+   "p": 50,
+   "suites": [
+    "218",
+    "271",
+    "379"
+   ],
+   "reason": "duplicate name; kept 44128 (binary)"
+  },
+  {
+   "id": 41157,
+   "name": "arcene",
+   "n": 100,
+   "p": 10000,
+   "suites": [
+    "271"
+   ],
+   "reason": "rows outside 500..1,000,000"
+  },
+  {
+   "id": 41158,
+   "name": "gina",
+   "n": 3153,
+   "p": 970,
+   "suites": [
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41159,
+   "name": "guillermo",
+   "n": 20000,
+   "p": 4296,
+   "suites": [
+    "218",
+    "271",
+    "379"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41160,
+   "name": "rl",
+   "n": 31406,
+   "p": 22,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 41161,
+   "name": "riccardo",
+   "n": 20000,
+   "p": 4296,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41162,
+   "name": "kick",
+   "n": 72983,
+   "p": 32,
+   "suites": [
+    "271",
+    "293"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41163,
+   "name": "dilbert",
+   "n": 10000,
+   "p": 2000,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41164,
+   "name": "fabert",
+   "n": 8237,
+   "p": 800,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41165,
+   "name": "robert",
+   "n": 10000,
+   "p": 7200,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41166,
+   "name": "volkert",
+   "n": 58310,
+   "p": 180,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 41167,
+   "name": "dionis",
+   "n": 416188,
+   "p": 60,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "355 classes"
+  },
+  {
+   "id": 41168,
+   "name": "jannis",
+   "n": 83733,
+   "p": 54,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "4 classes"
+  },
+  {
+   "id": 41169,
+   "name": "helena",
+   "n": 65196,
+   "p": 27,
+   "suites": [
+    "218",
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 41540,
+   "name": "black_friday",
+   "n": 166821,
+   "p": 9,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 44057 (regression)"
+  },
+  {
+   "id": 41671,
+   "name": "microaggregation2",
+   "n": 20000,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "5 classes"
+  },
+  {
+   "id": 41972,
+   "name": "Indian_pines",
+   "n": 9144,
+   "p": 220,
+   "suites": [
+    "293"
+   ],
+   "reason": "8 classes"
+  },
+  {
+   "id": 41982,
+   "name": "Kuzushiji-MNIST",
+   "n": 70000,
+   "p": 784,
+   "suites": [
+    "293"
+   ],
+   "reason": "10 classes"
+  },
+  {
+   "id": 41986,
+   "name": "GTSRB-HOG01",
+   "n": 51839,
+   "p": 1568,
+   "suites": [
+    "293"
+   ],
+   "reason": "43 classes"
+  },
+  {
+   "id": 41988,
+   "name": "GTSRB-HOG02",
+   "n": 51839,
+   "p": 1568,
+   "suites": [
+    "293"
+   ],
+   "reason": "43 classes"
+  },
+  {
+   "id": 41989,
+   "name": "GTSRB-HOG03",
+   "n": 51839,
+   "p": 2916,
+   "suites": [
+    "293"
+   ],
+   "reason": "43 classes"
+  },
+  {
+   "id": 41990,
+   "name": "GTSRB-HueHist",
+   "n": 51839,
+   "p": 256,
+   "suites": [
+    "293"
+   ],
+   "reason": "43 classes"
+  },
+  {
+   "id": 41991,
+   "name": "Kuzushiji-49",
+   "n": 270912,
+   "p": 784,
+   "suites": [
+    "293"
+   ],
+   "reason": "49 classes"
+  },
+  {
+   "id": 42193,
+   "name": "compas-two-years",
+   "n": 5278,
+   "p": 13,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 42206,
+   "name": "porto-seguro",
+   "n": 595212,
+   "p": 37,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 42225,
+   "name": "diamonds",
+   "n": 53940,
+   "p": 9,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 42343,
+   "name": "KDD98",
+   "n": 82318,
+   "p": 477,
+   "suites": [
+    "293"
+   ],
+   "reason": "only in AMLB training datasets (many artificial binarizations)"
+  },
+  {
+   "id": 42345,
+   "name": "Traffic_violations",
+   "n": 70340,
+   "p": 20,
+   "suites": [
+    "293"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 42563,
+   "name": "house_prices_nominal",
+   "n": 1460,
+   "p": 79,
+   "suites": [
+    "269"
+   ],
+   "reason": "same data as a used table: house_prices (42165)"
+  },
+  {
+   "id": 42570,
+   "name": "Mercedes_Benz_Greener_Manufacturing",
+   "n": 4209,
+   "p": 376,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 44061 (regression)"
+  },
+  {
+   "id": 42571,
+   "name": "Allstate_Claims_Severity",
+   "n": 188318,
+   "p": 130,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 45046 (regression)"
+  },
+  {
+   "id": 42572,
+   "name": "Santander_transaction_value",
+   "n": 4459,
+   "p": 4991,
+   "suites": [
+    "269"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 42688,
+   "name": "Brazilian_houses",
+   "n": 10692,
+   "p": 12,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 42724,
+   "name": "OnlineNewsPopularity",
+   "n": 39644,
+   "p": 59,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 42726,
+   "name": "abalone",
+   "n": 4177,
+   "p": 8,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 42727,
+   "name": "colleges",
+   "n": 7063,
+   "p": 44,
+   "suites": [
+    "269"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 42728,
+   "name": "Airlines_DepDelay_10M",
+   "n": 10000000,
+   "p": 9,
+   "suites": [
+    "269"
+   ],
+   "reason": "rows outside 500..1,000,000"
+  },
+  {
+   "id": 42729,
+   "name": "nyc-taxi-green-dec-2016",
+   "n": 581835,
+   "p": 18,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 44143 (regression)"
+  },
+  {
+   "id": 42730,
+   "name": "us_crime",
+   "n": 1994,
+   "p": 126,
+   "suites": [
+    "269"
+   ],
+   "reason": "same data as a used table: uci:Communities and Crime"
+  },
+  {
+   "id": 42731,
+   "name": "house_sales",
+   "n": 21613,
+   "p": 21,
+   "suites": [
+    "269"
+   ],
+   "reason": "duplicate name; kept 44144 (regression)"
+  },
+  {
+   "id": 42732,
+   "name": "sf-police-incidents",
+   "n": 2215023,
+   "p": 8,
+   "suites": [
+    "271"
+   ],
+   "reason": "rows outside 500..1,000,000"
+  },
+  {
+   "id": 42734,
+   "name": "okcupid-stem",
+   "n": 50789,
+   "p": 19,
+   "suites": [
+    "271"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 42746,
+   "name": "KDDCup99",
+   "n": 4898431,
+   "p": 41,
+   "suites": [
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 42769,
+   "name": "Higgs",
+   "n": 1000000,
+   "p": 28,
+   "suites": [
+    "271"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 43072,
+   "name": "KDDCup09-Upselling",
+   "n": 50000,
+   "p": 14891,
+   "suites": [
+    "271"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 44025,
+   "name": "california",
+   "n": 20640,
+   "p": 8,
+   "suites": [
+    "297"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44026,
+   "name": "fifa",
+   "n": 18063,
+   "p": 5,
+   "suites": [
+    "297"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44027,
+   "name": "year",
+   "n": 515345,
+   "p": 90,
+   "suites": [
+    "297"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44054,
+   "name": "yprop_4_1",
+   "n": 8885,
+   "p": 62,
+   "suites": [
+    "299"
+   ],
+   "reason": "duplicate name; kept 45032 (regression)"
+  },
+  {
+   "id": 44059,
+   "name": "diamonds",
+   "n": 53940,
+   "p": 9,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44062,
+   "name": "Brazilian_houses",
+   "n": 10692,
+   "p": 11,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44063,
+   "name": "Bike_Sharing_Demand",
+   "n": 17379,
+   "p": 11,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44064,
+   "name": "OnlineNewsPopularity",
+   "n": 39644,
+   "p": 59,
+   "suites": [
+    "299"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44065,
+   "name": "nyc-taxi-green-dec-2016",
+   "n": 581835,
+   "p": 16,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "reason": "duplicate name; kept 44143 (regression)"
+  },
+  {
+   "id": 44066,
+   "name": "house_sales",
+   "n": 21613,
+   "p": 17,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "reason": "duplicate name; kept 44144 (regression)"
+  },
+  {
+   "id": 44069,
+   "name": "SGEMM_GPU_kernel_performance",
+   "n": 241600,
+   "p": 9,
+   "suites": [
+    "299",
+    "335"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44089,
+   "name": "credit",
+   "n": 16714,
+   "p": 10,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44120,
+   "name": "electricity",
+   "n": 38474,
+   "p": 7,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44121,
+   "name": "covertype",
+   "n": 566602,
+   "p": 10,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44122,
+   "name": "pol",
+   "n": 10082,
+   "p": 26,
+   "suites": [
+    "337"
+   ],
+   "reason": "duplicate name; kept 44133 (regression)"
+  },
+  {
+   "id": 44123,
+   "name": "house_16H",
+   "n": 13488,
+   "p": 16,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44125,
+   "name": "MagicTelescope",
+   "n": 13376,
+   "p": 10,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44126,
+   "name": "bank-marketing",
+   "n": 10578,
+   "p": 7,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44129,
+   "name": "Higgs",
+   "n": 940160,
+   "p": 24,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44130,
+   "name": "eye_movements",
+   "n": 7608,
+   "p": 20,
+   "suites": [
+    "337"
+   ],
+   "reason": "duplicate name; kept 44157 (binary)"
+  },
+  {
+   "id": 44132,
+   "name": "cpu_act",
+   "n": 8192,
+   "p": 21,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44135,
+   "name": "isolet",
+   "n": 7797,
+   "p": 613,
+   "suites": [
+    "297"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44136,
+   "name": "wine_quality",
+   "n": 6497,
+   "p": 11,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44138,
+   "name": "houses",
+   "n": 20640,
+   "p": 8,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44139,
+   "name": "house_16H",
+   "n": 22784,
+   "p": 16,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44140,
+   "name": "diamonds",
+   "n": 53940,
+   "p": 6,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44141,
+   "name": "Brazilian_houses",
+   "n": 10692,
+   "p": 8,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44142,
+   "name": "Bike_Sharing_Demand",
+   "n": 17379,
+   "p": 6,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44145,
+   "name": "sulfur",
+   "n": 10081,
+   "p": 6,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44146,
+   "name": "medical_charges",
+   "n": 163065,
+   "p": 3,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "duplicate name; kept 45048 (regression)"
+  },
+  {
+   "id": 44147,
+   "name": "MiamiHousing2016",
+   "n": 13932,
+   "p": 13,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "same data as a used table: miami_housing (44983)"
+  },
+  {
+   "id": 44148,
+   "name": "superconduct",
+   "n": 21263,
+   "p": 79,
+   "suites": [
+    "297",
+    "336"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44156,
+   "name": "electricity",
+   "n": 38474,
+   "p": 8,
+   "suites": [
+    "334"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 44159,
+   "name": "covertype",
+   "n": 423680,
+   "p": 54,
+   "suites": [
+    "334"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 44956,
+   "name": "abalone",
+   "n": 4177,
+   "p": 8,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44957,
+   "name": "airfoil_self_noise",
+   "n": 1503,
+   "p": 5,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44958,
+   "name": "auction_verification",
+   "n": 2043,
+   "p": 7,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44959,
+   "name": "concrete_compressive_strength",
+   "n": 1030,
+   "p": 8,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44960,
+   "name": "energy_efficiency",
+   "n": 768,
+   "p": 8,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44962,
+   "name": "forest_fires",
+   "n": 517,
+   "p": 12,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44963,
+   "name": "physiochemical_protein",
+   "n": 45730,
+   "p": 9,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 44964,
+   "name": "superconductivity",
+   "n": 21263,
+   "p": 81,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 44965,
+   "name": "geographical_origin_of_music",
+   "n": 1059,
+   "p": 116,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44966,
+   "name": "solar_flare",
+   "n": 1066,
+   "p": 10,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44967,
+   "name": "student_performance_por",
+   "n": 649,
+   "p": 30,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44969,
+   "name": "naval_propulsion_plant",
+   "n": 11934,
+   "p": 14,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44970,
+   "name": "QSAR_fish_toxicity",
+   "n": 908,
+   "p": 6,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44971,
+   "name": "white_wine",
+   "n": 4898,
+   "p": 11,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44972,
+   "name": "red_wine",
+   "n": 1599,
+   "p": 11,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44973,
+   "name": "grid_stability",
+   "n": 10000,
+   "p": 12,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44974,
+   "name": "video_transcoding",
+   "n": 68784,
+   "p": 18,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44975,
+   "name": "wave_energy",
+   "n": 72000,
+   "p": 48,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44976,
+   "name": "sarcos",
+   "n": 48933,
+   "p": 21,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44977,
+   "name": "california_housing",
+   "n": 20640,
+   "p": 8,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44978,
+   "name": "cpu_activity",
+   "n": 8192,
+   "p": 21,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44979,
+   "name": "diamonds",
+   "n": 53940,
+   "p": 9,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 44980,
+   "name": "kin8nm",
+   "n": 8192,
+   "p": 8,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44981,
+   "name": "pumadyn32nh",
+   "n": 8192,
+   "p": 32,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44983,
+   "name": "miami_housing",
+   "n": 13932,
+   "p": 15,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44984,
+   "name": "cps88wages",
+   "n": 28155,
+   "p": 6,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44987,
+   "name": "socmob",
+   "n": 1156,
+   "p": 5,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44989,
+   "name": "kings_county",
+   "n": 21613,
+   "p": 21,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 44990,
+   "name": "brazilian_houses",
+   "n": 10692,
+   "p": 9,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 44992,
+   "name": "fps_benchmark",
+   "n": 24624,
+   "p": 43,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in repo; id in repo"
+  },
+  {
+   "id": 44993,
+   "name": "health_insurance",
+   "n": 22272,
+   "p": 11,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 44994,
+   "name": "cars",
+   "n": 804,
+   "p": 17,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 45012,
+   "name": "fifa",
+   "n": 19178,
+   "p": 28,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 45020,
+   "name": "default-of-credit-card-clients",
+   "n": 13272,
+   "p": 20,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 45022,
+   "name": "Diabetes130US",
+   "n": 71090,
+   "p": 7,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 45026,
+   "name": "heloc",
+   "n": 10000,
+   "p": 22,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 45028,
+   "name": "california",
+   "n": 20634,
+   "p": 8,
+   "suites": [
+    "337"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 45033,
+   "name": "abalone",
+   "n": 4177,
+   "p": 7,
+   "suites": [
+    "336"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 45034,
+   "name": "delays_zurich_transport",
+   "n": 5465575,
+   "p": 8,
+   "suites": [
+    "336"
+   ],
+   "reason": "rows outside 500..1,000,000"
+  },
+  {
+   "id": 45035,
+   "name": "albert",
+   "n": 58252,
+   "p": 31,
+   "suites": [
+    "334"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 45036,
+   "name": "default-of-credit-card-clients",
+   "n": 13272,
+   "p": 21,
+   "suites": [
+    "334"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 45042,
+   "name": "abalone",
+   "n": 4177,
+   "p": 8,
+   "suites": [
+    "335"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 45045,
+   "name": "delays_zurich_transport",
+   "n": 5465575,
+   "p": 11,
+   "suites": [
+    "335"
+   ],
+   "reason": "rows outside 500..1,000,000"
+  },
+  {
+   "id": 45402,
+   "name": "space_ga",
+   "n": 3107,
+   "p": 6,
+   "suites": [
+    "353"
+   ],
+   "reason": "id seen; name in 95/UCI list; name in repo; id in repo"
+  },
+  {
+   "id": 46904,
+   "name": "airfoil_self_noise",
+   "n": 1503,
+   "p": 5,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46906,
+   "name": "anneal",
+   "n": 898,
+   "p": 38,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46908,
+   "name": "APSFailure",
+   "n": 76000,
+   "p": 170,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46910,
+   "name": "bank-marketing",
+   "n": 45211,
+   "p": 13,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46912,
+   "name": "Bioresponse",
+   "n": 3751,
+   "p": 1776,
+   "suites": [
+    "457"
+   ],
+   "reason": "more than 500 features"
+  },
+  {
+   "id": 46913,
+   "name": "blood-transfusion-service-center",
+   "n": 748,
+   "p": 4,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46915,
+   "name": "churn",
+   "n": 5000,
+   "p": 19,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46917,
+   "name": "concrete_compressive_strength",
+   "n": 1030,
+   "p": 8,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46918,
+   "name": "credit-g",
+   "n": 1000,
+   "p": 20,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46919,
+   "name": "credit_card_clients_default",
+   "n": 30000,
+   "p": 23,
+   "suites": [
+    "457"
+   ],
+   "reason": "same data as a used table: uci:Default of Credit Card Clients"
+  },
+  {
+   "id": 46921,
+   "name": "diabetes",
+   "n": 768,
+   "p": 8,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46922,
+   "name": "Diabetes130US",
+   "n": 71518,
+   "p": 47,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46923,
+   "name": "diamonds",
+   "n": 53940,
+   "p": 9,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46932,
+   "name": "heloc",
+   "n": 10459,
+   "p": 23,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46933,
+   "name": "hiva_agnostic",
+   "n": 3845,
+   "p": 1617,
+   "suites": [
+    "457"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 46934,
+   "name": "houses",
+   "n": 20640,
+   "p": 8,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46937,
+   "name": "in_vehicle_coupon_recommendation",
+   "n": 12684,
+   "p": 24,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46940,
+   "name": "Marketing_Campaign",
+   "n": 2240,
+   "p": 25,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46941,
+   "name": "maternal_health_risk",
+   "n": 1014,
+   "p": 6,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46942,
+   "name": "miami_housing",
+   "n": 13776,
+   "p": 15,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46947,
+   "name": "online_shoppers_intention",
+   "n": 12330,
+   "p": 17,
+   "suites": [
+    "457"
+   ],
+   "reason": "same data as a used table: uci:Online Shoppers Purchasing Intention Dataset"
+  },
+  {
+   "id": 46949,
+   "name": "physiochemical_protein",
+   "n": 45730,
+   "p": 9,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46950,
+   "name": "polish_companies_bankruptcy",
+   "n": 5910,
+   "p": 64,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46953,
+   "name": "QSAR-TID-11",
+   "n": 5742,
+   "p": 1024,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46954,
+   "name": "QSAR_fish_toxicity",
+   "n": 907,
+   "p": 6,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46955,
+   "name": "SDSS17",
+   "n": 78053,
+   "p": 11,
+   "suites": [
+    "457"
+   ],
+   "reason": "3 classes"
+  },
+  {
+   "id": 46958,
+   "name": "splice",
+   "n": 3190,
+   "p": 60,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46960,
+   "name": "students_dropout_and_academic_success",
+   "n": 4424,
+   "p": 36,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46961,
+   "name": "superconductivity",
+   "n": 21263,
+   "p": 81,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46962,
+   "name": "taiwanese_bankruptcy_prediction",
+   "n": 6819,
+   "p": 94,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46963,
+   "name": "website_phishing",
+   "n": 1353,
+   "p": 9,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46964,
+   "name": "wine_quality",
+   "n": 6497,
+   "p": 12,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in 95/UCI list; name in repo"
+  },
+  {
+   "id": 46969,
+   "name": "NATICUSdroid",
+   "n": 7491,
+   "p": 86,
+   "suites": [
+    "457"
+   ],
+   "reason": "name in repo"
+  },
+  {
+   "id": 46980,
+   "name": "MIC",
+   "n": 1699,
+   "p": 111,
+   "suites": [
+    "457"
+   ],
+   "reason": "8 classes"
+  }
+ ]
+}

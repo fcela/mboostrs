@@ -1,0 +1,4 @@
+data/
+openml_cache/
+results*.jsonl
+analysis*.json

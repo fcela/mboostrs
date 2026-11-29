@@ -1,9 +1,13 @@
-"""Fresh unseen held-out benchmark: mb.fit vs CatBoost, LightGBM, XGBoost, EBM.
+"""Ten-task development benchmark: mb.fit vs CatBoost, LightGBM, XGBoost, EBM.
 
-Evaluates 10 tasks never used during mboostrs development (4 fresh sklearn
-datasets + 6 fresh nonlinear/interaction/heavy-tailed/binary generators) across
-3 splits each, recording held-out MSE / log-loss and wall-clock fit+predict
-seconds in docs/benchmarks/unseen_heldout/results.json.
+Scores 10 tasks (2 scikit-learn datasets and 8 simulated nonlinear,
+interaction, heavy-tailed and binary generators) on 3 random 80/20 splits each,
+recording test MSE / log-loss and wall-clock fit+predict seconds in
+docs/benchmarks/unseen_heldout/results.json.
+
+The suite was held out for its first run (0.2.7 code). The 0.2.8 change to the
+specification search was tuned after seeing those results, so later runs are
+development measurements, not held-out ones.
 """
 
 from __future__ import annotations
@@ -188,9 +192,13 @@ def main():
     (OUT_DIR / "results.json").write_text(json.dumps(out, indent=2) + "\n", encoding="utf-8")
 
     lines = [
-        "# Fresh Unseen Held-Out Benchmark",
+        "# Ten-task development benchmark",
         "",
-        f"Evaluated on `mboostrs` `{mb.__version__}` across 10 tasks never used during development (3 splits each, 30 runs per library).",
+        f"`mboostrs` `{mb.__version__}` against four libraries at their defaults on 10 tasks "
+        "(3 splits each, 30 runs per library). The suite was held out only for its first run, "
+        "on the 0.2.7 code, where mboostrs placed third (mean rank 2.60, behind EBM 1.70 and "
+        "CatBoost 1.90). The 0.2.8 specification-search change was tuned after seeing those "
+        "results, so later runs are development measurements.",
         "",
         "| Library | Mean Rank (10 tasks) | Tasks Won | Median Fit+Predict (s) |",
         "| --- | ---: | ---: | ---: |",
