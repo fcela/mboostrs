@@ -16,7 +16,8 @@ Btree(
     split_method='exact',
     lambda_leaf: float = 0.0,
     colsample: float = 1.0,
-    colsample_seed: int = 0
+    colsample_seed: int = 0,
+    newton_leaf: bool = False
 )
 ```
 
@@ -100,7 +101,7 @@ the test. Note the test itself is not neutral -- under `"ctree"` a
 factor with many levels has an edge over a number; `"ctree_pvalue"`
 compares p-values instead and removes it.
 
-Source: [`python/mboostrs/learners.py` lines 622-776](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L622-L776)
+Source: [`python/mboostrs/learners.py` lines 622-780](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L622-L780)
 
 ## Members
 
@@ -119,4 +120,4 @@ Btree.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 736-738](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L736-L738)
+Source: [`python/mboostrs/learners.py` lines 737-739](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L737-L739)

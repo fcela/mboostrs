@@ -289,24 +289,29 @@ def _cv_risk(tuned):
 
 
 def mboostrs_quantiles(prep):
-    """One additive quantile model (Quantile family, same terms) per level in
-    QR_LEVELS, each step count by `tune_mstop` 5-fold CV of the check loss,
-    then sorted per row."""
+    """Simultaneous multi-quantile boosting (`mb.quantile_boost`) across all
+    levels in QR_LEVELS via one parallel Rust CV+fit pass, with Chernozhukov
+    isotonic rearrangement to eliminate quantile crossings."""
     import mboostrs as mb
 
     dev, test = _polars(prep.dev), _polars(prep.test)
-    cols, mstops = [], {}
-    for tau in QR_LEVELS:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            tuned = mb.tune_mstop(_formula(prep), dev, family=mb.Quantile(tau=float(tau)),
-                                  folds=5, seed=prep.seed)
-        cols.append(np.asarray(tuned.model.predict(test), float).reshape(-1))
-        mstops[float(tau)] = _mstop(tuned)
-    q = np.column_stack(cols)
-    crossing = float(np.mean(np.any(np.diff(q, axis=1) < 0, axis=1)))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        mq = mb.quantile_boost(
+            _formula(prep),
+            dev,
+            quantiles=tuple(float(t) for t in QR_LEVELS),
+            folds=5,
+            max_mstop=600,
+            nu=0.2,
+            seed=prep.seed,
+        )
+        q_raw = np.asarray(mq.predict(test, rearrange=False), float)
+        rq = mq.predict(test, rearrange=True)
+        q = np.asarray(rq.predictions, float)
+    crossing = float(np.mean(np.any(np.diff(q_raw, axis=1) < 0, axis=1)))
     qq = interpolate_levels(q)
-    return Forecast(qq, qq.mean(axis=1), None, {"mstop": mstops, "crossing_share": crossing})
+    return Forecast(qq, qq.mean(axis=1), None, {"mstop": dict(mq.optimal_mstop), "crossing_share": crossing})
 
 
 # ------------------------------------------------------------------ hessboost

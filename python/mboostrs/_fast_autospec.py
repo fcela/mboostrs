@@ -659,10 +659,11 @@ def run_fast_autospec(
                     if len(active_cols) >= 16
                     else ""
                 )
+                newton_opt = ", newton_leaf=True" if is_binary else ""
                 cols_str = ", ".join(quote_name(c) for c in active_cols)
                 tree_term = (
                     f"btree({cols_str}, maxdepth={tree_depth}, minbucket={minbucket}, "
-                    f"selection=sse{split_opt}, lambda_leaf={lambda_leaf:g}{colsample_opt})"
+                    f"selection=sse{split_opt}, lambda_leaf={lambda_leaf:g}{colsample_opt}{newton_opt})"
                 )
                 challenger_terms.append(tree_term)
                 added_desc.append(tree_term)
@@ -740,22 +741,35 @@ def run_fast_autospec(
         and best_r2_cv < 0.985
         and search_n >= 120
     ):
-        mean_eval = _fold_oob_mean_scores_detailed(
-            search_data, response, best_formula, family,
-            search_folds, int(best_row.chosen), best_nu, env or None,
-            judge=search_judge,
+        y_fin = y_search[np.isfinite(y_search)]
+        y_positive = bool(y_fin.size > 0 and np.all(y_fin > 0.0))
+        y_unit = bool(
+            y_fin.size > 0
+            and np.all((y_fin > 0.0) & (y_fin < 1.0))
+            and (np.max(y_fin) - np.min(y_fin) >= 0.12)
+        )
+        # Cheap-screen on the radar's validation residuals before paying for 5
+        # out-of-fold mean refits: ordinary homoscedastic near-Gaussian datasets
+        # skip Stage 3 at zero extra cost.
+        cheap_lss_signal = bool(
+            radar.needs_lss_spread
+            or radar.res_kurt >= 1.4
+            or (y_positive and radar.res_skew >= 0.8)
+            or (y_unit and abs(radar.res_skew) >= 0.35)
+        )
+        mean_eval = (
+            _fold_oob_mean_scores_detailed(
+                search_data, response, best_formula, family,
+                search_folds, int(best_row.chosen), best_nu, env or None,
+                judge=search_judge,
+            )
+            if cheap_lss_signal
+            else None
         )
         if mean_eval is not None:
             mean_log, mean_mse, mean_crps, oof_residuals, mean_oob_nll, m_fits = mean_eval
             spent += m_fits
             res_skew, res_kurt = _winsorized_moments(oof_residuals)
-            y_fin = y_search[np.isfinite(y_search)]
-            y_positive = bool(y_fin.size > 0 and np.all(y_fin > 0.0))
-            y_unit = bool(
-                y_fin.size > 0
-                and np.all((y_fin > 0.0) & (y_fin < 1.0))
-                and (np.max(y_fin) - np.min(y_fin) >= 0.12)
-            )
             trigger_lss = bool(
                 radar.needs_lss_spread
                 or res_kurt >= 2.0

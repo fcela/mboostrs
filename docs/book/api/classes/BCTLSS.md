@@ -21,7 +21,7 @@ by the corresponding Student-t probability, matching
 `mu` is a location parameter, not generally the response mean. Use
 quantiles and centile curves for interpretation; `mean` refuses.
 
-Source: [`python/mboostrs/gamlss.py` lines 2545-2642](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2545-L2642)
+Source: [`python/mboostrs/gamlss.py` lines 2546-2643](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2546-L2643)
 
 ## Members
 
@@ -51,7 +51,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2563-2569](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2563-L2569)
+Source: [`python/mboostrs/gamlss.py` lines 2564-2570](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2564-L2570)
 
 (bctlss-mean)=
 ## `BCTLSS.mean`
@@ -70,7 +70,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `NotImplementedError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2571-2575](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2571-L2575)
+Source: [`python/mboostrs/gamlss.py` lines 2572-2576](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2572-L2576)
 
 (bctlss-pdf)=
 ## `BCTLSS.pdf`
@@ -83,7 +83,7 @@ BCTLSS.pdf(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 2589-2613](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2589-L2613)
+Source: [`python/mboostrs/gamlss.py` lines 2590-2614](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2590-L2614)
 
 (bctlss-cdf)=
 ## `BCTLSS.cdf`
@@ -96,7 +96,7 @@ BCTLSS.cdf(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 2615-2633](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2615-L2633)
+Source: [`python/mboostrs/gamlss.py` lines 2616-2634](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2616-L2634)
 
 (bctlss-quantile)=
 ## `BCTLSS.quantile`
@@ -109,7 +109,7 @@ BCTLSS.quantile(p, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 2635-2636](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2635-L2636)
+Source: [`python/mboostrs/gamlss.py` lines 2636-2637](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2636-L2637)
 
 (bctlss-simulate)=
 ## `BCTLSS.simulate`
@@ -122,4 +122,4 @@ BCTLSS.simulate(params, rng=None, size=None) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 2638-2642](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2638-L2642)
+Source: [`python/mboostrs/gamlss.py` lines 2639-2643](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2639-L2643)

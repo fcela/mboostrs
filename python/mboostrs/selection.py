@@ -1439,7 +1439,12 @@ def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
         margin = lambda column: _parse_marginal(                            # noqa: E731
             f"bbs({quote_name(column)}{', ' + shared if shared else ''})", data)  # already quoted text
         return _TensorDesign(margin(spatial.group(1)), margin(spatial.group(2)), data)
-    design = learner_design(term, data)
+    # Model-level or per-term `bins=` is a boosting acceleration option; REML
+    # refits build exact design matrices, so strip `bins=...` before delegating
+    # to `learner_design`.
+    refit_term = re.sub(r",\s*bins\s*=\s*[^,)]+", "", term)
+    refit_term = re.sub(r",\s*knot_placement\s*=\s*[^,)]+", "", refit_term)
+    design = learner_design(refit_term, data)
     design.penalties = [np.asarray(design.penalty, dtype=float)]
     return design
 
