@@ -9,7 +9,9 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 REAL = HERE.parent / "fit_heldout" / "data"
 PY, WORKERS, OUT = sys.argv[1], int(sys.argv[2]), HERE / sys.argv[3]
-ARMS = ("mboostrs", "catboost", "lightgbm", "xgboost", "ebm", "reference")
+# HELDOUT_ARMS (comma-separated) restricts the run to some arms, e.g. the
+# kumo arm, which needs its own environment.
+ARMS = tuple(os.environ.get("HELDOUT_ARMS", "mboostrs,catboost,lightgbm,xgboost,ebm,reference").split(","))
 real = [str(t["id"]) for f in ("manifest.json", "manifest_uci.json", "manifest_mb.json")
         for t in json.load(open(REAL / f))["tasks"] if (REAL / f"{t['id']}.parquet").exists()]
 synth = [t["id"] for t in json.load(open(HERE / "data/manifest_synth.json"))["tasks"]]
