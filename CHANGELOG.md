@@ -6,6 +6,46 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-11-28
+
+### Added
+
+- **Second-order Newton/Hessian leaf updates for `btree`:** Added `Family::hessian`
+  for `Binomial`, `Poisson`, and `GammaReg` in `mboostrs-core` and opt-in
+  `btree(..., newton_leaf=True)` (default `False` for R `mboost` parity; enabled
+  on Stage 2 binary trees in `fast_autospec`). On `100075` (Musk v2), direct
+  `btree` log-loss falls from 0.0417 to **0.0141** (−66%, 3.2× lower than
+  CatBoost's 0.0446) and `mb.fit` falls from 0.2079 to **0.0816**.
+- **Cheap Stage 3 LSS residual-moment screen:** `FastRadarResult` now computes
+  winsorized validation residual skewness and excess kurtosis so Stage 3 skips
+  redundant out-of-fold mean refits on ordinary homoscedastic near-Gaussian
+  tables while preserving multi-family LSS adoption (`StudentTLSS`,
+  `LogNormalLSS`, `BetaLSS`, `GaussianLSS`).
+
+### Changed
+
+- Wired simultaneous Rayon `mb.quantile_boost` into `mboostrs.quantiles` in
+  `benches/distributional_shootout/arms.py`, completing 35/35 OpenML-CTR23
+  datasets in 30.9 s median (3.9× faster than sequential `QuantReg`).
+- Refreshed `mboostrs`-only competitive benchmarks across `heldout_competition`,
+  `distributional_shootout`, `realdata_autospec` (CTR23), and
+  `distributional_comparison`: **285/285 (100.0%, zero failures)** real-data
+  completion, **#1 binary ECE (0.0210)**, **0.75 s** 50k×20 session median
+  (8.9× faster than CatBoost, 90× faster than EBM), **#1 CTR23 median R²
+  (0.8000)**, and real-data distributional CRPS rank improved from **11.39 to
+  8.14** (beating NGBoost and DRForest and statistically tying CatBoost
+  uncertainty).
+
+### Fixed
+
+- Fixed high-cardinality `brandom` crash when model-level `bins=` is set
+  (`apply_global_bins` now leaves `Brandom` on its native discrete/`DiagBrandom`
+  path), cutting `100357` (`uci:Occupancy Detection`) from a >900 s timeout to
+  **3.51 s** (>256× faster).
+- Fixed `gam_refit` on models fitted with `bbs(..., bins=..., knot_placement=...)`
+  by stripping boosting-only binning/knot-placement arguments before delegating
+  to `learner_design`.
+
 ## [0.2.5] - 2026-11-28
 
 ### Added
