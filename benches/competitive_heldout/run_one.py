@@ -223,8 +223,66 @@ class Reference(Arm):
         return centre - half, centre + half
 
 
+class Kumo(Arm):
+    """NVIDIA Kumo Tabular (small, pretrained, 8 estimators, CPU), as in
+    benches/bench_libraries_kumo.py. In-context: the training rows are the
+    context and the test rows the query; there is no fitting step. Runs in its
+    own environment (structured-data-models==0.2.1 and torch)."""
+
+    NUM_ESTIMATORS = 8
+
+    def _tables(self, df):
+        import pandas as pd
+        import sdm
+        out, stypes = {}, {}
+        for c in predictors:
+            if c in cats:
+                out[c] = [None if v is None else str(v) for v in df[c].cast(pl.Utf8).to_list()]
+                stypes[c] = "categorical"
+            else:
+                out[c] = df[c].cast(pl.Float64).to_numpy()
+                stypes[c] = "numerical"
+        return sdm.TableTensor.from_pandas(pd.DataFrame(out), stypes=stypes, device="cpu")
+
+    def fit(self):
+        import sdm
+        import torch
+        torch.set_num_threads(1)
+        torch.set_num_interop_threads(1)
+        self.model = sdm.models.KumoTabular(
+            task="classification" if binary else "regression", size="small", device="cpu")
+        self.context = self._tables(train)
+
+    def _predict(self, df):
+        import pandas as pd
+        import sdm
+        import torch
+        y = train["y"].to_numpy()
+        target = sdm.TableTensor.from_pandas(
+            pd.DataFrame({"target": y.astype(int) if binary else y}),
+            stypes={"target": "categorical" if binary else "numerical"}, device="cpu")
+        with torch.inference_mode():
+            return self.model(
+                x_context=self.context, y_context=target, x_query=self._tables(df),
+                num_estimators=self.NUM_ESTIMATORS, estimator_batch_size=1,
+                generator=torch.Generator(device="cpu").manual_seed(seed))
+
+    def predict(self, df):
+        pred = self._predict(df)
+        if binary:
+            return pred.to_pandas()["1"].to_numpy(dtype=float)
+        # Mean of the equally spaced predictive quantiles: the predictive mean.
+        return pred.numerical.mean(dim=-1).cpu().numpy().ravel()
+
+    def interval(self, df):
+        q = self._predict(df).numerical.cpu().numpy().reshape(df.height, -1)
+        levels = (np.arange(q.shape[1]) + 1) / (q.shape[1] + 1)
+        lo, hi = int(np.argmin(abs(levels - 0.05))), int(np.argmin(abs(levels - 0.95)))
+        return q[:, lo], q[:, hi]
+
+
 ARMS = {"mboostrs": Mboostrs, "catboost": CatBoost, "lightgbm": LightGBM, "xgboost": XGBoost,
-        "ebm": EBM, "reference": Reference}
+        "ebm": EBM, "reference": Reference, "kumo": Kumo}
 
 
 def loss_of(y, p):

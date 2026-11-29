@@ -22,15 +22,21 @@ LOCATIONS = (
     "pyproject.toml",
     "python/mboostrs/__init__.py",
     "mboostrs/DESCRIPTION",
+    "docs/book/myst.yml",
+    "docs/book/intro.ipynb",
 )
 #: The same patterns the guard in `docs/book/check_docs.py` matches; the
-#: fixture asserts with the guard's eyes, not the tool's.
-GUARD_PATTERNS = {
-    "Cargo.toml": r'^version\s*=\s*"([^"]+)"',
-    "pyproject.toml": r'^version\s*=\s*"([^"]+)"',
-    "python/mboostrs/__init__.py": r'^__version__\s*=\s*"([^"]+)"',
-    "mboostrs/DESCRIPTION": r"^Version:\s*(\S+)",
-}
+#: fixture asserts with the guard's eyes, not the tool's. The book's
+#: configuration carries the version twice (navigation bar and subtitle).
+GUARD_PATTERNS = (
+    ("Cargo.toml", r'^version\s*=\s*"([^"]+)"'),
+    ("pyproject.toml", r'^version\s*=\s*"([^"]+)"'),
+    ("python/mboostrs/__init__.py", r'^__version__\s*=\s*"([^"]+)"'),
+    ("mboostrs/DESCRIPTION", r"^Version:\s*(\S+)"),
+    ("docs/book/myst.yml", r'^    logo_text: "mboostrs ([^"]+)"'),
+    ("docs/book/myst.yml", r'^  subtitle: "Version ([^"]+)"'),
+    ("docs/book/intro.ipynb", r"\*\*Version ([0-9][^*]*)\*\*"),
+)
 
 
 @pytest.fixture
@@ -47,8 +53,8 @@ def repo_copy(tmp_path):
 
 def guard_versions(root):
     return {
-        name: re.search(pattern, (root / name).read_text(), re.MULTILINE).group(1)
-        for name, pattern in GUARD_PATTERNS.items()
+        (name, pattern): re.search(pattern, (root / name).read_text(), re.MULTILINE).group(1)
+        for name, pattern in GUARD_PATTERNS
     }
 
 
@@ -74,13 +80,14 @@ def test_bump_keeps_the_rest_of_each_file(repo_copy):
     )
     for name, old in before.items():
         new = (repo_copy / name).read_text()
+        patterns = [pattern for file, pattern in GUARD_PATTERNS if file == name]
         old_lines = [
             line for line in old.splitlines()
-            if not re.search(GUARD_PATTERNS[name], line)
+            if not any(re.search(pattern, line) for pattern in patterns)
         ]
         new_lines = [
             line for line in new.splitlines()
-            if not re.search(GUARD_PATTERNS[name], line)
+            if not any(re.search(pattern, line) for pattern in patterns)
         ]
         assert old_lines == new_lines, f"{name} changed beyond the version line"
 

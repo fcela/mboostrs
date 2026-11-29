@@ -17,7 +17,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 RUN_ONE = HERE.parent / "competitive_heldout" / "run_one.py"
 DATA = HERE / "data"
 PY, WORKERS, OUT = sys.argv[1], int(sys.argv[2]), pathlib.Path(sys.argv[3]).resolve()
-ARMS = ("mboostrs", "catboost", "lightgbm", "xgboost", "ebm", "reference")
+# HELDOUT_ARMS (comma-separated) restricts the run to some arms, e.g. the
+# kumo arm, which needs its own environment.
+ARMS = tuple(os.environ.get("HELDOUT_ARMS", "mboostrs,catboost,lightgbm,xgboost,ebm,reference").split(","))
 SEEDS = (7000, 7001, 7002)
 tasks = [str(t["id"]) for t in json.load(open(DATA / "manifest.json"))["tasks"]]
 jobs = [(t, s, a) for t in tasks for s in SEEDS for a in ARMS]
