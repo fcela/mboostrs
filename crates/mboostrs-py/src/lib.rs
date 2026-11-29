@@ -1776,9 +1776,7 @@ fn lss_row_nll<'py>(
         etas.iter().map(|e| e.as_array().to_owned()).collect();
     let ys = y_owned.as_slice().expect("owned y is contiguous");
     let (nll, parameters) = py
-        .detach(|| {
-            mboostrs_core::lss::row_nll_and_parameters(family.as_ref(), ys, &etas_owned)
-        })
+        .detach(|| mboostrs_core::lss::row_nll_and_parameters(family.as_ref(), ys, &etas_owned))
         .map_err(mboostrs_error_to_pyerr)?;
     Ok((
         ndarray::Array1::from_vec(nll).into_pyarray(py).unbind(),
@@ -6237,9 +6235,7 @@ fn residual_influence(
     let residuals = residuals.as_array().to_vec();
     let hat = hat.as_array().to_vec();
     let out = py
-        .detach(|| {
-            mboostrs_core::residual_structure::gaussian_influence(&residuals, &hat, alpha)
-        })
+        .detach(|| mboostrs_core::residual_structure::gaussian_influence(&residuals, &hat, alpha))
         .map_err(mboostrs_error_to_pyerr)?;
     Ok((
         out.df,
@@ -6446,9 +6442,7 @@ fn group_bootstrap_counts(
     seed: u64,
 ) -> PyResult<Py<PyArray2<f64>>> {
     let counts = py
-        .detach(|| {
-            mboostrs_core::inference::group_bootstrap_counts(&codes, &eligible, b, seed)
-        })
+        .detach(|| mboostrs_core::inference::group_bootstrap_counts(&codes, &eligible, b, seed))
         .map_err(mboostrs_error_to_pyerr)?;
     Ok(counts.into_pyarray(py).unbind())
 }
@@ -6470,10 +6464,8 @@ fn percentile_interval(
     centre_rows: bool,
 ) -> PyResult<(Vec<f64>, Vec<f64>)> {
     let values = values.as_array().to_owned();
-    py.detach(|| {
-        mboostrs_core::inference::percentile_interval(values.view(), level, centre_rows)
-    })
-    .map_err(mboostrs_error_to_pyerr)
+    py.detach(|| mboostrs_core::inference::percentile_interval(values.view(), level, centre_rows))
+        .map_err(mboostrs_error_to_pyerr)
 }
 
 /// Quantile of each row of an LSS family; see `mboostrs_core::lss_quantile`.
@@ -7522,10 +7514,8 @@ fn disc_step_z(
     let indicator = indicator.as_array().to_vec();
     let target = target.as_array().to_vec();
     let eval = eval.as_array().to_vec();
-    py.detach(|| {
-        mboostrs_core::disc::disc_step_z(background.view(), &indicator, &target, &eval)
-    })
-    .map_err(mboostrs_error_to_pyerr)
+    py.detach(|| mboostrs_core::disc::disc_step_z(background.view(), &indicator, &target, &eval))
+        .map_err(mboostrs_error_to_pyerr)
 }
 
 /// R-loss pseudo-outcomes and weights (`mboostrs_core::causal`).
