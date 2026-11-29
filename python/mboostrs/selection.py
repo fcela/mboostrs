@@ -1053,7 +1053,7 @@ class GamRefit:
         return table.filter(table["term"] == wanted)
 
     def effects(self, newdata, level=0.9, *, unseen_levels="error", corrected=False,
-                centre=False):
+                centre=False, simultaneous=False, n_sim=2000, seed=0):
         """``{term: (estimate, lower, upper)}`` at the rows of `newdata`.
 
         ``unseen_levels="zero_effect"`` gives a ``brandom`` term zero effect
@@ -1092,8 +1092,12 @@ class GamRefit:
         z = NormalDist().inv_cdf(0.5 + level / 2)
         unseen = {"zero_effect": "zero", "average": "average"}.get(unseen_levels, "error")
         newdata = self._imputed(newdata)
-        out = _effects_of(self._core.effect, self._blocks, newdata, z, unseen, corrected,
-                          centre=centre)
+        out = _effects_of(
+            self._core.effect, self._blocks, newdata, z, unseen, corrected,
+            centre=centre,
+            simultaneous_crit=(self._core.effect_simultaneous_crit if simultaneous else None),
+            level=level, n_sim=int(n_sim), seed=int(seed),
+        )
         return out
 
     def contrast(self, variable, from_value, to_value, *, data, level=0.9):
@@ -1513,7 +1517,8 @@ def _refit_parts(terms, data, factor_ridge=False, encoded=frozenset()):
     return blocks, names, designs, penalties, bys
 
 
-def _effects_of(core_effect, blocks, newdata, z, unseen, corrected, centre=False):
+def _effects_of(core_effect, blocks, newdata, z, unseen, corrected, centre=False,
+                *, simultaneous_crit=None, level=0.9, n_sim=2000, seed=0):
     """`{term: (estimate, lower, upper)}` from a core effect evaluator.
 
     The evaluator maps a raw design row linearly to the effect and its
@@ -1532,12 +1537,23 @@ def _effects_of(core_effect, blocks, newdata, z, unseen, corrected, centre=False
             raw = np.ascontiguousarray(raw - raw.mean(axis=0, keepdims=True))
         # The sum-to-zero reparametrization turns a zero indicator row into
         # a nonzero row; an unseen group's effect is zero, not that row.
+        zero_no_eff = term.lstrip().startswith("brandom")
         estimate, se = core_effect(
             index, raw, by_values,
-            zero_rows_have_no_effect=term.lstrip().startswith("brandom"),
+            zero_rows_have_no_effect=zero_no_eff,
             corrected=corrected)
         estimate, se = np.asarray(estimate), np.asarray(se)
-        out[term] = (estimate, estimate - z * se, estimate + z * se)
+        mult = z
+        if simultaneous_crit is not None:
+            mult = float(simultaneous_crit(
+                index, raw, by_values,
+                zero_rows_have_no_effect=zero_no_eff,
+                corrected=corrected,
+                level=float(level),
+                n_sim=int(n_sim),
+                seed=int(seed) + index,
+            ))
+        out[term] = (estimate, estimate - mult * se, estimate + mult * se)
     return out
 
 
