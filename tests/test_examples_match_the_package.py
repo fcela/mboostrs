@@ -128,9 +128,6 @@ def test_the_book_pages_are_checked_not_only_the_examples():
 def test_the_migration_table_calls_names_that_resolve():
     import json as _json
 
-    import mboostrs as _mb
-
-    assert not hasattr(_mb, "diagnostics")
     page = ROOT / "docs" / "book" / "usage" / "r_migration.ipynb"
     text = "\n".join("".join(c["source"])
                       for c in _json.loads(page.read_text())["cells"])

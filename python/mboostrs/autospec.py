@@ -49,6 +49,7 @@ from mboostrs._autospec import (
     _MSTOP_EXTENSION_CAP,
     _SPREAD_TRACKS,
     _STEP,
+    _STEP_DEFAULTED,
     DeselectEvidence,
     SpecRecommendation,
     _FitCache,
@@ -541,71 +542,77 @@ def autospec(data, response, *, family=None, mstop=100, df=4.0, smooth="bbs",
     nu = _AUTOSPEC_NU if nu is None else nu
     arguments = {k: v for k, v in locals().items() if k not in ("step", "auto_nu")}
     if step is None:
-        from mboostrs._errors import MboostrsRuntimeError
-
+        # The caller left the step rule to autospec. The fast search may then
+        # choose between the fixed step and the line search by CV risk.
+        defaulted_token = _STEP_DEFAULTED.set(True)
         try:
-            rec = autospec(**{**arguments, "nu": None if auto_nu else nu}, step="fixed")
-        except MboostrsRuntimeError as exc:
-            if "non-finite" not in str(exc):
-                raise
-            rec = autospec(**{**arguments, "nu": None if auto_nu else nu}, step="line_search")
-            rec.evidence["step"] = (
-                "line_search — the fixed step made the risk non-finite (the "
-                "inverse link overflowed in the first steps), so every probe "
-                "and rec.fit() use a line search for the step length")
+            from mboostrs._errors import MboostrsRuntimeError
+
+            try:
+                rec = autospec(**{**arguments, "nu": None if auto_nu else nu}, step="fixed")
+            except MboostrsRuntimeError as exc:
+                if "non-finite" not in str(exc):
+                    raise
+                rec = autospec(**{**arguments, "nu": None if auto_nu else nu}, step="line_search")
+                rec.evidence["step"] = (
+                    "line_search — the fixed step made the risk non-finite (the "
+                    "inverse link overflowed in the first steps), so every probe "
+                    "and rec.fit() use a line search for the step length")
+                return rec
+            if type(rec.family).__name__ in _COUNT_SCALE_NAMES and not budget:
+                # With no budget no fit runs, so nothing checks the fixed step
+                # before rec.fit(). The Poisson fixed step is not scale-invariant:
+                # its update is nu times a least-squares fit to y - mu, which grows
+                # with the mean. On counts near 50 the nu = 0.3 path overflowed in
+                # its second step, and on counts near 3 its held-out deviance was
+                # about 40% above the line search's (1.65 against 1.17 per row). The
+                # line search needs no fit to be safe, so the recommendation takes it.
+                searched = autospec(**{**arguments, "nu": None if auto_nu else nu},
+                                    step="line_search")
+                searched.evidence["step"] = (
+                    f"line_search — for {type(rec.family).__name__} the fixed step "
+                    "grows with the fitted mean, and with no budget no fit checks it, "
+                    "so every probe and rec.fit() use the line search for the step length")
+                return searched
+            if type(rec.family).__name__ in _LOG_LINK_NAMES and budget:
+                # A log-link fit of a large response can stop after a few fixed
+                # steps, long before it fits the signal (a Gamma model of house
+                # prices turned after 23 steps, where a line search went on to
+                # 8,773 and a better held-out fit). Run the search again with the
+                # line search and keep the recommendation whose cross-validated
+                # risk is lower, on the same folds.
+                searched = autospec(**{**arguments, "nu": None if auto_nu else nu},
+                                    step="line_search")
+                fixed_risk, searched_risk = _cv_minimum(rec), _cv_minimum(searched)
+                if not np.isfinite(fixed_risk):
+                    # The budget ran out before the stopping depth was measured, so
+                    # no fit checked the fixed step: the same situation as budget 0.
+                    # On a 30-column Poisson grade response (OpenML 44967, mean 12)
+                    # the unchecked nu = 0.3 fixed step drove the fitted mean to
+                    # 0.18 and test MSE from 7.2 to 138.9. The line-search run is
+                    # taken even when it chose another family: the fixed-step
+                    # run's own family probe used the unchecked step, and on
+                    # another split of the same data it read a Pearson dispersion
+                    # of 4631 off a diverged Poisson probe and adopted NBinomial.
+                    searched.evidence["step"] = (
+                        f"line_search — with the fixed step the search chose "
+                        f"{type(rec.family).__name__}, but the budget ran out before "
+                        "the stopping depth was measured, so no fit checked the fixed "
+                        "step; every probe and rec.fit() use the line search for the "
+                        "step length")
+                    return replace(searched, fits=searched.fits + rec.fits)
+                if (type(searched.family) is type(rec.family)
+                        and searched_risk < fixed_risk):
+                    searched.evidence["step"] = (
+                        f"line_search — for {type(rec.family).__name__} the line "
+                        f"search reached a lower cross-validated risk "
+                        f"({searched_risk:.6g} against {fixed_risk:.6g} with the "
+                        f"fixed step), so every probe and rec.fit() use it")
+                    return replace(searched, fits=searched.fits + rec.fits)
+                return replace(rec, fits=rec.fits + searched.fits)
             return rec
-        if type(rec.family).__name__ in _COUNT_SCALE_NAMES and not budget:
-            # With no budget no fit runs, so nothing checks the fixed step
-            # before rec.fit(). The Poisson fixed step is not scale-invariant:
-            # its update is nu times a least-squares fit to y - mu, which grows
-            # with the mean. On counts near 50 the nu = 0.3 path overflowed in
-            # its second step, and on counts near 3 its held-out deviance was
-            # about 40% above the line search's (1.65 against 1.17 per row). The
-            # line search needs no fit to be safe, so the recommendation takes it.
-            searched = autospec(**{**arguments, "nu": None if auto_nu else nu},
-                                step="line_search")
-            searched.evidence["step"] = (
-                f"line_search — for {type(rec.family).__name__} the fixed step "
-                "grows with the fitted mean, and with no budget no fit checks it, "
-                "so every probe and rec.fit() use the line search for the step length")
-            return searched
-        if type(rec.family).__name__ in _LOG_LINK_NAMES and budget:
-            # A log-link fit of a large response can stop after a few fixed
-            # steps, long before it fits the signal (a Gamma model of house
-            # prices turned after 23 steps, where a line search went on to
-            # 8,773 and a better held-out fit). Run the search again with the
-            # line search and keep the recommendation whose cross-validated
-            # risk is lower, on the same folds.
-            searched = autospec(**{**arguments, "nu": None if auto_nu else nu},
-                                step="line_search")
-            fixed_risk, searched_risk = _cv_minimum(rec), _cv_minimum(searched)
-            if not np.isfinite(fixed_risk):
-                # The budget ran out before the stopping depth was measured, so
-                # no fit checked the fixed step: the same situation as budget 0.
-                # On a 30-column Poisson grade response (OpenML 44967, mean 12)
-                # the unchecked nu = 0.3 fixed step drove the fitted mean to
-                # 0.18 and test MSE from 7.2 to 138.9. The line-search run is
-                # taken even when it chose another family: the fixed-step
-                # run's own family probe used the unchecked step, and on
-                # another split of the same data it read a Pearson dispersion
-                # of 4631 off a diverged Poisson probe and adopted NBinomial.
-                searched.evidence["step"] = (
-                    f"line_search — with the fixed step the search chose "
-                    f"{type(rec.family).__name__}, but the budget ran out before "
-                    "the stopping depth was measured, so no fit checked the fixed "
-                    "step; every probe and rec.fit() use the line search for the "
-                    "step length")
-                return replace(searched, fits=searched.fits + rec.fits)
-            if (type(searched.family) is type(rec.family)
-                    and searched_risk < fixed_risk):
-                searched.evidence["step"] = (
-                    f"line_search — for {type(rec.family).__name__} the line "
-                    f"search reached a lower cross-validated risk "
-                    f"({searched_risk:.6g} against {fixed_risk:.6g} with the "
-                    f"fixed step), so every probe and rec.fit() use it")
-                return replace(searched, fits=searched.fits + rec.fits)
-            return replace(rec, fits=rec.fits + searched.fits)
-        return rec
+        finally:
+            _STEP_DEFAULTED.reset(defaulted_token)
     if step not in ("fixed", "line_search"):
         raise ValueError('step must be None, "fixed" or "line_search"')
     if exposure is not None and not isinstance(exposure, str):

@@ -80,4 +80,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 754-1029](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L754-L1029)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 776-1047](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L776-L1047)

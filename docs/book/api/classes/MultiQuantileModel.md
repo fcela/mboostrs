@@ -18,7 +18,7 @@ MultiQuantileModel(
 
 Simultaneously fitted conditional quantile models sharing one learner basis.
 
-Source: [`python/mboostrs/quantile.py` lines 133-321](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L133-L321)
+Source: [`python/mboostrs/quantile.py` lines 133-332](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L133-L332)
 
 ## Members
 
@@ -118,12 +118,16 @@ Source: [`python/mboostrs/quantile.py` lines 245-266](https://github.com/fcela/m
 *Method* of `MultiQuantileModel`
 
 ```python
-MultiQuantileModel.to_dict() -> dict[str, Any]
+MultiQuantileModel.to_dict(*, include_arrays: bool = False) -> dict[str, Any]
 ```
 
 Return a JSON-safe summary dictionary of the multi-quantile model.
 
-Source: [`python/mboostrs/quantile.py` lines 268-279](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L268-L279)
+The per-step cross-validated risk path of each quantile is included
+only with `include_arrays=True`; the summary always carries each
+quantile's chosen `mstop` and the minimum of its risk path.
+
+Source: [`python/mboostrs/quantile.py` lines 268-290](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L268-L290)
 
 (multiquantilemodel-digest)=
 ## `MultiQuantileModel.digest`
@@ -136,4 +140,4 @@ MultiQuantileModel.digest() -> str
 
 Return a concise, deterministic summary card of this MultiQuantileModel.
 
-Source: [`python/mboostrs/quantile.py` lines 288-321](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L288-L321)
+Source: [`python/mboostrs/quantile.py` lines 299-332](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L299-L332)

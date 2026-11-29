@@ -108,6 +108,24 @@ def test_fast_autospec_ga2m_smooth_main_plus_pair():
     assert r2 > 0.90
 
 
+def test_fast_autospec_scores_tree_when_pairs_gain_a_lot():
+    # A pair plus a three-way product: the pairwise smooth cuts CV risk by
+    # about half, but only a joint tree can represent the three-way term. The
+    # tree must still be scored, and it should win.
+    rng = np.random.default_rng(13)
+    n, p = 1200, 6
+    X = rng.uniform(-2.0, 2.0, size=(n, p))
+    y = 2.0 * X[:, 0] * X[:, 1] + 1.5 * X[:, 0] * X[:, 1] * X[:, 2] + rng.normal(scale=0.5, size=n)
+    df = pl.DataFrame({f"x{i}": X[:, i] for i in range(p)} | {"y": y})
+    rec = mb.autospec(df, "y", budget=200, interactions="adopt", residual_tree=True, search="fast", seed=0)
+    fi = rec.evidence.get("fast_interaction") or {}
+    assert fi.get("adopted") is True
+    assert fi.get("ga2m_risk") is not None
+    assert fi.get("btree_risk") is not None
+    assert fi["btree_risk"] < fi["ga2m_risk"]
+    assert fi.get("winner") == "btree"
+
+
 def test_predict_offset_multicolumn_btree():
     rng = np.random.default_rng(12)
     n = 300
@@ -148,3 +166,27 @@ def test_fast_autospec_binary_classification():
     fit = rec.fit(df)
     probs = np.asarray(fit.predict(type="response"), dtype=float)
     assert np.all((probs > 0) & (probs < 1))
+
+
+def _make_separable_binary(n: int = 800, seed: int = 21) -> pl.DataFrame:
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, 4))
+    y = (2.0 * X[:, 0] - X[:, 1] > 0).astype(float)
+    return pl.DataFrame({f"x{i}": X[:, i] for i in range(4)} | {"y": y})
+
+
+def test_fast_autospec_separable_binary_chooses_line_search_by_cv():
+    df = _make_separable_binary()
+    rec = mb.autospec(df, "y", budget=200, search="fast", seed=0)
+    ev = rec.evidence.get("fast_step")
+    assert ev is not None
+    assert ev["line_search_risk"] < ev["fixed_risk"]
+    assert ev["chosen"] == "line_search"
+    assert rec.control.step == "line_search"
+
+
+def test_fast_autospec_explicit_fixed_step_is_kept():
+    df = _make_separable_binary()
+    rec = mb.autospec(df, "y", budget=200, search="fast", seed=0, step="fixed")
+    assert "fast_step" not in rec.evidence
+    assert rec.control.step == "fixed"

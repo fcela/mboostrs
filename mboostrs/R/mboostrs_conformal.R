@@ -816,17 +816,20 @@ adaptive_conformal_stream <- function(predicted, observed, half_width,
   alpha_path <- numeric(n)
   multipliers <- numeric(n)
   covered <- logical(n)
+  # The alpha update is not clamped (Gibbs & Candes): alpha_t <= 0 gives the
+  # whole real line and alpha_t >= 1 a zero-width interval. Their long-run
+  # coverage bound holds only without a clamp.
   for (t in seq_len(n)) {
-    a_clamped <- min(max(alpha_t, 1e-6), 0.999)
-    mult <- max(0.0, stats::qnorm(1.0 - 0.5 * a_clamped) / z_base)
-    half_t <- mult * hw[t]
+    mult <- if (alpha_t <= 0) Inf else if (alpha_t >= 1) 0.0 else
+      max(0.0, stats::qnorm(1.0 - 0.5 * alpha_t) / z_base)
+    half_t <- if (hw[t] == 0) 0.0 else mult * hw[t]
     lower[t] <- pred[t] - half_t
     upper[t] <- pred[t] + half_t
     alpha_path[t] <- alpha_t
     multipliers[t] <- mult
     err_t <- if (obs[t] < lower[t] || obs[t] > upper[t]) 1.0 else 0.0
     covered[t] <- (err_t == 0.0)
-    alpha_t <- min(max(alpha_t + lr * (target_alpha - err_t), 1e-5), 0.999)
+    alpha_t <- alpha_t + lr * (target_alpha - err_t)
   }
   list(
     lower = lower,

@@ -36,8 +36,8 @@ project:
     - title: "Part I — Using mboostrs"
       children:
         - file: usage/install.ipynb
-        - file: usage/whats_new.ipynb
         - file: usage/quickstart.ipynb
+        - file: usage/whats_new.ipynb
         - file: usage/five_decisions.ipynb
         - file: usage/glmboost.ipynb
         - file: usage/gamboost.ipynb

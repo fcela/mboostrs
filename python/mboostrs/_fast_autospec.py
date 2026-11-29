@@ -31,6 +31,7 @@ import numpy as np
 
 from mboostrs._autospec import (
     _LSS_LOGSCORE_MARGIN,
+    _STEP_DEFAULTED,
     FamilyEvidence,
     MstopEvidence,
     SpecRecommendation,
@@ -605,15 +606,75 @@ def run_fast_autospec(
     spent = 0
     stage1_max = 4800
     probe_bins = 256 if (not is_gaussian and search_n >= 600) else None
-    base_row = _plateau_probe_mstop(
-        search_data, response, additive_formula, family,
-        folds=search_folds, nu=nu, env=env or None,
-        fold_scheme=search_scheme, start=max(int(mstop), 500),
-        max_mstop=stage1_max, max_extensions=3, bins=probe_bins,
-    )
-    if base_row is None:
-        return None
-    spent += base_row.fits
+
+    def _stage1(step_rule: str | None, extensions: int) -> MstopEvidence | None:
+        return _plateau_probe_mstop(
+            search_data, response, additive_formula, family,
+            folds=search_folds, nu=nu, env=env or None,
+            fold_scheme=search_scheme, start=max(int(mstop), 500),
+            max_mstop=stage1_max, max_extensions=extensions, bins=probe_bins, step=step_rule,
+        )
+
+    if is_binary and step == "fixed" and _STEP_DEFAULTED.get():
+        # With a fixed step the logistic gradient y - p shrinks toward zero as
+        # the fitted probabilities approach 0 or 1, so on (nearly) separable
+        # data each step moves the fit less and the path runs to the mstop cap
+        # while still under-confident. A line search rescales each step. On
+        # noisy tables it is about 1% worse, so the CV risk decides. The line
+        # search runs first; the fixed path is extended past its first sweep
+        # only while it can still win, because on separable data those
+        # extensions are what pushed the search past its time limit (Musk v2).
+        ls_row = _stage1("line_search", 3)
+        fixed_row = _stage1("fixed", 0)
+        if fixed_row is None and ls_row is None:
+            return None
+        for row in (ls_row, fixed_row):
+            if row is not None:
+                spent += row.fits
+        ls_risk = float(ls_row.risk[ls_row.chosen]) if ls_row is not None else float("inf")
+        fixed_risk = float(fixed_row.risk[fixed_row.chosen]) if fixed_row is not None else float("inf")
+
+        def _line_search_wins() -> bool:
+            # The fixed step stays unless the line search is clearly better,
+            # by the rule Stage 2 uses to adopt a challenger: 1.5% lower CV
+            # risk, or 0.5% and more than two paired standard errors. On
+            # Ionosphere the line search won by 0.2% and was 10% worse held out.
+            if not np.isfinite(ls_risk) or ls_risk >= fixed_risk:
+                return False
+            if not np.isfinite(fixed_risk):
+                return True
+            rel = (fixed_risk - ls_risk) / max(1e-12, abs(fixed_risk))
+            if rel >= 0.015:
+                return True
+            a = np.asarray(ls_row.fold_scores, dtype=np.float64)
+            b = np.asarray(fixed_row.fold_scores, dtype=np.float64)
+            if rel < 0.005 or a.size != b.size or a.size < 2:
+                return False
+            se = float(_paired_se(a, b, _partitions(search_folds)))
+            return bool(np.isfinite(se) and fixed_risk - ls_risk > 2.0 * se)
+
+        if fixed_row is not None and fixed_row.at_boundary and not _line_search_wins():
+            extended = _stage1("fixed", 3)
+            if extended is not None:
+                spent += extended.fits
+                fixed_row = extended
+                fixed_risk = float(extended.risk[extended.chosen])
+        chose_ls = _line_search_wins()
+        evidence["fast_step"] = {
+            "fixed_risk": fixed_risk,
+            "line_search_risk": ls_risk,
+            "chosen": "line_search" if chose_ls else "fixed",
+        }
+        if chose_ls:
+            step = "line_search"
+            base_row = ls_row
+        else:
+            base_row = fixed_row
+    else:
+        base_row = _stage1(step, 3)
+        if base_row is None:
+            return None
+        spent += base_row.fits
     best_formula = additive_formula
     best_row = base_row
     best_nu = float(nu)
@@ -783,25 +844,12 @@ def run_fast_autospec(
             }
 
         ga2m_res = _eval_stage2("ga2m", ga2m_terms, ga2m_added, is_tree=False)
-        # Skip the Stage 2B btree CV sweep when smooth GA2M pairs already
-        # captured essentially all of the interaction gain observed by the
-        # unrestricted depth-4 radar tree (cutting Stage 2 runtime in half).
-        skip_tree = False
-        if ga2m_res is not None and ga2m_res["beats_base"] and has_tree_term:
-            ga2m_drop = base_risk - ga2m_res["risk"]
-            if not is_binary and radar.val_loss_null > 1e-12:
-                ga2m_r2_gain = ga2m_drop / radar.val_loss_null
-                if ga2m_res["rel_gain"] >= 0.30 or (
-                    radar.interaction_gain > 0.0 and ga2m_r2_gain >= 0.90 * radar.interaction_gain
-                ):
-                    skip_tree = True
-            elif is_binary and radar.val_loss_null > 1e-12:
-                ga2m_ll_gain = ga2m_drop / radar.val_loss_null
-                if ga2m_res["rel_gain"] >= 0.12 or (
-                    radar.interaction_gain > 0.0 and ga2m_ll_gain >= 0.90 * radar.interaction_gain
-                ):
-                    skip_tree = True
-        tree_res = None if skip_tree else _eval_stage2("btree", tree_terms, tree_added_desc, is_tree=has_tree_term)
+        # Both challengers are always scored. A large gain from the smooth
+        # pairs means the interactions are strong, which is when a joint tree
+        # is most likely to do better still (airfoil_self_noise,
+        # naval_propulsion_plant, grid_stability and Early Stage Diabetes lost
+        # 1.7-3.1x in held-out loss when the tree was skipped on that basis).
+        tree_res = _eval_stage2("btree", tree_terms, tree_added_desc, is_tree=has_tree_term)
 
         chosen_s2: dict[str, Any] | None = None
         if ga2m_res is not None and ga2m_res["beats_base"] and tree_res is not None and tree_res["beats_base"]:

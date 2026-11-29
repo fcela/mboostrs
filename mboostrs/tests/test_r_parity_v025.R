@@ -1,6 +1,8 @@
 # R frontend parity tests for v0.2.5 additions (btree histogram/regularization,
 # bbs knot_placement/bins validation, and adaptive_conformal_stream).
 
+library(mboostrs)
+
 set.seed(42)
 
 # 1. Online Adaptive Conformal Inference stream under 2.5x scale shift
