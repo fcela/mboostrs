@@ -26,3 +26,12 @@
    informed by diagnostics on the same 95 real tables, development exposure
    remains elevated relative to the five untouched competitors; fresh held-out
    splits (seeds 6000–6001) were run separately as a generalization check.
+6. 2026-11-29 refresh of the `mboostrs` arm (0.2.11 code): all 320 `mboostrs`
+   runs, the 50,000 × 20 D5 session and the 10-task D10 check were rerun on the
+   same Apple M4 harness after `btree` gained symmetric growth, row
+   subsampling and split noise with measured defaults, and `mb.fit` began
+   scoring that tree and its previous depthwise tree on the same folds. The
+   tree settings were chosen on these 95 tables, so the real-data comparison
+   carries further development exposure; the held-out check is
+   `docs/benchmarks/fresh_heldout/` (`analysis.json` for 0.2.9 held out,
+   `analysis_v0.2.11.json` for this code, development-exposed).

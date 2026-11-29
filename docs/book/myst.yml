@@ -17,7 +17,7 @@ version: 1
 project:
   id: mboostrs-book
   title: "mboostrs — component-wise gradient boosting in Rust"
-  subtitle: "Version 0.2.9"
+  subtitle: "Version 0.2.10"
   description: >-
     Three-layer documentation for mboostrs: usage tutorials, a methodological
     review, and implementation details.
@@ -197,6 +197,7 @@ project:
         - title: "Headline competitive benchmarks"
           children:
             - file: benchmarks/heldout_competition.ipynb
+            - file: benchmarks/fresh_heldout.ipynb
             - file: benchmarks/distributional_shootout.ipynb
             - file: benchmarks/competitive_shootout.ipynb
             - file: benchmarks/competitive_refresh.ipynb
@@ -283,5 +284,5 @@ site:
   template: ./book-theme
   options:
     url: https://fcela.github.io/mboostrs
-    logo_text: "mboostrs 0.2.9"
+    logo_text: "mboostrs 0.2.10"
     style: custom.css
