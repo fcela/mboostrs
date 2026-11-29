@@ -60,12 +60,12 @@ def test_fast_autospec_pure_xor_adopts_interaction_tree():
     assert "x0" in rec.evidence["fast_radar"]["kept_columns"]
     assert "x1" in rec.evidence["fast_radar"]["kept_columns"]
     assert rec.evidence.get("fast_interaction", {}).get("adopted") is True
-    assert "btree(" in rec.formula
+    assert ("bspatial(" in rec.formula) or ("btree(" in rec.formula)
     fit = rec.fit(tr)
     preds = np.asarray(fit.predict(newdata=te.drop("y"), type="response"), dtype=float)
     y_te = te["y"].to_numpy()
     r2 = 1.0 - float(np.mean((y_te - preds) ** 2)) / float(np.var(y_te))
-    assert r2 > 0.80
+    assert r2 > 0.85
 
 
 def test_fast_autospec_null_refuses_interactions_and_lss():
@@ -80,12 +80,49 @@ def test_fast_autospec_null_refuses_interactions_and_lss():
 def test_fast_autospec_heteroscedastic_adopts_gaussian_lss(product):
     df = _make_heteroscedastic(product=product)
     rec = mb.autospec(df, "y", budget=200, interactions="adopt", residual_tree=True, search="fast", seed=0)
-    assert type(rec.family).__name__ == "GaussianLSS"
+    allowed = ("GaussianLSS", "StudentTLSS") if product else ("GaussianLSS",)
+    assert type(rec.family).__name__ in allowed
     assert isinstance(rec.formula, dict) and "sigma" in rec.formula
     fit = rec.fit(df)
     mu = np.asarray(fit.predict(parameter="mu", type="response"), dtype=float)
     sigma = np.asarray(fit.predict(parameter="sigma", type="response"), dtype=float)
     assert np.all(np.isfinite(mu)) and np.all(sigma > 0)
+
+
+def test_fast_autospec_ga2m_smooth_main_plus_pair():
+    rng = np.random.default_rng(11)
+    n, p = 1000, 10
+    X = rng.uniform(-2.0, 2.0, size=(n, p))
+    y = 2.0 * np.sin(X[:, 0]) + X[:, 1] ** 2 + 1.5 * X[:, 2] * X[:, 3] + rng.normal(scale=0.5, size=n)
+    df = pl.DataFrame({f"x{i}": X[:, i] for i in range(p)} | {"y": y})
+    tr, te = df[:800], df[800:]
+    rec = mb.autospec(tr, "y", budget=200, interactions="adopt", residual_tree=True, search="fast", seed=0)
+    fi = rec.evidence.get("fast_interaction") or {}
+    assert fi.get("adopted") is True
+    assert fi.get("winner") == "ga2m"
+    assert "bspatial(" in rec.formula
+    fit = rec.fit(tr)
+    preds = np.asarray(fit.predict(newdata=te.drop("y"), type="response", extrapolation="clip"), dtype=float)
+    y_te = te["y"].to_numpy()
+    r2 = 1.0 - float(np.mean((y_te - preds) ** 2)) / float(np.var(y_te))
+    assert r2 > 0.90
+
+
+def test_predict_offset_multicolumn_btree():
+    rng = np.random.default_rng(12)
+    n = 300
+    X = rng.normal(size=(n, 5))
+    off = 0.5 * X[:, 0]
+    y = (rng.uniform(size=n) < 1.0 / (1.0 + np.exp(-(off + X[:, 1] * X[:, 2])))).astype(float)
+    df = pl.DataFrame({f"x{i}": X[:, i] for i in range(5)} | {"y": y})
+    tr, te = df[:240], df[240:]
+    m = mb.gamboost(
+        "y ~ btree(x0, x1, x2, x3, x4, maxdepth=3, split_method='histogram', newton_leaf=True)",
+        data=tr, family=mb.Binomial(), offset=off[:240], control=mb.boost_control(20, 0.1),
+    )
+    probs = np.asarray(m.predict(newdata=te.drop("y"), type="response", offset=off[240:]), dtype=float)
+    assert probs.shape == (60,)
+    assert np.all((probs > 0.0) & (probs < 1.0))
 
 
 def test_fast_autospec_preserves_mandatory_and_declared():

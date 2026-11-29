@@ -588,6 +588,7 @@ def run_fast_autospec(
             "needs_interactions": radar.needs_interactions,
             "interaction_gain": round(radar.interaction_gain, 5),
             "interaction_columns": radar.interaction_columns,
+            "interaction_pairs": radar.interaction_pairs,
             "needs_lss_spread": radar.needs_lss_spread,
             "needs_lss_tree_scale": radar.needs_lss_tree_scale,
             "spread_logscore_gain": round(radar.spread_logscore_gain, 5),
@@ -621,35 +622,103 @@ def run_fast_autospec(
     base_folds = np.asarray(base_row.fold_scores, dtype=np.float64)
     parts = _partitions(search_folds)
 
-    # ── Stage 2: Gated Interaction / Spatial / Histogram-Tree Challenger ─────
+    # ── Stage 2: Gated GA2M (Smooth Pairs) vs. Histogram-Tree Challengers ───
     use_residual_tree = bool(residual_tree)
     wants_inter = (interactions == "adopt") or use_residual_tree or (coord_pair is not None)
     if wants_inter and (radar.needs_interactions or coord_pair is not None):
-        challenger_terms = list(kept_terms)
-        added_desc: list[str] = []
+        held_groups = set(groups)
+        if held_out_group is not None:
+            held_groups.add(held_out_group)
+
+        def _is_forbidden_pair(a: str, b: str) -> bool:
+            if not forbidden:
+                return False
+            return any((a in fp and b in fp) for fp in forbidden)
+
+        def _distinct_finite_count(col_name: str) -> int:
+            raw = read_column(search_data, col_name).values
+            try:
+                arr = np.asarray(raw, dtype=np.float64)
+                return int(np.unique(arr[np.isfinite(arr)]).size)
+            except (TypeError, ValueError):
+                vals = [v for v in (raw.tolist() if hasattr(raw, "tolist") else list(raw)) if v is not None]
+                return len(set(vals))
+
+        # Stage 2A: Smooth GA2M challenger (main effects + top FAST pairs + coord_pair).
+        ga2m_terms = list(kept_terms)
+        ga2m_added: list[str] = []
         if coord_pair is not None and coordinates is None:
             c1, c2 = coord_pair
             sp_term = f"bspatial({quote_name(c1)}, {quote_name(c2)}, knots=10)"
-            if sp_term not in challenger_terms:
-                challenger_terms.append(sp_term)
-                added_desc.append(sp_term)
+            if sp_term not in ga2m_terms:
+                ga2m_terms.append(sp_term)
+                ga2m_added.append(sp_term)
 
-        tree_added = False
-        if radar.needs_interactions:
-            held_groups = set(groups)
-            if held_out_group is not None:
-                held_groups.add(held_out_group)
+        if radar.needs_interactions and (interactions == "adopt" or use_residual_tree):
+            max_ga2m_pairs = 4 if search_n >= 1000 else 3
+            raw_pairs = list(radar.interaction_pairs)
+            # Fallback to top numeric pair when residual_tree is disabled and FAST
+            # returned no pairs above the validation floor.
+            if not raw_pairs and not use_residual_tree and interactions == "adopt":
+                num_active = [
+                    c for c in (radar.interaction_columns or radar.kept_columns)
+                    if c in col_by_name and c not in held_groups and col_by_name[c].kind == "numeric"
+                ]
+                if len(num_active) >= 2:
+                    raw_pairs = [(num_active[0], num_active[1])]
+                    if len(num_active) >= 3:
+                        raw_pairs.append((num_active[0], num_active[2]))
+
+            added_pair_count = 0
+            for a, b in raw_pairs:
+                if added_pair_count >= max_ga2m_pairs:
+                    break
+                if a not in col_by_name or b not in col_by_name:
+                    continue
+                if a in held_groups or b in held_groups or _is_forbidden_pair(a, b):
+                    continue
+                ca, cb = col_by_name[a], col_by_name[b]
+                if ca.kind == "numeric" and cb.kind == "numeric":
+                    if _distinct_finite_count(a) < 5 or _distinct_finite_count(b) < 5:
+                        continue
+                    pair_term = f"bspatial({quote_name(a)}, {quote_name(b)}, knots=6, df=6)"
+                elif ca.kind == "numeric" and cb.kind in ("boolean", "categorical"):
+                    if _distinct_finite_count(a) < 5 or not (2 <= _distinct_finite_count(b) <= 10):
+                        continue
+                    pair_term = f"bbs({quote_name(a)}, by={quote_name(b)}, df={df:g})"
+                elif cb.kind == "numeric" and ca.kind in ("boolean", "categorical"):
+                    if _distinct_finite_count(b) < 5 or not (2 <= _distinct_finite_count(a) <= 10):
+                        continue
+                    pair_term = f"bbs({quote_name(b)}, by={quote_name(a)}, df={df:g})"
+                else:
+                    continue
+                if pair_term not in ga2m_terms:
+                    ga2m_terms.append(pair_term)
+                    ga2m_added.append(pair_term)
+                    added_pair_count += 1
+
+        # Stage 2B: Joint histogram btree challenger (handles 3-way+ / sharp thresholds).
+        tree_terms = list(kept_terms)
+        tree_added_desc: list[str] = []
+        if coord_pair is not None and coordinates is None:
+            c1, c2 = coord_pair
+            sp_term = f"bspatial({quote_name(c1)}, {quote_name(c2)}, knots=10)"
+            if sp_term not in tree_terms:
+                tree_terms.append(sp_term)
+                tree_added_desc.append(sp_term)
+
+        has_tree_term = False
+        if radar.needs_interactions and use_residual_tree:
             active_cols = [
                 c for c in (radar.interaction_columns or radar.kept_columns)
                 if c in col_by_name and c not in held_groups
             ]
-            # Filter out forbidden pairs if any.
             if forbidden and len(active_cols) >= 2:
                 active_cols = [
                     c for c in active_cols
                     if not any(c in pair for pair in forbidden)
                 ]
-            if use_residual_tree and len(active_cols) >= 2:
+            if len(active_cols) >= 2:
                 split_opt = ", split_method=histogram" if search_n >= 256 else ""
                 tree_depth = 5 if (radar.interaction_gain >= 0.06 and search_n >= 800) else 4
                 minbucket = max(10, min(25, search_n // 60))
@@ -665,65 +734,132 @@ def run_fast_autospec(
                     f"btree({cols_str}, maxdepth={tree_depth}, minbucket={minbucket}, "
                     f"selection=sse{split_opt}, lambda_leaf={lambda_leaf:g}{colsample_opt}{newton_opt})"
                 )
-                challenger_terms.append(tree_term)
-                added_desc.append(tree_term)
-                tree_added = True
-            elif interactions == "adopt" and len(active_cols) >= 2:
-                num_active = [c for c in active_cols if col_by_name[c].kind == "numeric"]
-                if len(num_active) >= 2:
-                    pairs_to_try = [(num_active[0], num_active[1])]
-                    if len(num_active) >= 3:
-                        pairs_to_try.append((num_active[0], num_active[2]))
-                    for a, b in pairs_to_try:
-                        pair_term = (
-                            f"bbs({quote_name(a)}, knots=8, df={df:g}) %X% "
-                            f"bbs({quote_name(b)}, knots=8, df={df:g})"
-                        )
-                        challenger_terms.append(pair_term)
-                        added_desc.append(pair_term)
+                tree_terms.append(tree_term)
+                tree_added_desc.append(tree_term)
+                has_tree_term = True
 
-        if added_desc:
-            cand_formula = f"{resp_q} ~ " + " + ".join(challenger_terms)
-            cand_nu = min(float(nu), 0.1) if tree_added else float(nu)
-            cand_step = "line_search" if (is_binary and tree_added) else step
-            cand_row = _plateau_probe_mstop(
-                search_data, response, cand_formula, family,
-                folds=search_folds, nu=cand_nu, env=env or None,
-                fold_scheme=search_scheme, start=400, max_mstop=1600,
-                bins=probe_bins, step=cand_step,
+        def _eval_stage2(label: str, c_terms: list[str], added: list[str], is_tree: bool) -> dict[str, Any] | None:
+            nonlocal spent
+            if not added:
+                return None
+            c_formula = f"{resp_q} ~ " + " + ".join(c_terms)
+            c_nu = min(float(nu), 0.1) if is_tree else float(nu)
+            c_step = "line_search" if (is_binary and is_tree) else step
+            c_max = 1600 if is_tree else 2400
+            c_row = _plateau_probe_mstop(
+                search_data, response, c_formula, family,
+                folds=search_folds, nu=c_nu, env=env or None,
+                fold_scheme=search_scheme, start=400, max_mstop=c_max,
+                bins=probe_bins, step=c_step,
             )
-            if cand_row is not None:
-                spent += cand_row.fits
-                cand_risk = float(cand_row.risk[cand_row.chosen])
-                cand_folds = np.asarray(cand_row.fold_scores, dtype=np.float64)
-                rel_gain = (base_risk - cand_risk) / max(1e-12, abs(base_risk))
-                se = (
-                    float(_paired_se(cand_folds, base_folds, parts))
-                    if cand_folds.size == base_folds.size and cand_folds.size >= 2
-                    else float("nan")
+            if c_row is None:
+                return None
+            spent += c_row.fits
+            c_risk = float(c_row.risk[c_row.chosen])
+            c_folds = np.asarray(c_row.fold_scores, dtype=np.float64)
+            rel_gain = (base_risk - c_risk) / max(1e-12, abs(base_risk))
+            se = (
+                float(_paired_se(c_folds, base_folds, parts))
+                if c_folds.size == base_folds.size and c_folds.size >= 2
+                else float("nan")
+            )
+            diff = base_risk - c_risk
+            beats_base = bool(
+                c_risk < base_risk
+                and (rel_gain >= 0.015 or (rel_gain >= 0.005 and np.isfinite(se) and diff > 2.0 * se))
+            )
+            return {
+                "label": label,
+                "formula": c_formula,
+                "added": tuple(added),
+                "row": c_row,
+                "risk": c_risk,
+                "folds": c_folds,
+                "rel_gain": float(rel_gain),
+                "se": se,
+                "beats_base": beats_base,
+                "nu": c_nu,
+                "step": c_step,
+            }
+
+        ga2m_res = _eval_stage2("ga2m", ga2m_terms, ga2m_added, is_tree=False)
+        # Skip the Stage 2B btree CV sweep when smooth GA2M pairs already
+        # captured essentially all of the interaction gain observed by the
+        # unrestricted depth-4 radar tree (cutting Stage 2 runtime in half).
+        skip_tree = False
+        if ga2m_res is not None and ga2m_res["beats_base"] and has_tree_term:
+            ga2m_drop = base_risk - ga2m_res["risk"]
+            if not is_binary and radar.val_loss_null > 1e-12:
+                ga2m_r2_gain = ga2m_drop / radar.val_loss_null
+                if ga2m_res["rel_gain"] >= 0.30 or (
+                    radar.interaction_gain > 0.0 and ga2m_r2_gain >= 0.90 * radar.interaction_gain
+                ):
+                    skip_tree = True
+            elif is_binary and radar.val_loss_null > 1e-12:
+                ga2m_ll_gain = ga2m_drop / radar.val_loss_null
+                if ga2m_res["rel_gain"] >= 0.12 or (
+                    radar.interaction_gain > 0.0 and ga2m_ll_gain >= 0.90 * radar.interaction_gain
+                ):
+                    skip_tree = True
+        tree_res = None if skip_tree else _eval_stage2("btree", tree_terms, tree_added_desc, is_tree=has_tree_term)
+
+        chosen_s2: dict[str, Any] | None = None
+        if ga2m_res is not None and ga2m_res["beats_base"] and tree_res is not None and tree_res["beats_base"]:
+            # Prefer smooth interpretable GA2M unless btree beats GA2M by a clear CV margin.
+            g_risk = ga2m_res["risk"]
+            t_risk = tree_res["risk"]
+            t_rel_vs_g = (g_risk - t_risk) / max(1e-12, abs(g_risk))
+            t_se_vs_g = (
+                float(_paired_se(tree_res["folds"], ga2m_res["folds"], parts))
+                if tree_res["folds"].size == ga2m_res["folds"].size and tree_res["folds"].size >= 2
+                else float("nan")
+            )
+            tree_beats_ga2m = bool(
+                t_risk < g_risk
+                and (
+                    t_rel_vs_g >= 0.015
+                    or (
+                        t_rel_vs_g >= 0.005
+                        and np.isfinite(t_se_vs_g)
+                        and (g_risk - t_risk) > 2.0 * t_se_vs_g
+                    )
                 )
-                diff = base_risk - cand_risk
-                adopted_inter = bool(
-                    cand_risk < base_risk
-                    and (rel_gain >= 0.015 or (rel_gain >= 0.005 and np.isfinite(se) and diff > 2.0 * se))
-                )
-                evidence["fast_interaction"] = {
-                    "added": tuple(added_desc),
-                    "base_risk": base_risk,
-                    "candidate_risk": cand_risk,
-                    "relative_gain": float(rel_gain),
-                    "paired_se": se,
-                    "adopted": adopted_inter,
-                    "candidate_mstop": int(cand_row.chosen),
-                    "candidate_nu": cand_nu,
-                    "candidate_step": cand_step,
-                }
-                if adopted_inter:
-                    best_formula = cand_formula
-                    best_row = cand_row
-                    best_nu = cand_nu
-                    best_step = cand_step
-                    measured.append("interactions")
+            )
+            chosen_s2 = tree_res if tree_beats_ga2m else ga2m_res
+        elif ga2m_res is not None and ga2m_res["beats_base"]:
+            chosen_s2 = ga2m_res
+        elif tree_res is not None and tree_res["beats_base"]:
+            chosen_s2 = tree_res
+
+        # Record evidence (winner if adopted, else best evaluated challenger).
+        report_s2 = chosen_s2
+        if report_s2 is None:
+            evals = [r for r in (ga2m_res, tree_res) if r is not None]
+            if evals:
+                report_s2 = min(evals, key=lambda r: r["risk"])
+
+        if report_s2 is not None:
+            adopted_inter = chosen_s2 is not None
+            evidence["fast_interaction"] = {
+                "winner": report_s2["label"] if adopted_inter else "none",
+                "added": report_s2["added"],
+                "base_risk": base_risk,
+                "candidate_risk": report_s2["risk"],
+                "relative_gain": report_s2["rel_gain"],
+                "paired_se": report_s2["se"],
+                "adopted": adopted_inter,
+                "candidate_mstop": int(report_s2["row"].chosen),
+                "candidate_nu": report_s2["nu"],
+                "candidate_step": report_s2["step"],
+                "ga2m_risk": ga2m_res["risk"] if ga2m_res is not None else None,
+                "btree_risk": tree_res["risk"] if tree_res is not None else None,
+            }
+            if adopted_inter:
+                best_formula = report_s2["formula"]
+                best_row = report_s2["row"]
+                best_nu = report_s2["nu"]
+                best_step = report_s2["step"]
+                measured.append("interactions")
 
     # ── Stage 3: Gated Multi-Family Noncyclic Distributional Challenger ──────
     chosen_family: Any = family

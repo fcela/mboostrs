@@ -2166,10 +2166,12 @@ class GAMBoostModel(ModelAPIMixin):
 
             x_data, by_data = self._apply_extrapolation_policy(
                 x_data, extrapolation, by_data)
-            # An offset-only model has no learner column to count rows from.
+            # An offset-only model has no learner column to count rows from,
+            # and multi-column learners (btree, bspatial, buser) store flattened
+            # n_rows * p slices in x_data[0], so always use n_rows.
             n_rows = _frame_length(newdata, "newdata")
             effective_offset = _resolve_prediction_offset(
-                self._offset, offset, self._family, len(x_data[0]) if x_data else n_rows,
+                self._offset, offset, self._family, n_rows,
                 requires_explicit=True)
 
             eta = np.asarray(

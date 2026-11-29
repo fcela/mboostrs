@@ -120,9 +120,9 @@ def _run_arm(arm, X_tr, y_tr, X_te, kind, seed):
     return pred, time.perf_counter() - t0
 
 
-def _run_one_task(task):
+def _run_one_task(args):
+    task, arms = args
     name, kind, X, y = task
-    arms = ("mboostrs", "catboost", "lightgbm", "xgboost", "ebm")
     n = X.shape[0]
     out = []
     with warnings.catch_warnings():
@@ -142,16 +142,30 @@ def _run_one_task(task):
 
 
 def main():
+    import argparse
     from concurrent.futures import ProcessPoolExecutor
 
+    parser = argparse.ArgumentParser(description="Fresh unseen held-out benchmark.")
+    parser.add_argument(
+        "--mboostrs-only", action="store_true",
+        help="Refresh only the mboostrs arm, preserving recorded competitor rows verbatim.",
+    )
+    cli_args = parser.parse_args()
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    arms = ("mboostrs", "catboost", "lightgbm", "xgboost", "ebm")
+    all_arms = ("mboostrs", "catboost", "lightgbm", "xgboost", "ebm")
+    run_arms = ("mboostrs",) if cli_args.mboostrs_only else all_arms
     rows = []
+    if cli_args.mboostrs_only and (OUT_DIR / "results.json").exists():
+        prev = json.loads((OUT_DIR / "results.json").read_text(encoding="utf-8"))
+        rows.extend(r for r in prev.get("rows", []) if r.get("arm") != "mboostrs")
+
     with ProcessPoolExecutor(max_workers=8) as pool:
-        for chunk in pool.map(_run_one_task, _tasks()):
+        for chunk in pool.map(_run_one_task, [(t, run_arms) for t in _tasks()]):
             rows.extend(chunk)
 
     # Aggregate mean loss per (task, arm) and rank
+    arms = all_arms
     task_names = sorted({r["task"] for r in rows})
     summary = {a: {"ranks": [], "wins": 0, "med_seconds": 0.0} for a in arms}
     per_task = {}
