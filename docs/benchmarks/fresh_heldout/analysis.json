@@ -1,0 +1,853 @@
+{
+ "overall": {
+  "tasks": 55,
+  "by_library": {
+   "mboostrs": {
+    "mean_rank": 2.909,
+    "wins": 11,
+    "complete_tasks": 55,
+    "completed_runs": 165,
+    "median_fit_predict_seconds": 10.419
+   },
+   "catboost": {
+    "mean_rank": 1.891,
+    "wins": 26,
+    "complete_tasks": 55,
+    "completed_runs": 165,
+    "median_fit_predict_seconds": 6.99
+   },
+   "lightgbm": {
+    "mean_rank": 3.345,
+    "wins": 3,
+    "complete_tasks": 55,
+    "completed_runs": 165,
+    "median_fit_predict_seconds": 0.21
+   },
+   "xgboost": {
+    "mean_rank": 4.491,
+    "wins": 1,
+    "complete_tasks": 55,
+    "completed_runs": 165,
+    "median_fit_predict_seconds": 0.303
+   },
+   "ebm": {
+    "mean_rank": 2.364,
+    "wins": 14,
+    "complete_tasks": 51,
+    "completed_runs": 153,
+    "median_fit_predict_seconds": 113.123
+   }
+  },
+  "mboostrs_vs": {
+   "catboost": {
+    "paired_tasks": 55,
+    "mboostrs_better": 17,
+    "mboostrs_worse": 38,
+    "median_loss_ratio": 1.0336,
+    "geometric_mean_loss_ratio": 1.1773,
+    "geometric_mean_ci95": [
+     1.0138,
+     1.4974
+    ],
+    "wilcoxon_p": 0.0005565263772037085
+   },
+   "lightgbm": {
+    "paired_tasks": 55,
+    "mboostrs_better": 36,
+    "mboostrs_worse": 19,
+    "median_loss_ratio": 0.9711,
+    "geometric_mean_loss_ratio": 1.0686,
+    "geometric_mean_ci95": [
+     0.8999,
+     1.3822
+    ],
+    "wilcoxon_p": 0.0813793856445213
+   },
+   "xgboost": {
+    "paired_tasks": 55,
+    "mboostrs_better": 44,
+    "mboostrs_worse": 11,
+    "median_loss_ratio": 0.8609,
+    "geometric_mean_loss_ratio": 0.9154,
+    "geometric_mean_ci95": [
+     0.7466,
+     1.2224
+    ],
+    "wilcoxon_p": 7.0922232071804016e-06
+   },
+   "ebm": {
+    "paired_tasks": 51,
+    "mboostrs_better": 14,
+    "mboostrs_worse": 37,
+    "median_loss_ratio": 1.0099,
+    "geometric_mean_loss_ratio": 1.0325,
+    "geometric_mean_ci95": [
+     0.9936,
+     1.0695
+    ],
+    "wilcoxon_p": 0.004127089866598203
+   },
+   "reference": {
+    "paired_tasks": 55,
+    "mboostrs_better": 51,
+    "mboostrs_worse": 4,
+    "median_loss_ratio": 0.9266,
+    "geometric_mean_loss_ratio": 0.7331,
+    "geometric_mean_ci95": [
+     0.6129,
+     0.8503
+    ],
+    "wilcoxon_p": 4.7242437027875215e-09
+   }
+  }
+ },
+ "regression": {
+  "tasks": 22,
+  "by_library": {
+   "mboostrs": {
+    "mean_rank": 3.364,
+    "wins": 4,
+    "complete_tasks": 22,
+    "completed_runs": 66,
+    "median_fit_predict_seconds": 11.192
+   },
+   "catboost": {
+    "mean_rank": 1.955,
+    "wins": 9,
+    "complete_tasks": 22,
+    "completed_runs": 66,
+    "median_fit_predict_seconds": 4.197
+   },
+   "lightgbm": {
+    "mean_rank": 2.818,
+    "wins": 3,
+    "complete_tasks": 22,
+    "completed_runs": 66,
+    "median_fit_predict_seconds": 0.179
+   },
+   "xgboost": {
+    "mean_rank": 4.318,
+    "wins": 1,
+    "complete_tasks": 22,
+    "completed_runs": 66,
+    "median_fit_predict_seconds": 0.196
+   },
+   "ebm": {
+    "mean_rank": 2.545,
+    "wins": 5,
+    "complete_tasks": 21,
+    "completed_runs": 63,
+    "median_fit_predict_seconds": 132.218
+   }
+  },
+  "mboostrs_vs": {
+   "catboost": {
+    "paired_tasks": 22,
+    "mboostrs_better": 5,
+    "mboostrs_worse": 17,
+    "median_loss_ratio": 1.0965,
+    "geometric_mean_loss_ratio": 1.4263,
+    "geometric_mean_ci95": [
+     0.9769,
+     2.534
+    ],
+    "wilcoxon_p": 0.01272726058959961
+   },
+   "lightgbm": {
+    "paired_tasks": 22,
+    "mboostrs_better": 10,
+    "mboostrs_worse": 12,
+    "median_loss_ratio": 1.0185,
+    "geometric_mean_loss_ratio": 1.3856,
+    "geometric_mean_ci95": [
+     0.9099,
+     2.5313
+    ],
+    "wilcoxon_p": 0.24789905548095703
+   },
+   "xgboost": {
+    "paired_tasks": 22,
+    "mboostrs_better": 15,
+    "mboostrs_worse": 7,
+    "median_loss_ratio": 0.9007,
+    "geometric_mean_loss_ratio": 1.1982,
+    "geometric_mean_ci95": [
+     0.7336,
+     2.3363
+    ],
+    "wilcoxon_p": 0.1761918067932129
+   },
+   "ebm": {
+    "paired_tasks": 21,
+    "mboostrs_better": 5,
+    "mboostrs_worse": 16,
+    "median_loss_ratio": 1.03,
+    "geometric_mean_loss_ratio": 1.0511,
+    "geometric_mean_ci95": [
+     0.9615,
+     1.1347
+    ],
+    "wilcoxon_p": 0.02157115936279297
+   },
+   "reference": {
+    "paired_tasks": 22,
+    "mboostrs_better": 20,
+    "mboostrs_worse": 2,
+    "median_loss_ratio": 0.8311,
+    "geometric_mean_loss_ratio": 0.558,
+    "geometric_mean_ci95": [
+     0.3713,
+     0.7841
+    ],
+    "wilcoxon_p": 3.337860107421875e-05
+   }
+  }
+ },
+ "binary": {
+  "tasks": 33,
+  "by_library": {
+   "mboostrs": {
+    "mean_rank": 2.606,
+    "wins": 7,
+    "complete_tasks": 33,
+    "completed_runs": 99,
+    "median_fit_predict_seconds": 9.135
+   },
+   "catboost": {
+    "mean_rank": 1.848,
+    "wins": 17,
+    "complete_tasks": 33,
+    "completed_runs": 99,
+    "median_fit_predict_seconds": 7.755
+   },
+   "lightgbm": {
+    "mean_rank": 3.697,
+    "wins": 0,
+    "complete_tasks": 33,
+    "completed_runs": 99,
+    "median_fit_predict_seconds": 0.23
+   },
+   "xgboost": {
+    "mean_rank": 4.606,
+    "wins": 0,
+    "complete_tasks": 33,
+    "completed_runs": 99,
+    "median_fit_predict_seconds": 0.309
+   },
+   "ebm": {
+    "mean_rank": 2.242,
+    "wins": 9,
+    "complete_tasks": 30,
+    "completed_runs": 90,
+    "median_fit_predict_seconds": 107.22
+   }
+  },
+  "mboostrs_vs": {
+   "catboost": {
+    "paired_tasks": 33,
+    "mboostrs_better": 12,
+    "mboostrs_worse": 21,
+    "median_loss_ratio": 1.0246,
+    "geometric_mean_loss_ratio": 1.036,
+    "geometric_mean_ci95": [
+     1.0117,
+     1.0622
+    ],
+    "wilcoxon_p": 0.012285702163353562
+   },
+   "lightgbm": {
+    "paired_tasks": 33,
+    "mboostrs_better": 26,
+    "mboostrs_worse": 7,
+    "median_loss_ratio": 0.9459,
+    "geometric_mean_loss_ratio": 0.8986,
+    "geometric_mean_ci95": [
+     0.8421,
+     0.9516
+    ],
+    "wilcoxon_p": 0.00040419818833470345
+   },
+   "xgboost": {
+    "paired_tasks": 33,
+    "mboostrs_better": 29,
+    "mboostrs_worse": 4,
+    "median_loss_ratio": 0.8256,
+    "geometric_mean_loss_ratio": 0.765,
+    "geometric_mean_ci95": [
+     0.7008,
+     0.8288
+    ],
+    "wilcoxon_p": 7.147900760173798e-08
+   },
+   "ebm": {
+    "paired_tasks": 30,
+    "mboostrs_better": 9,
+    "mboostrs_worse": 21,
+    "median_loss_ratio": 1.0076,
+    "geometric_mean_loss_ratio": 1.0198,
+    "geometric_mean_ci95": [
+     0.9991,
+     1.0446
+    ],
+    "wilcoxon_p": 0.10039735585451126
+   },
+   "reference": {
+    "paired_tasks": 33,
+    "mboostrs_better": 31,
+    "mboostrs_worse": 2,
+    "median_loss_ratio": 0.9379,
+    "geometric_mean_loss_ratio": 0.8793,
+    "geometric_mean_ci95": [
+     0.8226,
+     0.9301
+    ],
+    "wilcoxon_p": 1.4901161193847656e-07
+   }
+  }
+ },
+ "secondary": {
+  "binary_median_ece": {
+   "mboostrs": 0.0233,
+   "catboost": 0.0274,
+   "lightgbm": 0.0492,
+   "xgboost": 0.0715,
+   "ebm": 0.0252,
+   "reference": 0.0322
+  },
+  "regression_median_90pct_interval_coverage": {
+   "mboostrs": 0.8998,
+   "catboost": 0.8486,
+   "lightgbm": 0.8182,
+   "xgboost": 0.8233,
+   "reference": 0.9086
+  }
+ },
+ "failures": [
+  {
+   "id": "41144",
+   "name": "madeline",
+   "seed": 7000,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "41144",
+   "name": "madeline",
+   "seed": 7001,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "41144",
+   "name": "madeline",
+   "seed": 7002,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "45019",
+   "name": "Bioresponse",
+   "seed": 7000,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "45019",
+   "name": "Bioresponse",
+   "seed": 7001,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "45019",
+   "name": "Bioresponse",
+   "seed": 7002,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "46939",
+   "name": "kddcup09_appetency",
+   "seed": 7000,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "46939",
+   "name": "kddcup09_appetency",
+   "seed": 7001,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "46939",
+   "name": "kddcup09_appetency",
+   "seed": 7002,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "45041",
+   "name": "topo_2_1",
+   "seed": 7000,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "45041",
+   "name": "topo_2_1",
+   "seed": 7001,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  },
+  {
+   "id": "45041",
+   "name": "topo_2_1",
+   "seed": 7002,
+   "arm": "ebm",
+   "status": "error: timeout 900 s"
+  }
+ ],
+ "per_task_mean_loss": {
+  "470 profb": {
+   "mboostrs": 0.539003242812369,
+   "catboost": 0.4944169080273504,
+   "lightgbm": 0.6241894752992018,
+   "xgboost": 0.8184237759920281,
+   "ebm": 0.5271978764368399,
+   "reference": 0.51958072090843
+  },
+  "1049 pc4": {
+   "mboostrs": 0.233525273958781,
+   "catboost": 0.2091685807857208,
+   "lightgbm": 0.30290058922206203,
+   "xgboost": 0.2855224964503607,
+   "ebm": 0.231231929298256,
+   "reference": 0.2507498434183782
+  },
+  "1050 pc3": {
+   "mboostrs": 0.273430737188839,
+   "catboost": 0.2632780894963531,
+   "lightgbm": 0.3567417016543934,
+   "xgboost": 0.35013329376127267,
+   "ebm": 0.26347503781821474,
+   "reference": 0.2895846162499523
+  },
+  "1486 nomao": {
+   "mboostrs": 0.11936801682383887,
+   "catboost": 0.10304055038087646,
+   "lightgbm": 0.11167930073540039,
+   "xgboost": 0.1168165527579406,
+   "ebm": 0.10752412433731262,
+   "reference": 0.13132974654812535
+  },
+  "4549 Buzzinsocialmedia_Twitter": {
+   "mboostrs": 24287.233898470276,
+   "catboost": 56550.0282742794,
+   "lightgbm": 89404.19571334467,
+   "xgboost": 218896.61674046353,
+   "ebm": 44696.993495870374,
+   "reference": 22295.530052642105
+  },
+  "23381 dresses-sales": {
+   "mboostrs": 0.6559945532562543,
+   "catboost": 0.6845122182956382,
+   "lightgbm": 0.7727631865138583,
+   "xgboost": 1.228161311789524,
+   "ebm": 0.6766367479596913,
+   "reference": 0.7142116491333774
+  },
+  "23517 numerai28.6": {
+   "mboostrs": 0.6921676149228059,
+   "catboost": 0.7108914996785479,
+   "lightgbm": 0.7366650893562737,
+   "xgboost": 0.838392461153216,
+   "ebm": 0.6921002878816541,
+   "reference": 0.6928249887075876
+  },
+  "40536 SpeedDating": {
+   "mboostrs": 0.3279097127776906,
+   "catboost": 0.32003613319343177,
+   "lightgbm": 0.34667664568614076,
+   "xgboost": 0.5513576219224557,
+   "ebm": 0.32702422435904305,
+   "reference": 0.34368788748048434
+  },
+  "41143 jasmine": {
+   "mboostrs": 0.4162428115418151,
+   "catboost": 0.387875997459784,
+   "lightgbm": 0.42403358909269845,
+   "xgboost": 0.48349100814596174,
+   "ebm": 0.44926617381782874,
+   "reference": 0.4515615433981683
+  },
+  "41144 madeline": {
+   "mboostrs": 0.32303464224914036,
+   "catboost": 0.3672967814532145,
+   "lightgbm": 0.3816183477526931,
+   "xgboost": 0.4325640058720579,
+   "ebm": null,
+   "reference": 0.732961734135427
+  },
+  "41146 sylvine": {
+   "mboostrs": 0.1420479435782318,
+   "catboost": 0.13380027274700798,
+   "lightgbm": 0.14442096006216473,
+   "xgboost": 0.1701643934353225,
+   "ebm": 0.14091200744279006,
+   "reference": 0.21840290444523458
+  },
+  "41156 ada": {
+   "mboostrs": 0.30974682487917093,
+   "catboost": 0.3026916508788822,
+   "lightgbm": 0.314063538886409,
+   "xgboost": 0.3361635132182676,
+   "ebm": 0.3014492053282236,
+   "reference": 0.3342897021869653
+  },
+  "41980 SAT11-HAND-runtime-regression": {
+   "mboostrs": 1859759.9498966488,
+   "catboost": 1461901.878141934,
+   "lightgbm": 1057821.6004651368,
+   "xgboost": 1085248.5916146745,
+   "ebm": 1230141.3415483208,
+   "reference": 2393621.6341118203
+  },
+  "42733 Click_prediction_small": {
+   "mboostrs": 0.43652179077019565,
+   "catboost": 0.43970909961184024,
+   "lightgbm": 0.46849452649466156,
+   "xgboost": 1.0997788715956274,
+   "ebm": 0.4308787850532256,
+   "reference": 0.4520442491817484
+  },
+  "42742 porto-seguro": {
+   "mboostrs": 0.1518323973976475,
+   "catboost": 0.15645867813040928,
+   "lightgbm": 0.23242958192931376,
+   "xgboost": 0.281209053116011,
+   "ebm": 0.15333954540678624,
+   "reference": 0.15929520522017884
+  },
+  "43071 MIP-2016-regression": {
+   "mboostrs": 524433142.57054,
+   "catboost": 474521479.18665606,
+   "lightgbm": 475593921.723768,
+   "xgboost": 493996547.3620351,
+   "ebm": 546232647.1658275,
+   "reference": 610670851.3054072
+  },
+  "44055 analcatdata_supreme": {
+   "mboostrs": 0.0058135504231295,
+   "catboost": 0.00438115255823748,
+   "lightgbm": 0.004389338826791378,
+   "xgboost": 0.004968095020289223,
+   "ebm": 0.00473494204803775,
+   "reference": 0.1718149891975138
+  },
+  "44056 visualizing_soil": {
+   "mboostrs": 3.1115886145253833,
+   "catboost": 0.009466062436804949,
+   "lightgbm": 0.008426491288398104,
+   "xgboost": 0.005797321061045129,
+   "ebm": 3.1347085701747712,
+   "reference": 25.953459932093548
+  },
+  "44057 black_friday": {
+   "mboostrs": 0.1420585669482348,
+   "catboost": 0.1413450084951894,
+   "lightgbm": 0.14935165500577363,
+   "xgboost": 0.16496115710679995,
+   "ebm": 0.14101989037607007,
+   "reference": 0.278116528110645
+  },
+  "44061 Mercedes_Benz_Greener_Manufacturing": {
+   "mboostrs": 57.351752554800136,
+   "catboost": 56.03360260534091,
+   "lightgbm": 57.53610176636252,
+   "xgboost": 66.32026943233933,
+   "ebm": 57.08834213467486,
+   "reference": 57.932231986707556
+  },
+  "44068 particulate-matter-ukair-2017": {
+   "mboostrs": 0.18715819507417145,
+   "catboost": 0.16885917051012211,
+   "lightgbm": 0.17328501226954765,
+   "xgboost": 0.1984040205841854,
+   "ebm": 0.17086495274432026,
+   "reference": 0.23788122241528328
+  },
+  "44128 MiniBooNE": {
+   "mboostrs": 0.2331546938143005,
+   "catboost": 0.1850274380526202,
+   "lightgbm": 0.20394052575370927,
+   "xgboost": 0.23029163027249322,
+   "ebm": 0.18906363891067365,
+   "reference": 0.38459805078785014
+  },
+  "44133 pol": {
+   "mboostrs": 161.2019257409606,
+   "catboost": 34.77687249227858,
+   "lightgbm": 32.659836985011935,
+   "xgboost": 44.5185360016898,
+   "ebm": 108.89743194959756,
+   "reference": 915.7865567486915
+  },
+  "44134 elevators": {
+   "mboostrs": 5.657161386491882e-06,
+   "catboost": 5.010565691386568e-06,
+   "lightgbm": 6.353010204631931e-06,
+   "xgboost": 7.061015068574459e-06,
+   "ebm": 5.020187122977374e-06,
+   "reference": 8.13324261428997e-06
+  },
+  "44137 Ailerons": {
+   "mboostrs": 2.97939690727561e-08,
+   "catboost": 2.6326858818669042e-08,
+   "lightgbm": 2.7596033166274667e-08,
+   "xgboost": 3.328666438050528e-08,
+   "ebm": 2.766326629121402e-08,
+   "reference": 3.211687985541323e-08
+  },
+  "44143 nyc-taxi-green-dec-2016": {
+   "mboostrs": 0.22020726756025763,
+   "catboost": 0.18963646277024337,
+   "lightgbm": 0.18789992734053693,
+   "xgboost": 0.20326489192661937,
+   "ebm": 0.1971559315453771,
+   "reference": 0.27411084870574376
+  },
+  "44144 house_sales": {
+   "mboostrs": 0.037775039074380574,
+   "catboost": 0.03152351719307517,
+   "lightgbm": 0.033026226194984076,
+   "xgboost": 0.03765193885834981,
+   "ebm": 0.03353168576623677,
+   "reference": 0.06859783679836667
+  },
+  "44157 eye_movements": {
+   "mboostrs": 0.6712154188932361,
+   "catboost": 0.6389082639566581,
+   "lightgbm": 0.648010544795942,
+   "xgboost": 0.7057827175460539,
+   "ebm": 0.6509979481853548,
+   "reference": 0.6793838886260563
+  },
+  "45019 Bioresponse": {
+   "mboostrs": 0.5259548385846131,
+   "catboost": 0.4567111705779774,
+   "lightgbm": 0.4645408342462116,
+   "xgboost": 0.5097478324858752,
+   "ebm": null,
+   "reference": 0.6189234463698478
+  },
+  "45021 jannis": {
+   "mboostrs": 0.4977089788171718,
+   "catboost": 0.484481568063064,
+   "lightgbm": 0.5057487425708317,
+   "xgboost": 0.596152657819608,
+   "ebm": 0.4961615566044298,
+   "reference": 0.542171512227791
+  },
+  "45032 yprop_4_1": {
+   "mboostrs": 0.0007493752949016639,
+   "catboost": 0.0007432106544481678,
+   "lightgbm": 0.00075051142886348,
+   "xgboost": 0.0008267794738753012,
+   "ebm": 0.0007275721023452952,
+   "reference": 0.0007387544817400001
+  },
+  "45038 road-safety": {
+   "mboostrs": 0.5064068036247352,
+   "catboost": 0.4831559352358066,
+   "lightgbm": 0.5019768313184197,
+   "xgboost": 0.5414372166305844,
+   "ebm": 0.5134686020083777,
+   "reference": 0.593241916795994
+  },
+  "45039 compas-two-years": {
+   "mboostrs": 0.6142932691605724,
+   "catboost": 0.6149906556647459,
+   "lightgbm": 0.6267822868320267,
+   "xgboost": 0.6533446788969873,
+   "ebm": 0.6099206719774553,
+   "reference": 0.6170131898439951
+  },
+  "45041 topo_2_1": {
+   "mboostrs": 0.0007337140869837139,
+   "catboost": 0.0007457301735235095,
+   "lightgbm": 0.0007700067217606137,
+   "xgboost": 0.0008840253234540925,
+   "ebm": null,
+   "reference": 0.0007900906046391355
+  },
+  "45043 seattlecrime6": {
+   "mboostrs": 150498.5769820152,
+   "catboost": 149469.75046786357,
+   "lightgbm": 153552.85685054495,
+   "xgboost": 158222.4789311136,
+   "ebm": 148106.4781160373,
+   "reference": 156365.05506118527
+  },
+  "45046 Allstate_Claims_Severity": {
+   "mboostrs": 0.33101670877120787,
+   "catboost": 0.3166697110076368,
+   "lightgbm": 0.326259629172501,
+   "xgboost": 0.3743009404493262,
+   "ebm": 0.32940413945860775,
+   "reference": 0.3370703462772034
+  },
+  "45047 Airlines_DepDelay_1M": {
+   "mboostrs": 3.8217943958111493,
+   "catboost": 4.062513073541585,
+   "lightgbm": 4.031259465701802,
+   "xgboost": 4.593831181473318,
+   "ebm": 3.8005075856676744,
+   "reference": 3.8428215984582494
+  },
+  "45048 medical_charges": {
+   "mboostrs": 0.006454402513582871,
+   "catboost": 0.007148228972078237,
+   "lightgbm": 0.007305536748795784,
+   "xgboost": 0.00830677833317491,
+   "ebm": 0.006575699992163787,
+   "reference": 0.06246720241726491
+  },
+  "46905 Amazon_employee_access": {
+   "mboostrs": 0.19548398024910463,
+   "catboost": 0.18075543329231458,
+   "lightgbm": 0.2132697517369847,
+   "xgboost": 0.4053767727706325,
+   "ebm": 0.20669509486666246,
+   "reference": 0.18849654371073674
+  },
+  "46907 Another-Dataset-on-used-Fiat-500": {
+   "mboostrs": 533498.8788648503,
+   "catboost": 484032.73696042754,
+   "lightgbm": 521819.6450845467,
+   "xgboost": 567764.0150436164,
+   "ebm": 505943.5487470934,
+   "reference": 555818.257101251
+  },
+  "46911 Bank_Customer_Churn": {
+   "mboostrs": 0.35337697814293123,
+   "catboost": 0.34526931041749215,
+   "lightgbm": 0.36964150261765366,
+   "xgboost": 0.4184865935905398,
+   "ebm": 0.3448586371400368,
+   "reference": 0.4294714292608812
+  },
+  "46916 coil2000_insurance_policies": {
+   "mboostrs": 0.20185627904068512,
+   "catboost": 0.208695688802645,
+   "lightgbm": 0.2621517185340325,
+   "xgboost": 0.32468852029502027,
+   "ebm": 0.20718167988095773,
+   "reference": 0.21486051676607507
+  },
+  "46920 customer_satisfaction_in_airline": {
+   "mboostrs": 0.1691952083003093,
+   "catboost": 0.1460843007229624,
+   "lightgbm": 0.16448402651455993,
+   "xgboost": 0.1858722018017557,
+   "ebm": 0.17924462053465873,
+   "reference": 0.25753009619517125
+  },
+  "46924 E-CommereShippingData": {
+   "mboostrs": 0.520450354678606,
+   "catboost": 0.5188868574622854,
+   "lightgbm": 0.541163635814392,
+   "xgboost": 0.60050982374114,
+   "ebm": 0.5143404571330007,
+   "reference": 0.5549060462203669
+  },
+  "46927 Fitness_Club": {
+   "mboostrs": 0.49034854453865306,
+   "catboost": 0.5001517460615035,
+   "lightgbm": 0.590827911775965,
+   "xgboost": 0.662756750496437,
+   "ebm": 0.4910782882561356,
+   "reference": 0.499152193157783
+  },
+  "46928 Food_Delivery_Time": {
+   "mboostrs": 64.7849736631631,
+   "catboost": 59.38849137644153,
+   "lightgbm": 60.54649222014755,
+   "xgboost": 95.20851243811188,
+   "ebm": 59.18670608063837,
+   "reference": 71.48142572378417
+  },
+  "46929 GiveMeSomeCredit": {
+   "mboostrs": 0.17379499865410478,
+   "catboost": 0.1777416474669006,
+   "lightgbm": 0.20252922021630893,
+   "xgboost": 0.22795180150738145,
+   "ebm": 0.1695395370606533,
+   "reference": 0.21874108259281577
+  },
+  "46930 hazelnut-spread-contaminant-detection": {
+   "mboostrs": 0.25795204367886143,
+   "catboost": 0.2269984901048823,
+   "lightgbm": 0.2227065489435539,
+   "xgboost": 0.21802396612516675,
+   "ebm": 0.20596242892781222,
+   "reference": 0.28539623853303103
+  },
+  "46931 healthcare_insurance_expenses": {
+   "mboostrs": 22327211.575708363,
+   "catboost": 23855212.970908314,
+   "lightgbm": 24863520.20490494,
+   "xgboost": 27461556.715538356,
+   "ebm": 22634887.773780853,
+   "reference": 39288701.92681789
+  },
+  "46935 HR_Analytics_Job_Change_of_Data_Scientists": {
+   "mboostrs": 0.4542997004163718,
+   "catboost": 0.43954464151057077,
+   "lightgbm": 0.4713325349672304,
+   "xgboost": 0.6331885613692547,
+   "ebm": 0.4465707677935629,
+   "reference": 0.45905528286209113
+  },
+  "46938 Is-this-a-good-customer": {
+   "mboostrs": 0.3179920696890162,
+   "catboost": 0.3265059841079188,
+   "lightgbm": 0.45138475170920533,
+   "xgboost": 0.4993431432550748,
+   "ebm": 0.32038787035092037,
+   "reference": 0.3214708360497711
+  },
+  "46939 kddcup09_appetency": {
+   "mboostrs": 0.08733408453889795,
+   "catboost": 0.09264419008321371,
+   "lightgbm": 0.1914052666017967,
+   "xgboost": 0.1813683834024241,
+   "ebm": null,
+   "reference": 0.13006604413309017
+  },
+  "46952 qsar-biodeg": {
+   "mboostrs": 0.33154939432336267,
+   "catboost": 0.3021927331228411,
+   "lightgbm": 0.38259755168468773,
+   "xgboost": 0.37513809443485474,
+   "ebm": 0.30506442300008246,
+   "reference": 0.33419321498408205
+  },
+  "46956 seismic-bumps": {
+   "mboostrs": 0.21881168569886952,
+   "catboost": 0.22008249873686173,
+   "lightgbm": 0.28174461161832276,
+   "xgboost": 0.3057492800186261,
+   "ebm": 0.21854739320145153,
+   "reference": 0.22112849293641987
+  },
+  "46979 jm1": {
+   "mboostrs": 0.44221038462644463,
+   "catboost": 0.43832838046046835,
+   "lightgbm": 0.4553677794135585,
+   "xgboost": 0.49270669342674484,
+   "ebm": 0.44064474352257726,
+   "reference": 0.4501452588556685
+  }
+ }
+}
