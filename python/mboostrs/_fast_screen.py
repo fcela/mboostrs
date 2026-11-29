@@ -44,6 +44,7 @@ class FastRadarResult:
     notes: tuple[str, ...] = field(default_factory=tuple)
     res_skew: float = 0.0
     res_kurt: float = 0.0
+    interaction_pairs: tuple[tuple[str, str], ...] = field(default_factory=tuple)
 
 
 def _encode_matrix(data: Any, columns: list[Any]) -> tuple[np.ndarray, list[bool]]:
@@ -287,6 +288,150 @@ def _numpy_fallback_radar(
         backend="numpy.ridge_fallback",
         seconds=float(time.perf_counter() - t0),
     )
+
+
+def _screen_interaction_pairs(
+    X_tr: np.ndarray,
+    r_tr: np.ndarray,
+    X_va: np.ndarray,
+    r_va: np.ndarray,
+    columns: list[Any],
+    cat_mask: list[bool],
+    *,
+    perm_int: np.ndarray | None = None,
+    m_int: Any = None,
+    max_pairs: int = 4,
+    n_bins: int = 8,
+    return_scores: bool = False,
+) -> tuple[Any, ...]:
+    """Held-out-validated FAST-style 2D binned residual interaction screen.
+
+    Fits ridge-shrunk ANOVA-centered 2D cell means on training residuals
+    ``r_tr`` and keeps only pairs that achieve positive held-out variance
+    reduction on validation residuals ``r_va`` (filtering noise pairs with zero
+    leakage in a few milliseconds).
+    """
+    n_tr, p = X_tr.shape
+    n_va = X_va.shape[0]
+    if n_tr < 60 or n_va < 20 or p < 2:
+        return ()
+
+    r_tr_c = np.asarray(r_tr, dtype=np.float64) - float(np.mean(r_tr))
+    r_va_c = np.asarray(r_va, dtype=np.float64) - float(np.mean(r_va))
+    sst_va = float(np.sum(r_va_c * r_va_c))
+    if not np.isfinite(sst_va) or sst_va <= 1e-15:
+        return ()
+
+    bins_tr: dict[int, np.ndarray] = {}
+    bins_va: dict[int, np.ndarray] = {}
+    n_b: dict[int, int] = {}
+    is_num: dict[int, bool] = {}
+
+    for j, col in enumerate(columns):
+        tr_col = X_tr[:, j]
+        va_col = X_va[:, j]
+        if cat_mask[j] or col.kind == "boolean":
+            fin_tr = tr_col[np.isfinite(tr_col)]
+            uniq = np.unique(fin_tr)
+            if uniq.size < 2 or uniq.size > 10:
+                continue
+            mapping = {float(v): idx for idx, v in enumerate(uniq)}
+            b_tr = np.array([mapping.get(float(v), 0) if np.isfinite(v) else 0 for v in tr_col], dtype=np.int32)
+            b_va = np.array([mapping.get(float(v), 0) if np.isfinite(v) else 0 for v in va_col], dtype=np.int32)
+            bins_tr[j] = b_tr
+            bins_va[j] = b_va
+            n_b[j] = int(uniq.size)
+            is_num[j] = False
+        else:
+            if float(np.nanstd(tr_col)) <= 1e-12:
+                continue
+            edges = np.unique(np.quantile(tr_col, np.linspace(0.0, 1.0, n_bins + 1)[1:-1]))
+            if edges.size < 1:
+                continue
+            b_tr = np.searchsorted(edges, tr_col, side="right").astype(np.int32)
+            b_va = np.searchsorted(edges, va_col, side="right").astype(np.int32)
+            k = int(edges.size) + 1
+            bins_tr[j] = b_tr
+            bins_va[j] = b_va
+            n_b[j] = k
+            is_num[j] = True
+
+    eligible = sorted(bins_tr.keys())
+    if len(eligible) < 2:
+        return ()
+
+    cand_pairs: set[tuple[int, int]] = set()
+    if len(eligible) <= 20:
+        for ai in range(len(eligible)):
+            i = eligible[ai]
+            for bi in range(ai + 1, len(eligible)):
+                j = eligible[bi]
+                if is_num[i] or is_num[j]:
+                    cand_pairs.add((i, j))
+    else:
+        # High-dimensional tables: combine parent-child tree edges from m_int
+        # with all pairs among the top 10 columns by interactive permutation score.
+        if m_int is not None and hasattr(m_int, "_predictors"):
+            try:
+                for pred_list in m_int._predictors:
+                    for pred in pred_list:
+                        nodes = pred.nodes
+                        for idx_node in range(len(nodes)):
+                            if nodes[idx_node]["is_leaf"]:
+                                continue
+                            pf = int(nodes[idx_node]["feature_idx"])
+                            if pf not in bins_tr:
+                                continue
+                            for ch_key in ("left", "right"):
+                                ch = int(nodes[idx_node][ch_key])
+                                if not nodes[ch]["is_leaf"]:
+                                    cf = int(nodes[ch]["feature_idx"])
+                                    if cf != pf and cf in bins_tr and (is_num[pf] or is_num[cf]):
+                                        cand_pairs.add((min(pf, cf), max(pf, cf)))
+            except Exception:
+                pass
+        if perm_int is not None:
+            top_el = sorted(eligible, key=lambda j: float(perm_int[j]), reverse=True)[:10]
+        else:
+            top_el = eligible[:10]
+        for ai in range(len(top_el)):
+            i = top_el[ai]
+            for bi in range(ai + 1, len(top_el)):
+                j = top_el[bi]
+                if is_num[i] or is_num[j]:
+                    cand_pairs.add((min(i, j), max(i, j)))
+
+    reg = max(6.0, n_tr / 100.0)
+    scored: list[tuple[float, str, str]] = []
+    for i, j in cand_pairs:
+        bi_tr, bj_tr = bins_tr[i], bins_tr[j]
+        bi_va, bj_va = bins_va[i], bins_va[j]
+        ki, kj = n_b[i], n_b[j]
+        cell_tr = bi_tr * kj + bj_tr
+        cnt2 = np.bincount(cell_tr, minlength=ki * kj).astype(np.float64).reshape(ki, kj)
+        sr2 = np.bincount(cell_tr, weights=r_tr_c, minlength=ki * kj).reshape(ki, kj)
+        # ANOVA-center row and column marginals so leftover 1D curvature cannot
+        # masquerade as a 2D interaction.
+        row_mu = sr2.sum(axis=1) / np.maximum(cnt2.sum(axis=1) + reg, 1.0)
+        sr2_c = sr2 - cnt2 * row_mu[:, None]
+        col_mu = sr2_c.sum(axis=0) / np.maximum(cnt2.sum(axis=0) + reg, 1.0)
+        sr2_int = sr2_c - cnt2 * col_mu[None, :]
+        mu_int = sr2_int / (cnt2 + reg)
+        pred_va = mu_int[bi_va, bj_va]
+        sse_va = float(np.sum((r_va_c - pred_va) ** 2))
+        val_r2 = 1.0 - sse_va / sst_va
+        if val_r2 >= 0.025:
+            scored.append((val_r2, columns[i].name, columns[j].name))
+
+    if not scored:
+        return ()
+    scored.sort(reverse=True)
+    top_r2 = scored[0][0]
+    floor = max(0.025, 0.15 * top_r2)
+    kept_scored = [(s, a, b) for s, a, b in scored if s >= floor][:max_pairs]
+    if return_scores:
+        return tuple(kept_scored)
+    return tuple((a, b) for _, a, b in kept_scored)
 
 
 def fast_radar(
@@ -542,9 +687,36 @@ def fast_radar(
         rel_drop = float((best_add - val_int) / max(1e-12, best_add))
         needs_inter = bool(inter_gain >= 0.015 or (r2_add >= 0.5 and rel_drop >= 0.06))
 
-    # Identify active interacting columns (those carrying the interactive model's signal).
+    # Run fast held-out-validated 2D residual pair screen unconditionally (~3-8 ms).
+    # On wide sparse tables (e.g. p=40), an unrestricted depth-4 HGB can overfit
+    # noise columns and miss an interaction that a 2D pair screen catches cleanly.
+    if is_binary:
+        r_add_tr = y_tr - m_add.predict_proba(X_tr)[:, 1]
+        r_add_va = y_va - m_add.predict_proba(X_va)[:, 1]
+    else:
+        r_add_tr = y_tr - m_add.predict(X_tr)
+        r_add_va = y_va - m_add.predict(X_va)
+    inter_pairs_scored = _screen_interaction_pairs(
+        X_tr, r_add_tr, X_va, r_add_va, columns, cat_mask,
+        perm_int=perm_int, m_int=m_int, max_pairs=4, n_bins=8,
+        return_scores=True,
+    )
+    top_pair_r2 = inter_pairs_scored[0][0] if inter_pairs_scored else 0.0
+    if not needs_inter and top_pair_r2 >= 0.045:
+        needs_inter = True
+        inter_gain = max(inter_gain, float(top_pair_r2))
+
+    # Identify active interacting columns and top held-out-validated 2D pairs.
     inter_cols: tuple[str, ...] = ()
+    inter_pairs: tuple[tuple[str, str], ...] = ()
     if needs_inter:
+        inter_pairs = tuple((a, b) for _, a, b in inter_pairs_scored)
+        if inter_pairs:
+            pair_col_set = {c for pair in inter_pairs for c in pair}
+            if not pair_col_set.issubset(set(kept)):
+                kept_set = set(kept) | pair_col_set
+                kept = [c.name for c in columns if c.name in kept_set]
+                dropped = [c.name for c in columns if c.name not in kept_set]
         ranked_int = sorted(
             [j for j in range(p) if columns[j].name in set(kept)],
             key=lambda j: perm_int[j],
@@ -666,4 +838,5 @@ def fast_radar(
         seconds=float(time.perf_counter() - t0),
         res_skew=radar_res_skew,
         res_kurt=radar_res_kurt,
+        interaction_pairs=inter_pairs,
     )

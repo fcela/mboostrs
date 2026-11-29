@@ -35,7 +35,7 @@ GAMBoostModel(
 
 Fitted generalized additive boosting model.
 
-Source: [`python/mboostrs/gamboost.py` lines 887-4925](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L887-L4925)
+Source: [`python/mboostrs/gamboost.py` lines 887-4927](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L887-L4927)
 
 ## Members
 
@@ -566,7 +566,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 1976-2199](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L1976-L2199)
+Source: [`python/mboostrs/gamboost.py` lines 1976-2201](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L1976-L2201)
 
 (gamboostmodel-predict_over_mstop)=
 ## `GAMBoostModel.predict_over_mstop`
@@ -617,7 +617,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 2388-2481](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2388-L2481)
+Source: [`python/mboostrs/gamboost.py` lines 2390-2483](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2390-L2483)
 
 (gamboostmodel-predict_over_grid)=
 ## `GAMBoostModel.predict_over_grid`
@@ -679,7 +679,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 2483-2592](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2483-L2592)
+Source: [`python/mboostrs/gamboost.py` lines 2485-2594](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2485-L2594)
 
 (gamboostmodel-prediction_contributions)=
 ## `GAMBoostModel.prediction_contributions`
@@ -722,7 +722,7 @@ ndarray
     For `aggregate="cumsum"`: 2-D array of shape (mstop, n).
     For `aggregate="none"`: 2-D array of shape (mstop, n).
 
-Source: [`python/mboostrs/gamboost.py` lines 2691-2733](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2691-L2733)
+Source: [`python/mboostrs/gamboost.py` lines 2693-2735](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2693-L2735)
 
 (gamboostmodel-binning_report)=
 ## `GAMBoostModel.binning_report`
@@ -747,7 +747,7 @@ exact storage is not a subtraction this can do -- it would need the
 exact fit -- so `check_binning()` reports both, on a subsample, along
 with how far the two fits diverged.
 
-Source: [`python/mboostrs/gamboost.py` lines 2932-2979](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2932-L2979)
+Source: [`python/mboostrs/gamboost.py` lines 2934-2981](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2934-L2981)
 
 (gamboostmodel-check_binning)=
 ## `GAMBoostModel.check_binning`
@@ -775,7 +775,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 2981-3055](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2981-L3055)
+Source: [`python/mboostrs/gamboost.py` lines 2983-3057](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L2983-L3057)
 
 (gamboostmodel-cvrisk)=
 ## `GAMBoostModel.cvrisk`
@@ -855,7 +855,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `NotImplementedError`
 
-Source: [`python/mboostrs/gamboost.py` lines 3057-3246](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3057-L3246)
+Source: [`python/mboostrs/gamboost.py` lines 3059-3248](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3059-L3248)
 
 (gamboostmodel-coef)=
 ## `GAMBoostModel.coef`
@@ -875,7 +875,7 @@ aggregate: "sum" (default) sums per-step coefs; "none" returns raw per-step list
 Returns dict mapping learner name -> coefficient value or array.
 The offset is always included as result["(offset)"].
 
-Source: [`python/mboostrs/gamboost.py` lines 3247-3336](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3247-L3336)
+Source: [`python/mboostrs/gamboost.py` lines 3249-3338](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3249-L3338)
 
 (gamboostmodel-btree_splits)=
 ## `GAMBoostModel.btree_splits`
@@ -896,7 +896,7 @@ level sets. The variables follow the tree's own input order, so index
 are empirical cutpoints learned by the fit. Use them to propose
 hinge, threshold or other simpler candidate terms when examining a tree.
 
-Source: [`python/mboostrs/gamboost.py` lines 3368-3412](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3368-L3412)
+Source: [`python/mboostrs/gamboost.py` lines 3370-3414](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3370-L3414)
 
 (gamboostmodel-btree_partition_table)=
 ## `GAMBoostModel.btree_partition_table`
@@ -922,7 +922,7 @@ boundaries, and here they become the `<column>_lower` and
 
 polars.DataFrame
 
-Source: [`python/mboostrs/gamboost.py` lines 3414-3431](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3414-L3431)
+Source: [`python/mboostrs/gamboost.py` lines 3416-3433](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3416-L3433)
 
 (gamboostmodel-plot_btree_partition)=
 ## `GAMBoostModel.plot_btree_partition`
@@ -942,7 +942,7 @@ one-column term; see `mboostrs.plot.plot_btree_partition`.
 
 alt.Chart
 
-Source: [`python/mboostrs/gamboost.py` lines 3433-3446](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3433-L3446)
+Source: [`python/mboostrs/gamboost.py` lines 3435-3448](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3435-L3448)
 
 (gamboostmodel-residuals)=
 ## `GAMBoostModel.residuals`
@@ -971,7 +971,7 @@ Residuals of the named kind, or a refusal saying why there are none.
 - `:func:`mboostrs.quantile_residuals` for a kind that is comparable`
 - `across families because it is uniform under a correct fit.`
 
-Source: [`python/mboostrs/gamboost.py` lines 3448-3472](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3448-L3472)
+Source: [`python/mboostrs/gamboost.py` lines 3450-3474](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3450-L3474)
 
 (gamboostmodel-residual_kinds)=
 ## `GAMBoostModel.residual_kinds`
@@ -984,7 +984,7 @@ GAMBoostModel.residual_kinds()
 
 The residual kinds defined for this model's family.
 
-Source: [`python/mboostrs/gamboost.py` lines 3474-3478](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3474-L3478)
+Source: [`python/mboostrs/gamboost.py` lines 3476-3480](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3476-L3480)
 
 (gamboostmodel-extract)=
 ## `GAMBoostModel.extract`
@@ -1018,7 +1018,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `TypeError`
 
-Source: [`python/mboostrs/gamboost.py` lines 3480-3613](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3480-L3613)
+Source: [`python/mboostrs/gamboost.py` lines 3482-3615](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3482-L3615)
 
 (gamboostmodel-varimp)=
 ## `GAMBoostModel.varimp`
@@ -1054,7 +1054,7 @@ to the columns the fitted trees actually split on (from
 inputs a model retains should use `split_columns`: a joint tree
 that never split on a column does not use it.
 
-Source: [`python/mboostrs/gamboost.py` lines 3629-3695](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3629-L3695)
+Source: [`python/mboostrs/gamboost.py` lines 3631-3697](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3631-L3697)
 
 (gamboostmodel-learner_index)=
 ## `GAMBoostModel.learner_index`
@@ -1090,7 +1090,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 3697-3770](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3697-L3770)
+Source: [`python/mboostrs/gamboost.py` lines 3699-3772](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3699-L3772)
 
 (gamboostmodel-partial_effects)=
 ## `GAMBoostModel.partial_effects`
@@ -1156,7 +1156,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 3772-4098](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3772-L4098)
+Source: [`python/mboostrs/gamboost.py` lines 3774-4100](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L3774-L4100)
 
 (gamboostmodel-plot_partial_effects)=
 ## `GAMBoostModel.plot_partial_effects`
@@ -1178,7 +1178,7 @@ Plot partial effects.
 
 alt.Chart | alt.ConcatChart
 
-Source: [`python/mboostrs/gamboost.py` lines 4100-4116](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4100-L4116)
+Source: [`python/mboostrs/gamboost.py` lines 4102-4118](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4102-L4118)
 
 (gamboostmodel-plot)=
 ## `GAMBoostModel.plot`
@@ -1200,7 +1200,7 @@ Plot partial effects.
 
 alt.Chart | alt.ConcatChart
 
-Source: [`python/mboostrs/gamboost.py` lines 4118-4132](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4118-L4132)
+Source: [`python/mboostrs/gamboost.py` lines 4120-4134](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4120-L4134)
 
 (gamboostmodel-confint)=
 ## `GAMBoostModel.confint`
@@ -1292,7 +1292,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `TypeError`
 
-Source: [`python/mboostrs/gamboost.py` lines 4199-4425](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4199-L4425)
+Source: [`python/mboostrs/gamboost.py` lines 4201-4427](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4201-L4427)
 
 (gamboostmodel-loglik)=
 ## `GAMBoostModel.logLik`
@@ -1327,7 +1327,7 @@ family defines one. The Gaussian value includes the normalizing
 terms implied by its fitted variance. Use `negative_risk` for
 the negated empirical risk convention used by `mboost`.
 
-Source: [`python/mboostrs/gamboost.py` lines 4551-4578](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4551-L4578)
+Source: [`python/mboostrs/gamboost.py` lines 4553-4580](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4553-L4580)
 
 (gamboostmodel-negative_risk)=
 ## `GAMBoostModel.negative_risk`
@@ -1352,7 +1352,7 @@ them are not likelihood ratios. Use it to compare two fits of the *same
 family* on the *same data*, and `logLik` when a log-likelihood is
 what the calculation needs.
 
-Source: [`python/mboostrs/gamboost.py` lines 4580-4595](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4580-L4595)
+Source: [`python/mboostrs/gamboost.py` lines 4582-4597](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4582-L4597)
 
 (gamboostmodel-likelihood_contract)=
 ## `GAMBoostModel.likelihood_contract`
@@ -1370,7 +1370,7 @@ fields say whether the loss comes from a probability model, whether
 `-risk` is the complete log-likelihood, what measure that likelihood is
 taken with respect to, and which residual kinds are defined.
 
-Source: [`python/mboostrs/gamboost.py` lines 4597-4607](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4597-L4607)
+Source: [`python/mboostrs/gamboost.py` lines 4599-4609](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4599-L4609)
 
 (gamboostmodel-to_dict)=
 ## `GAMBoostModel.to_dict`
@@ -1386,7 +1386,7 @@ the library build and environment, and the fingerprint of the
 training data. `include_arrays` is accepted for the uniform export
 signature; the summary holds no per-row arrays.
 
-Source: [`python/mboostrs/gamboost.py` lines 4609-4616](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4609-L4616)
+Source: [`python/mboostrs/gamboost.py` lines 4611-4618](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4611-L4618)
 
 (gamboostmodel-summary)=
 ## `GAMBoostModel.summary`
@@ -1411,7 +1411,7 @@ fixed-width text and renders as a table in a notebook. Use
   cross-validation prefers. A model keeps no record of how it was
   tuned, so this is not inferred.
 
-Source: [`python/mboostrs/gamboost.py` lines 4618-4686](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4618-L4686)
+Source: [`python/mboostrs/gamboost.py` lines 4620-4688](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4620-L4688)
 
 (gamboostmodel-update)=
 ## `GAMBoostModel.update`
@@ -1445,7 +1445,7 @@ replaced and every other argument as the original fit had it.
 GAMBoostModel
     Updated model.
 
-Source: [`python/mboostrs/gamboost.py` lines 4688-4722](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4688-L4722)
+Source: [`python/mboostrs/gamboost.py` lines 4690-4724](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4690-L4724)
 
 (gamboostmodel-continue_to)=
 ## `GAMBoostModel.continue_to`
@@ -1488,4 +1488,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 4724-4787](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4724-L4787)
+Source: [`python/mboostrs/gamboost.py` lines 4726-4789](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4726-L4789)
