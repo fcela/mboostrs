@@ -214,6 +214,7 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
         lambda_leaf = as.double(sp$lambda_leaf %||% 0.0),
         colsample = as.double(sp$colsample %||% 1.0),
         colsample_seed = as.integer(sp$colsample_seed %||% 0L),
+        newton_leaf = isTRUE(sp$newton_leaf),
         minbucket = as.integer(sp$minbucket %||% 4L),
         minsplit = as.integer(sp$minsplit %||% 10L),
         maxdepth = as.integer(sp$maxdepth %||% 1L),
@@ -1359,6 +1360,7 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
   if (is.na(colsample_seed) || colsample_seed < 0L) {
     stop("btree colsample_seed must be a non-negative integer", call. = FALSE)
   }
+  newton_leaf <- isTRUE(args$named$newton_leaf)
   n <- nrow(data)
 
   list(
@@ -1377,7 +1379,8 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
       split_method = split_method,
       lambda_leaf = lambda_leaf,
       colsample = colsample,
-      colsample_seed = colsample_seed
+      colsample_seed = colsample_seed,
+      newton_leaf = newton_leaf
     ),
     design = design,
     name = paste(cols, collapse = ", "),

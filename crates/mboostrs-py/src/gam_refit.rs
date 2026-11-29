@@ -413,6 +413,45 @@ impl GamRefitCore {
         Ok((estimate.into_pyarray(py), se.into_pyarray(py)))
     }
 
+    /// Simultaneous (whole-curve) Bayesian critical multiplier `c_alpha` for
+    /// term `b` at the rows described by `raw`.
+    #[allow(clippy::too_many_arguments)]
+    #[pyo3(signature = (b, raw, by=None, zero_rows_have_no_effect=false, corrected=false, level=0.9, n_sim=2000, seed=0))]
+    fn effect_simultaneous_crit(
+        &self,
+        b: usize,
+        raw: PyReadonlyArray2<'_, f64>,
+        by: Option<PyReadonlyArray1<'_, f64>>,
+        zero_rows_have_no_effect: bool,
+        corrected: bool,
+        level: f64,
+        n_sim: usize,
+        seed: u64,
+    ) -> PyResult<f64> {
+        let block =
+            self.inner.blocks.get(b).ok_or_else(|| {
+                pyo3::exceptions::PyIndexError::new_err(format!("no refit term {b}"))
+            })?;
+        let r = block.start..block.end;
+        let cov = if corrected {
+            &self.inner.cov_corrected
+        } else {
+            &self.inner.cov
+        };
+        mboostrs_core::gam::block_simultaneous_crit(
+            raw.as_array(),
+            block.householder.view(),
+            cov.slice(ndarray::s![r.clone(), r]),
+            block.has_by,
+            by.as_ref().map(|v| v.as_array()),
+            zero_rows_have_no_effect,
+            level,
+            n_sim,
+            seed,
+        )
+        .map_err(mboostrs_error_to_pyerr)
+    }
+
     /// The summed linear predictor (intercept plus every term) at new rows and
     /// its standard error from the full covariance. `raws[b]`, `bys[b]` and
     /// `zero_rows[b]` describe term `b` (in the order of `blocks()`) there.

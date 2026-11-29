@@ -334,8 +334,16 @@ def quantile_boost(
     response_scale: str | float | None = "auto",
     seed: int = 42,
     na_action: str = "impute",
+    residual_tree: bool = False,
+    tree_depth: int = 4,
+    lambda_leaf: float = 1.0,
 ) -> MultiQuantileModel:
-    """Simultaneously CV-tune and fit multiple conditional quantile models in one Rust pass."""
+    """Simultaneously CV-tune and fit multiple conditional quantile models in one Rust pass.
+
+    Set ``residual_tree=True`` to append a joint histogram ``btree(...)`` over
+    the formula's predictors so the quantile models capture higher-order
+    interactions and non-parametric conditional shapes alongside smooth terms.
+    """
     taus = _validate_quantiles(quantiles)
     max_mstop_int = int(max_mstop)
     if max_mstop_int < 1:
@@ -390,6 +398,27 @@ def quantile_boost(
 
     offset_only = _intercept_only(formula, data)
     formula = expand_formula(formula, data)
+    if residual_tree and not offset_only and "btree(" not in formula:
+        from mboostrs.formula import parse_response, quote_name, term_variables
+
+        resp_col = parse_response(formula)
+        pred_cols = [
+            c for c in dict.fromkeys(term_variables(formula))
+            if c != resp_col
+        ]
+        if len(pred_cols) >= 2:
+            if isinstance(data, dict):
+                n_cur = int(getattr(data, "height", len(next(iter(data.values())))))
+            else:
+                n_cur = int(getattr(data, "height", len(data)))
+            split_opt = ", split_method=histogram" if n_cur >= 256 else ""
+            depth = max(1, int(tree_depth))
+            minb = max(10, min(25, n_cur // 60))
+            cols_str = ", ".join(quote_name(c) for c in pred_cols[:24])
+            formula = (
+                f"{formula} + btree({cols_str}, maxdepth={depth}, minbucket={minb}, "
+                f"selection=sse{split_opt}, lambda_leaf={float(lambda_leaf):g})"
+            )
     imputed = _model_imputed
     if na_action == "impute":
         formula, imputed = impute_missing(formula, data, learner="bols")

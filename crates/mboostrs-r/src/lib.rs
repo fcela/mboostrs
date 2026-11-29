@@ -1614,12 +1614,16 @@ fn apply_r_btree_options(blueprint: LearnerBlueprint, spec: &List) -> LearnerBlu
             "btree colsample_seed must be >= 0, got {colsample_seed_raw}"
         ));
     }
+    let newton_leaf = list_optional_elt(spec, "newton_leaf")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
     blueprint
         .with_categorical(categorical)
         .with_selection(selection)
         .with_split_method(split_method)
         .with_lambda_leaf(lambda_leaf)
         .with_colsample(colsample, colsample_seed_raw as u64)
+        .with_newton_leaf(newton_leaf)
 }
 
 /// Builds the prepared learners of an R `gamboost` learner specification

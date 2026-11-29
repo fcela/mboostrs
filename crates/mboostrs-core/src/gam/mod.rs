@@ -1438,6 +1438,140 @@ pub fn block_effect(
     Ok((estimate, se))
 }
 
+/// Simultaneous (whole-curve) Bayesian confidence band critical multiplier
+/// `c_alpha` (Wood 2017 / Simpson 2018) via deterministic posterior simulation:
+/// draws `n_sim` perturbations `delta ~ N(0, cov)`, evaluates
+/// `max_i |(X delta)_i / se_i|`, and returns the empirical `level` quantile.
+#[allow(clippy::too_many_arguments)]
+pub fn block_simultaneous_crit(
+    raw: ArrayView2<f64>,
+    householder: ArrayView1<f64>,
+    cov: ArrayView2<f64>,
+    has_by: bool,
+    by: Option<ArrayView1<f64>>,
+    zero_rows_have_no_effect: bool,
+    level: f64,
+    n_sim: usize,
+    seed: u64,
+) -> Result<f64, MboostrsError> {
+    if !(level.is_finite() && level > 0.0 && level < 1.0) {
+        return Err(MboostrsError::Shape(format!(
+            "level must lie in (0, 1), got {level}"
+        )));
+    }
+    let width = cov.nrows();
+    if cov.ncols() != width {
+        return Err(MboostrsError::Shape(format!(
+            "covariance block must be square, got {:?}",
+            cov.dim()
+        )));
+    }
+    let x = constrained_design(
+        raw,
+        householder,
+        width,
+        has_by,
+        by,
+        zero_rows_have_no_effect,
+    )?;
+    let n = x.nrows();
+    if n == 0 || width == 0 {
+        return Ok(0.0);
+    }
+    let xv = x.dot(&cov);
+    let se: Vec<f64> = (&xv * &x)
+        .sum_axis(ndarray::Axis(1))
+        .iter()
+        .map(|&v| v.max(0.0).sqrt())
+        .collect();
+    let max_se = se.iter().copied().fold(0.0_f64, f64::max);
+    if max_se <= 1e-15 {
+        return Ok(0.0);
+    }
+
+    // Lower-triangular Cholesky factor L of cov (with tiny diagonal ridge for
+    // numerical semi-definiteness).
+    let diag_scale = (0..width)
+        .map(|i| cov[[i, i]].abs())
+        .fold(0.0_f64, f64::max)
+        .max(1e-12);
+    let jitter = 1e-12 * diag_scale;
+    let mut l = vec![0.0_f64; width * width];
+    for i in 0..width {
+        for j in 0..=i {
+            let mut sum = 0.5 * (cov[[i, j]] + cov[[j, i]]);
+            if i == j {
+                sum += jitter;
+            }
+            for k in 0..j {
+                sum -= l[i * width + k] * l[j * width + k];
+            }
+            if i == j {
+                l[i * width + j] = sum.max(0.0).sqrt();
+            } else {
+                let d = l[j * width + j];
+                l[i * width + j] = if d > 1e-15 { sum / d } else { 0.0 };
+            }
+        }
+    }
+
+    // Deterministic splitmix64 + Box-Muller standard normals.
+    let mut state = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut next_u01 = || -> f64 {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^= z >> 31;
+        ((z >> 11) as f64 + 0.5) * (1.0 / ((1u64 << 53) as f64))
+    };
+
+    let sims = n_sim.max(100);
+    let mut max_abs = Vec::with_capacity(sims);
+    let mut zvec = vec![0.0_f64; width];
+    let mut delta = vec![0.0_f64; width];
+    let se_floor = 1e-12 * max_se;
+    for _ in 0..sims {
+        let mut idx = 0;
+        while idx < width {
+            let u1 = next_u01().clamp(1e-15, 1.0 - 1e-15);
+            let u2 = next_u01();
+            let r = (-2.0 * u1.ln()).sqrt();
+            let theta = 2.0 * std::f64::consts::PI * u2;
+            zvec[idx] = r * theta.cos();
+            if idx + 1 < width {
+                zvec[idx + 1] = r * theta.sin();
+            }
+            idx += 2;
+        }
+        for i in 0..width {
+            let mut s = 0.0;
+            for j in 0..=i {
+                s += l[i * width + j] * zvec[j];
+            }
+            delta[i] = s;
+        }
+        let mut m = 0.0_f64;
+        for row_i in 0..n {
+            if se[row_i] <= se_floor {
+                continue;
+            }
+            let mut val = 0.0;
+            for j in 0..width {
+                val += x[[row_i, j]] * delta[j];
+            }
+            let ratio = (val / se[row_i]).abs();
+            if ratio > m {
+                m = ratio;
+            }
+        }
+        max_abs.push(m);
+    }
+    max_abs.sort_by(|a, b| a.total_cmp(b));
+    let pos = ((level * (sims as f64)).ceil() as usize).clamp(1, sims) - 1;
+    Ok(max_abs[pos])
+}
+
 /// A term's constrained design at new rows (`width` columns): the raw
 /// design reflected by the term's Householder vector, zero rows kept at
 /// zero when requested (unseen groups), and multiplied by the `by=` column.
