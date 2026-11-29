@@ -65,8 +65,15 @@ their own headings below.
   `"mu: ...; sigma: ..."` as a whole, so `quantile_boost` raised
   `bspatial(...) got df= more than once`. The `mu` formula is now extracted.
   This also broke the book build.
-- The R test `test_r_parity_v025.R` now loads the package, which `R CMD check`
-  needs to find `adaptive_conformal_stream`.
+- **`adaptive_conformal_stream` under-covered (Python and R):** the
+  miscoverage target `alpha_t` was clamped to a floor (0.001 in Python, 1e-5
+  in R). Gibbs and Candès's long-run coverage bound holds only for the
+  unclamped update. With a baseline width far too narrow (observations with
+  sd 1.5, half-width 0.75, nominal 80%, 400 steps), coverage was 0.68–0.70;
+  it is now 0.78–0.79. When `alpha_t <= 0` the interval is the whole real
+  line (`lower = -inf`, `upper = inf`); when `alpha_t >= 1` it has zero width.
+- The R test `test_r_parity_v025.R` now loads the package. It had never run
+  under `R CMD check`, which is why the coverage defect above went unnoticed.
 - The API and R reference pages place `quantile_boost`, `MultiQuantileModel`,
   `adaptive_conformal_stream`, `AdaptiveConformalStream` and `digest` in their
   sections, with examples; the tests that forbade the `mb.conformal` and

@@ -1843,6 +1843,14 @@ def adaptive_conformal_stream(
     observation ``y_t`` arrives and scales the next step's baseline ``half_width``
     by the Gaussian tail ratio ``z(alpha_t) / z(1 - level)`` *before* observing
     ``y_t``.
+
+    The update ``alpha_{t+1} = alpha_t + lr * ((1 - level) - err_t)`` is not
+    clamped, as in Gibbs & Candès: when ``alpha_t <= 0`` the interval is the
+    whole real line (``lower = -inf``, ``upper = inf``), and when ``alpha_t >= 1``
+    it has zero width. Their bound on the long-run miscoverage,
+    ``|mean(err) - (1 - level)| <= (max(alpha_1, 1 - alpha_1) + lr) / (lr * T)``,
+    holds only without a clamp; a floor on ``alpha_t`` held coverage about ten
+    points below nominal when the baseline width was far too narrow.
     """
     _require_level(level)
     if isinstance(lr, bool) or not isinstance(lr, (int, float, np.integer, np.floating)) or float(lr) <= 0.0:
@@ -1870,7 +1878,7 @@ def adaptive_conformal_stream(
 
     norm = NormalDist()
     z_nom = norm.inv_cdf(0.5 + float(level) / 2.0)
-    alpha_t = float(np.clip(1.0 - float(level), 0.001, 0.999))
+    alpha_t = 1.0 - float(level)
 
     lower = np.empty(T, dtype=np.float64)
     upper = np.empty(T, dtype=np.float64)
@@ -1879,10 +1887,13 @@ def adaptive_conformal_stream(
     covered_count = 0
 
     for t in range(T):
-        alpha_eff = float(np.clip(alpha_t, 1e-4, 0.999))
-        z_t = norm.inv_cdf(1.0 - alpha_eff / 2.0)
-        mult_t = max(0.0, z_t / z_nom)
-        hw_t = mult_t * float(hw_arr[t])
+        if alpha_t <= 0.0:
+            mult_t = float("inf")
+        elif alpha_t >= 1.0:
+            mult_t = 0.0
+        else:
+            mult_t = max(0.0, norm.inv_cdf(1.0 - alpha_t / 2.0) / z_nom)
+        hw_t = mult_t * float(hw_arr[t]) if hw_arr[t] > 0.0 or np.isfinite(mult_t) else 0.0
         lo_t = float(pred_arr[t]) - hw_t
         hi_t = float(pred_arr[t]) + hw_t
 
@@ -1895,7 +1906,7 @@ def adaptive_conformal_stream(
         err_t = 0.0 if hit else 1.0
         if hit:
             covered_count += 1
-        alpha_t = float(np.clip(alpha_t + lr * ((1.0 - float(level)) - err_t), 0.001, 0.999))
+        alpha_t = alpha_t + lr * ((1.0 - float(level)) - err_t)
 
     return AdaptiveConformalStream(
         lower=lower,
