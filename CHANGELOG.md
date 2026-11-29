@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.10] - 2026-11-29
+
+### Security
+
+- **PyO3 0.23 → 0.30 and rust-numpy 0.23 → 0.30 in the Python extension.**
+  PyO3 before 0.29 has an out-of-bounds read in `nth` / `nth_back` for
+  `PyList` and `PyTuple` iterators, a missing `Sync` bound on
+  `PyCFunction::new_closure` closures, and (before 0.24.1) a buffer-overflow
+  risk in `PyString::from_object`. The binding code moves to the 0.30 API;
+  no Python-visible behaviour changes.
+- The npm lockfiles of the book tooling (`package-lock.json`,
+  `docs/book/book-theme/package-lock.json`) take every non-breaking audit fix.
+  They are build tools for the documentation and do not ship in the package.
+
 ## [0.2.9] - 2026-11-29
 
 Versions 0.2.5 through 0.2.8 were tagged, but their release workflows failed
