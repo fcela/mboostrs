@@ -353,27 +353,27 @@
   "mboostrs.quantiles": {
    "synth": {
     "tasks": 16,
-    "ratio": 1.0003861263379905,
+    "ratio": 1.0007779691391094,
     "ci95": [
-     0.9997216001502915,
-     1.0010143583072042
+     1.0000116715065026,
+     1.0015011144286354
     ],
     "better": 0,
     "worse": 0,
     "tied": 16,
-    "wilcoxon_p": 0.129730224609375
+    "wilcoxon_p": 0.09344482421875
    },
    "real": {
     "tasks": 34,
-    "ratio": 1.0248434295520312,
+    "ratio": 1.1000472529775491,
     "ci95": [
-     0.9766929750299995,
-     1.0833473086704986
+     1.023866975382687,
+     1.233955982016483
     ],
-    "better": 3,
-    "worse": 9,
-    "tied": 22,
-    "wilcoxon_p": 0.48818062560167164
+    "better": 0,
+    "worse": 18,
+    "tied": 16,
+    "wilcoxon_p": 1.910841092467308e-05
    }
   },
   "ngboost.normal": {
@@ -520,9 +520,9 @@
   "mboostrs.fit": 10.08698079199894,
   "mboostrs.fit_lss_trees": 9.957577083001524,
   "mboostrs.LSS_select_tree": 21.78716670800077,
-  "mboostrs.quantiles": 49.74082139549955,
   "mboostrs.LSS_select": 11.598245624999436,
-  "mboostrs.LSS_select_noncyclic": 32.1410332710002
+  "mboostrs.LSS_select_noncyclic": 32.1410332710002,
+  "mboostrs.quantiles": 23.349866958000348
  },
  "lss_trees_decision": {
   "synth": {

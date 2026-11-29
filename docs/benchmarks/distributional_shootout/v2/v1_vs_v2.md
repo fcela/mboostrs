@@ -20,7 +20,7 @@ Geometric-mean CRPS ratio, version 2 over version 1, on tasks complete in both (
 | mboostrs.LSS_select_tree | – | – | – | – |
 | mboostrs.fit | 0.973 (0.915–1.013) | 2 / 10 / 4 | 0.703 (0.560–0.856) | 24 / 3 / 7 |
 | mboostrs.fit_lss_trees | – | – | – | – |
-| mboostrs.quantiles | 1.000 (1.000–1.001) | 0 / 16 / 0 | 1.025 (0.977–1.083) | 3 / 22 / 9 |
+| mboostrs.quantiles | 1.001 (1.000–1.002) | 0 / 16 / 0 | 1.100 (1.024–1.234) | 0 / 16 / 18 |
 | ngboost.normal | 1.000 (1.000–1.000) | 0 / 16 / 0 | 1.000 (0.999–1.001) | 1 / 34 / 0 |
 | qrf | 1.000 (1.000–1.000) | 0 / 16 / 0 | 0.999 (0.998–1.000) | 1 / 34 / 0 |
 | reference.climatology | 1.000 (1.000–1.000) | 0 / 16 / 0 | 1.000 (1.000–1.000) | 0 / 35 / 0 |
