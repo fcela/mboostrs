@@ -871,6 +871,13 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "mboostrs/DESCRIPTION": read_version(ROOT / "mboostrs/DESCRIPTION", r"^Version:\s*(\S+)"),
         "pyproject.toml": read_version(ROOT / "pyproject.toml", r'^version\s*=\s*"([^"]+)"'),
+        "docs/book/myst.yml (logo_text)": read_version(
+            ROOT / "docs/book/myst.yml", r'^    logo_text: "mboostrs ([^"]+)"'
+        ),
+        "docs/book/myst.yml (subtitle)": read_version(
+            ROOT / "docs/book/myst.yml", r'^  subtitle: "Version ([^"]+)"'
+        ),
+        "docs/book/intro.ipynb": read_version(ROOT / "docs/book/intro.ipynb", r"\*\*Version ([0-9][^*]*)\*\*"),
     }
     if None in versions.values() or len(set(versions.values())) != 1:
         errors.append("version mismatch: " + ", ".join(f"{name}={version}" for name, version in versions.items()))

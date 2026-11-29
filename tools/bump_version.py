@@ -37,6 +37,17 @@ LOCATIONS = (
     (ROOT / "mboostrs/DESCRIPTION",
      r"^Version:\s*\S+",
      "Version: {version}"),
+    # The book shows the version in its navigation bar, on the PDF title page
+    # and at the top of the landing page.
+    (ROOT / "docs/book/myst.yml",
+     r'^    logo_text: "mboostrs [^"]+"',
+     '    logo_text: "mboostrs {version}"'),
+    (ROOT / "docs/book/myst.yml",
+     r'^  subtitle: "Version [^"]+"',
+     '  subtitle: "Version {version}"'),
+    (ROOT / "docs/book/intro.ipynb",
+     r"\*\*Version [0-9][^*]*\*\*",
+     "**Version {version}**"),
 )
 
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][\w.]+)?$")
