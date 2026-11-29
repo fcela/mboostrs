@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.11] - 2026-11-29
+
 ### Added
 
 - **Three tree options in `btree` (Python and R, Rust core):**
@@ -49,9 +51,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   tree term `autospec`, `discover`, the causal estimators, the search session,
   `quantile_boost(residual_tree=True)` and the scikit-learn wrappers write is
   pinned with `preset='classic'`, so their decisions are unchanged.
-- **`mb.fit`'s tree candidate** uses the new defaults (depth 6, symmetric,
-  subsampled, noisy, ridge 3, seeded from `mb.fit`'s seed) and its probe runs
-  to 3,200 steps instead of 1,600.
+- **`mb.fit` scores two tree candidates on the same folds** and keeps the one
+  with lower CV risk: the new default tree (depth 6, symmetric, subsampled,
+  noisy, ridge 3, seeded from `mb.fit`'s seed, probed to 3,200 steps) and the
+  depthwise tree it used before (which represents branch-specific logic such
+  as Tic-Tac-Toe's win lines, where the symmetric tree alone raised held-out
+  log loss from 0.0006 to 0.016).
+- **Results.** On the 95 development tables (on which the tree settings were
+  chosen), against 0.2.10: regression held-out loss lower on 17 tables and
+  higher on 3 (geometric mean −8%, p = 1e-4), binary lower on 14 and higher
+  on 2; the median regression gap to the best library fell from 8.7% to 2.8%
+  and the analyst-session follow-up median from 0.75 s to 0.375 s. On the 55
+  held-out tables of `docs/benchmarks/fresh_heldout/` (inspected but not used
+  to choose settings) the change was smaller: geometric-mean loss −0.6% on
+  regression and −1.8% on binary tables, with median fit time 10.4 s → 6.1 s;
+  `mb.fit` still ranks third there, behind CatBoost and EBM. PhiUSIIL got
+  worse (log loss 0.00026 → 0.0034, from three confidently wrong test rows on
+  one split).
 
 ### Fixed
 
