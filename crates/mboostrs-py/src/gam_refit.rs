@@ -98,7 +98,7 @@ pub fn gam_refit_core(
     let y = y.as_array().to_owned();
     let weights = weights.map(|w| w.as_array().to_owned());
     let offset = offset.map(|o| o.as_array().to_owned());
-    let result = py.allow_threads(|| {
+    let result = py.detach(|| {
         try_gam_refit(
             terms,
             y.view(),
@@ -194,7 +194,7 @@ pub fn gam_refit_bootstrap_core(
     let y = y.as_array().to_owned();
     let counts = counts.as_array().to_owned();
     let weights = weights.map(|w| w.as_array().to_owned());
-    let draws = py.allow_threads(|| {
+    let draws = py.detach(|| {
         mboostrs_core::gam::refit_row_bootstrap(
             &terms,
             y.view(),
@@ -619,7 +619,7 @@ pub fn gamlss_refit_core(
     let start: Option<Vec<ndarray::Array1<f64>>> =
         start_etas.map(|v| v.iter().map(|e| e.as_array().to_owned()).collect());
     let family_name = family.to_string();
-    let result = py.allow_threads(|| {
+    let result = py.detach(|| {
         mboostrs_core::gam::try_gamlss_refit(
             terms,
             param_names,
@@ -907,8 +907,8 @@ fn basis_from_dict(recipe: &Bound<'_, PyDict>) -> PyResult<mboostrs_core::gam::T
             levels: get("levels")?.extract()?,
         },
         "tensor" => TermBasis::Tensor(
-            Box::new(basis_from_dict(get("left")?.downcast()?)?),
-            Box::new(basis_from_dict(get("right")?.downcast()?)?),
+            Box::new(basis_from_dict(get("left")?.cast()?)?),
+            Box::new(basis_from_dict(get("right")?.cast()?)?),
         ),
         other => {
             return Err(pyo3::exceptions::PyValueError::new_err(format!(

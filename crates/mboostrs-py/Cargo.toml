@@ -17,8 +17,8 @@ crate-type = ["cdylib"]
 hessboost = ["mboostrs-core/hessboost"]
 
 [dependencies]
-pyo3 = { version = "0.23", features = ["extension-module"] }
-numpy = "0.23"
+pyo3 = { version = "0.30", features = ["extension-module"] }
+numpy = "0.30"
 ndarray = "0.16"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 rayon = "1.10"
