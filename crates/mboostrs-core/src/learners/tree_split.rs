@@ -30,6 +30,45 @@ pub enum SplitMethod {
     Histogram,
 }
 
+/// How a tree is grown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum TreeGrow {
+    /// Each node chooses its own best split (CART, as mboost's `btree`).
+    #[default]
+    Depthwise,
+    /// Every node on a level takes the same split, chosen by the gain summed
+    /// over the level's nodes (an oblivious tree, as CatBoost grows by
+    /// default). A depth-`d` tree is `d` splits and `2^d` leaves. Uses the
+    /// histogram split points and the squared-error criterion; `minbucket`
+    /// and `minsplit` are not applied per node (`lambda_leaf` shrinks small
+    /// leaves instead).
+    Symmetric,
+}
+
+/// Multiplicative noise on split gains (`random_strength`): a candidate's
+/// gain over its parent is multiplied by `exp(sigma * z)`, `z` a standard
+/// normal drawn from a hash of the step seed, the node, the column and the
+/// cut, so a fit is reproducible and does not depend on scan order.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct SplitNoise {
+    pub(super) sigma: f64,
+    pub(super) seed: u64,
+}
+
+impl SplitNoise {
+    pub(super) fn mult(&self, node: usize, var: usize, cut: usize) -> f64 {
+        let mut state = self.seed
+            ^ (node as u64).wrapping_mul(0xA24B_AED4_963E_E407)
+            ^ (var as u64).wrapping_mul(0x9FB2_1C65_1E98_DF25)
+            ^ (cut as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+        // Box-Muller from two uniforms in (0, 1).
+        let u1 = ((splitmix64(&mut state) >> 11) as f64 + 0.5) / (1u64 << 53) as f64;
+        let u2 = ((splitmix64(&mut state) >> 11) as f64 + 0.5) / (1u64 << 53) as f64;
+        let z = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+        (self.sigma * z).exp()
+    }
+}
+
 /// The fixed inputs of one tree fit.
 pub(super) struct TreeSpec<'a> {
     pub(super) design: ArrayView2<'a, f64>,
@@ -49,6 +88,8 @@ pub(super) struct TreeSpec<'a> {
     pub(super) lambda_leaf: f64,
     /// Optional per-step column activity mask (`None` = all columns active).
     pub(super) active_cols: Option<&'a [bool]>,
+    /// Optional split-gain noise (`None` = deterministic greedy splits).
+    pub(super) noise: Option<SplitNoise>,
 }
 
 /// The best split found at a node.
@@ -272,6 +313,18 @@ pub(super) fn build_tree_hist_subtract(
         f64::NEG_INFINITY
     };
     let mut best: Option<BestHistSplit> = None;
+    // Without a ridge, `gain` is the children's score; the improvement over
+    // the parent, which the noise scales, is `gain - base`.
+    let node_key = nodes.len();
+    let base = if lambda_leaf > 0.0 || total_w <= 0.0 {
+        0.0
+    } else {
+        total_wsum * total_wsum / total_w
+    };
+    let noisy = |gain: f64, var: usize, cut: usize| match spec.noise {
+        Some(noise) => base + (gain - base) * noise.mult(node_key, var, cut),
+        None => gain,
+    };
 
     for j in 0..p {
         if spec.active_cols.is_some_and(|active| !active[j]) {
@@ -315,6 +368,7 @@ pub(super) fn build_tree_hist_subtract(
                 } else {
                     lws * lws / lw + rws * rws / rw
                 };
+                let gain = noisy(gain, j, k);
                 if gain > col_best_gain {
                     col_best_gain = gain;
                     col_best_k = Some(k);
@@ -354,6 +408,7 @@ pub(super) fn build_tree_hist_subtract(
                 } else {
                     lws * lws / lw + rws * rws / rw
                 };
+                let gain = noisy(gain, j, b);
                 if gain > best_gain {
                     best_gain = gain;
                     let next = present[idx + 1];
@@ -663,6 +718,19 @@ pub(super) fn build_tree_recursive(
         f64::INFINITY
     };
     let mut best: Option<BestSplit> = None;
+    // The noise scales a candidate's reduction of the parent's error.
+    let node_key = nodes.len();
+    let parent_sse = if lambda_leaf > 0.0 {
+        (total_sqsum - total_wsum * total_wsum / (total_w + lambda_leaf)).max(0.0)
+    } else if total_w > 0.0 {
+        (total_sqsum - total_wsum * total_wsum / total_w).max(0.0)
+    } else {
+        0.0
+    };
+    let noisy = |sse: f64, var: usize, cut: usize| match spec.noise {
+        Some(noise) => parent_sse - (parent_sse - sse) * noise.mult(node_key, var, cut),
+        None => sse,
+    };
     // ctree chooses the column first, by its association with the gradient;
     // only that column's split points are then searched.
     let only = match spec.selection {
@@ -738,7 +806,7 @@ pub(super) fn build_tree_recursive(
                 if lw < minbucket || total_w - lw < minbucket {
                     continue;
                 }
-                let sse = split_sse(lw, lws, lsq);
+                let sse = noisy(split_sse(lw, lws, lsq), j, k);
                 if sse < col_best_sse {
                     col_best_sse = sse;
                     col_best_k = Some(k);
@@ -803,6 +871,7 @@ pub(super) fn build_tree_recursive(
                     } else {
                         (total_sqsum - lws * lws / lw - rws * rws / rw).max(0.0)
                     };
+                    let sse = noisy(sse, j, b);
                     if sse < best_sse {
                         best_sse = sse;
                         let next = present[idx + 1];
@@ -834,7 +903,7 @@ pub(super) fn build_tree_recursive(
             if lw < minbucket || total_w - lw < minbucket {
                 continue;
             }
-            let sse = split_sse(lw, lws, lsq);
+            let sse = noisy(split_sse(lw, lws, lsq), j, k);
             if sse < best_sse {
                 best_sse = sse;
                 best = Some(BestSplit::Numeric {
@@ -983,4 +1052,198 @@ pub(super) fn build_tree_recursive(
         TreeNode::Leaf { .. } => unreachable!("a split node was pushed at split_idx"),
     }
     split_idx
+}
+
+/// A level's split in a symmetric tree: a numeric `(bin, point)` cut or a
+/// categorical left level set.
+type LevelCut = Result<(usize, f64), Vec<usize>>;
+
+/// Grow a symmetric (oblivious) tree: on each level every current node takes
+/// the same split, the column and cut whose gain summed over the level's
+/// nodes is largest. Numeric columns split at their histogram bins and
+/// categorical columns at a prefix of their levels ordered by the level's
+/// pooled mean of `u`. Stops early when no candidate improves the level.
+/// Every column must have histogram slots (`col_offsets`).
+pub(super) fn build_tree_symmetric(
+    spec: &TreeSpec<'_>,
+    work: &mut TreeWork,
+    col_offsets: &[usize],
+    nodes: &mut Vec<TreeNode>,
+) {
+    let n = work.n;
+    let p = spec.design.ncols();
+    let lambda = spec.lambda_leaf;
+    let total_slots = *col_offsets.last().unwrap_or(&0);
+    let score = |w: f64, s: f64| {
+        if w > 0.0 {
+            s * s / (w + lambda)
+        } else {
+            0.0
+        }
+    };
+    // (node index, lo, hi, Σw, Σw·u) of each node on the current level.
+    let (root_w, root_wu) = work.rows[..n].iter().fold((0.0f64, 0.0f64), |(a, b), &ii| {
+        (a + spec.weights[ii], b + work.wu[ii])
+    });
+    nodes.push(TreeNode::Leaf { mean: 0.0 });
+    let mut level: Vec<(usize, usize, usize, f64, f64)> = vec![(0, 0, n, root_w, root_wu)];
+    for depth in 0..spec.maxdepth {
+        let hists: Vec<Vec<(f64, f64, usize)>> = level
+            .iter()
+            .map(|&(_, lo, hi, _, _)| {
+                let mut h = vec![(0.0f64, 0.0f64, 0usize); total_slots];
+                build_node_hists(spec, &work.rows[lo..hi], &work.wu, col_offsets, &mut h);
+                h
+            })
+            .collect();
+        let parent: f64 = level.iter().map(|&(_, _, _, w, s)| score(w, s)).sum();
+        // (gain over the level, var, cut, numeric point or level set)
+        let mut best: Option<(f64, usize, LevelCut)> = None;
+        for j in 0..p {
+            if spec.active_cols.is_some_and(|active| !active[j]) {
+                continue;
+            }
+            let (start, end) = (col_offsets[j], col_offsets[j + 1]);
+            let slots = end - start;
+            if slots < 2 {
+                continue;
+            }
+            let n_levels = spec.categorical.get(j).copied().unwrap_or(0);
+            // Pooled counts over the level decide which bins exist and, for
+            // a factor, the order of its levels.
+            let mut pooled = vec![(0.0f64, 0.0f64, 0usize); slots];
+            for h in &hists {
+                for (k, e) in h[start..end].iter().enumerate() {
+                    pooled[k].0 += e.0;
+                    pooled[k].1 += e.1;
+                    pooled[k].2 += e.2;
+                }
+            }
+            let mut order: Vec<usize> = (0..slots).filter(|&k| pooled[k].2 > 0).collect();
+            if order.len() < 2 {
+                continue;
+            }
+            if n_levels > 0 {
+                order.sort_by(|&a, &b| {
+                    let ma = if pooled[a].0 > 0.0 {
+                        pooled[a].1 / pooled[a].0
+                    } else {
+                        0.0
+                    };
+                    let mb = if pooled[b].0 > 0.0 {
+                        pooled[b].1 / pooled[b].0
+                    } else {
+                        0.0
+                    };
+                    ma.partial_cmp(&mb)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                        .then(a.cmp(&b))
+                });
+            }
+            // Running left sums per node along `order`.
+            let mut left: Vec<(f64, f64)> = vec![(0.0, 0.0); level.len()];
+            for (cut, &k) in order[..order.len() - 1].iter().enumerate() {
+                let mut children = 0.0;
+                for (m, h) in hists.iter().enumerate() {
+                    let e = h[start + k];
+                    left[m].0 += e.0;
+                    left[m].1 += e.1;
+                    let (_, _, _, w, s) = level[m];
+                    children += score(left[m].0, left[m].1) + score(w - left[m].0, s - left[m].1);
+                }
+                let mut gain = children - parent;
+                if let Some(noise) = spec.noise {
+                    gain *= noise.mult(depth, j, cut);
+                }
+                if gain > 1e-12 * parent.abs().max(1e-300)
+                    && best.as_ref().is_none_or(|b| gain > b.0)
+                {
+                    let choice = if n_levels > 0 {
+                        let mut set = order[..=cut].to_vec();
+                        set.sort_unstable();
+                        Err(set)
+                    } else {
+                        let binning = spec.binning[j]
+                            .as_ref()
+                            .expect("symmetric tree needs binning");
+                        let next = order[cut + 1];
+                        Ok((k, (binning.values[k] + binning.values[next]) / 2.0))
+                    };
+                    best = Some((gain, j, choice));
+                }
+            }
+        }
+        let Some((_, var, choice)) = best else {
+            break;
+        };
+        let mut next_level = Vec::with_capacity(level.len() * 2);
+        for &(node_idx, lo, hi, w, s) in &level {
+            let TreeWork {
+                rows,
+                scratch,
+                goes_left,
+                wu,
+                ..
+            } = &mut *work;
+            let (mut lw, mut lwu, mut n_left) = (0.0f64, 0.0f64, 0usize);
+            for &ii in &rows[lo..hi] {
+                let go = match &choice {
+                    Ok((bin, _)) => {
+                        (spec.binning[var].as_ref().expect("binning").index[ii] as usize) <= *bin
+                    }
+                    Err(set) => {
+                        let v = spec.design[(ii, var)];
+                        v >= 0.0 && set.binary_search(&(v as usize)).is_ok()
+                    }
+                };
+                goes_left[ii] = go;
+                if go {
+                    lw += spec.weights[ii];
+                    lwu += wu[ii];
+                    n_left += 1;
+                }
+            }
+            TreeWork::partition(&mut rows[lo..hi], scratch, goes_left);
+            let (li, ri) = (nodes.len(), nodes.len() + 1);
+            nodes.push(TreeNode::Leaf { mean: 0.0 });
+            nodes.push(TreeNode::Leaf { mean: 0.0 });
+            nodes[node_idx] = match &choice {
+                Ok((_, point)) => TreeNode::Split {
+                    var,
+                    point: *point,
+                    left: li,
+                    right: ri,
+                },
+                // As in a depthwise tree, the node stores the lighter side's
+                // levels so that a level the fit never saw follows the child
+                // that held more of this node's training weight. Known levels
+                // route the same either way.
+                Err(set) if lw > w - lw => {
+                    let n_levels = spec.categorical.get(var).copied().unwrap_or(0);
+                    let complement: Vec<usize> = (0..n_levels)
+                        .filter(|code| set.binary_search(code).is_err())
+                        .collect();
+                    TreeNode::SplitSet {
+                        var,
+                        left_levels: complement,
+                        left: ri,
+                        right: li,
+                    }
+                }
+                Err(set) => TreeNode::SplitSet {
+                    var,
+                    left_levels: set.clone(),
+                    left: li,
+                    right: ri,
+                },
+            };
+            next_level.push((li, lo, lo + n_left, lw, lwu));
+            next_level.push((ri, lo + n_left, hi, (w - lw).max(0.0), s - lwu));
+        }
+        level = next_level;
+    }
+    for &(node_idx, _, _, w, s) in &level {
+        let mean = if w > 0.0 { s / (w + lambda) } else { 0.0 };
+        nodes[node_idx] = TreeNode::Leaf { mean };
+    }
 }

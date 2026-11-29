@@ -35,10 +35,10 @@ def _curved_data(seed, n=300):
 
 def test_linear_rival_writes_one_column_smooths_as_bols():
     rival = module._linear_rival(
-        "y ~ bbs(x, df=4) + btree(z) + bbs(log(w), df=4) + brandom(g, df=4) "
-        "+ btree(a, b, maxdepth=3) + bmono(m, constraint='increasing')")
+        "y ~ bbs(x, df=4) + btree(z, preset='classic') + bbs(log(w), df=4) + brandom(g, df=4) "
+        "+ btree(a, b, maxdepth=3, preset='classic') + bmono(m, constraint='increasing')")
     assert rival == ("y ~ bols(x) + bols(z) + bols(log(w)) + brandom(g, df=4) "
-                     "+ btree(a, b, maxdepth=3) + bmono(m, constraint='increasing')")
+                     "+ btree(a, b, maxdepth=3, preset='classic') + bmono(m, constraint='increasing')")
     # The two parts of a Multinomial decomposition become one linear term.
     assert module._linear_rival("y ~ bols(x) + bbs(x, center=TRUE, df=1)") == "y ~ bols(x)"
 
@@ -49,7 +49,7 @@ def test_a_simple_model_that_clearly_wins_replaces_the_searched_one(monkeypatch)
     less held-out risk and replaces them."""
     monkeypatch.setattr(module, "probe_shapes", lambda *args, **kwargs: ((), 0))
     data = _linear_data(1)
-    stumps = "y ~ btree(x1) + btree(x2)"
+    stumps = "y ~ btree(x1, preset='classic') + btree(x2, preset='classic')"
     rec = mb.autospec(data, "y", smooth="btree", budget=200, seed=0,
                       preexploration="off", deselect=False, joint_tree=False)
     record = rec.evidence["whole_model"]

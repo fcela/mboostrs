@@ -53,7 +53,7 @@ def test_the_response_is_left_out(frame):
 
 def test_smooth_option_changes_only_continuous_columns(frame):
     trees = {c.name: c.term for c in classify_columns(frame, response="y", smooth="btree")}
-    assert trees["height"] == "btree(height)"
+    assert trees["height"] == "btree(height, preset='classic')"
     assert trees["treated"] == "bols(treated)"
     menu = {c.name: c.term for c in classify_columns(frame, response="y", smooth="menu")}
     assert all(part in menu["height"] for part in ("bols(", "bbs(", "btree("))
@@ -85,7 +85,7 @@ def test_pair_learner_follows_the_margins(frame):
 def test_tree_pairs_need_no_margin_logic(frame):
     terms = expand_pairs(frame, response="y", kind="tree", maxdepth=3,
                          pairs=[("height", "treated")])
-    assert terms == ["btree(height, treated, maxdepth=3)"]
+    assert terms == ["btree(height, treated, maxdepth=3, preset='classic')"]
 
 
 def test_expanding_every_pair_is_quadratic(frame):

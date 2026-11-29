@@ -215,7 +215,7 @@ def test_reservation_yields_to_the_coordinate_surface_step(budget):
     assert surface["candidates"]
     assert surface["adopted"]
     assert surface["joint_reserve_released"] == 21
-    assert "btree(lon, lat, maxdepth=3)" in rec.formula
+    assert "btree(lon, lat, maxdepth=3, preset='classic')" in rec.formula
     assert "bbs(z" in rec.formula
     joint = rec.evidence["joint_tree"]
     assert not joint["candidates"]

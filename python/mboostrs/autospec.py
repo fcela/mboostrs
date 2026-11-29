@@ -2444,7 +2444,8 @@ def _joint_tree_step(data, response, formula, learners, family, modelled, eviden
     best = None
     split_opt = ", split_method=histogram" if np.asarray(folds).shape[0] >= 2000 else ""
     for depth in (3, 6):
-        term = f"btree({', '.join(quote_name(n) for n in names)}, maxdepth={depth}, selection=sse{split_opt})"
+        term = (f"btree({', '.join(quote_name(n) for n in names)}, maxdepth={depth}, "
+                f"selection=sse{split_opt}, preset='classic')")
         candidate = f"{quote_response(response)} ~ " + " + ".join(kept + [term])
         row = probe_mstop(data, response, candidate, family, folds=folds,
                           largest=largest, nu=tree_nu, env=env, fold_scheme=scheme)
@@ -2549,8 +2550,11 @@ def _coordinate_surface_step(data, response, formula, family, modelled, terms, e
     # Stumps (the default btree) add one split per step, so their sum is
     # additive in x and y; a depth-3 tree can carry a rectangle's corner. The
     # stump stands unless the deeper tree beats it by the shape rule.
-    stump_term = f"btree({quote_name(x)}, {quote_name(y)})"
-    deep_term = f"btree({quote_name(x)}, {quote_name(y)}, maxdepth=3)"
+    # Pinned to mboost's classic tree (btree's defaults are deeper, symmetric
+    # and randomised), so the stump is a stump and the deep tree the depth-3
+    # CART this comparison was measured with.
+    stump_term = f"btree({quote_name(x)}, {quote_name(y)}, preset='classic')"
+    deep_term = f"btree({quote_name(x)}, {quote_name(y)}, maxdepth=3, preset='classic')"
 
     def with_pair(extra):
         return f"{quote_response(response)} ~ " + " + ".join(rest + extra)
@@ -2742,7 +2746,7 @@ def _residual_tree_step(data, response, formula, family, modelled, evidence, fol
         return formula, chosen_mstop, main_fit, spent
     split_opt = ", split_method=histogram" if np.asarray(judge_folds).shape[0] >= 2000 else ""
     term = (f"btree({', '.join(quote_name(_c) for _c in columns)}, maxdepth={_RESIDUAL_TREE_DEPTH}, "
-            f"selection=sse{split_opt})")
+            f"selection=sse{split_opt}, preset='classic')")
     candidate = formula + " + " + term
     # A deep tree term needs a small step: at 0.3 it overfits within a few
     # steps and was declined where at 0.1 it lowered held-out risk.
@@ -3548,7 +3552,7 @@ def _search_lss_mu(data, response, *, lss_family, family_evidence, formula, mode
                if c.kind in ("numeric", "boolean", "categorical")]
     if offer_tree and len(columns) >= 2 and budget - spent >= 4 * n_folds:
         term = (f"btree({', '.join(columns)}, maxdepth={_RESIDUAL_TREE_DEPTH}, "
-                f"selection=sse)")
+                f"selection=sse, preset='classic')")
         tree_nu = min(nu, _RESIDUAL_TREE_NU)
         spatial, n_cells = _spatial_cell_scheme(data, modelled, folds, scheme)
         judge_folds = np.asarray(spatial) if spatial is not None else folds
@@ -4152,7 +4156,7 @@ def _term_for(column, df, smooth, response_values=None):
             # cross-validation fold can decide mstop.
             return f"bbs({skewed[0]}({quote_name(name)}), df={df})"
         return f"bbs({quote_name(name)}, df={df})"
-    return f"btree({quote_name(name)})"
+    return f"btree({quote_name(name)}, preset='classic')"
 
 
 def _read_prior(prior, response):

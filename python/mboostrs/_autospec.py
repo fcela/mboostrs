@@ -2448,7 +2448,7 @@ def lss_joint_tree_step(data, response, *, lss_family, formula, columns, folds,
         if fits >= budget:
             result["rows"].append({"depth": depth, "status": "not scored: budget spent"})
             continue
-        tree = f"btree({tree_columns}, maxdepth={depth}{split_opt})"
+        tree = f"btree({tree_columns}, maxdepth={depth}{split_opt}, preset='classic')"
         candidate = {name: f"{f} + {tree}" for name, f in base.items()}
         scored = _lss_fold_logscores(data, response, candidate, lss_family, folds,
                                      fold_scheme, mstop, nu, env)
@@ -2741,7 +2741,7 @@ def probe_heteroscedasticity(data, response, formula, column_names, terms, *,
             return evidence
         tree = ", ".join(quote_name(name) for name in numeric)
         split_opt = ", split_method=histogram" if int(scored.sum()) >= 2000 else ""
-        scale_formula = f"{quote_response(response)} ~ btree({tree}, maxdepth=3{split_opt})"
+        scale_formula = f"{quote_response(response)} ~ btree({tree}, maxdepth=3{split_opt}, preset='classic')"
         lss_formula = {"mu": formula, "sigma": scale_formula}
         evidence = replace(
             evidence, lss_formula=lss_formula,
@@ -2854,12 +2854,12 @@ def _shape_variants(column, df: float, incumbent_term: str | None = None) -> dic
             return {
                 "bbs": incumbent_term,
                 "bols": f"bols({scaled})",
-                "btree": f"btree({quote_name(name)})",
+                "btree": f"btree({quote_name(name)}, preset='classic')",
             }
     return {
         "bbs": f"bbs({quote_name(name)}, df={df})",
         "bols": f"bols({quote_name(name)})",
-        "btree": f"btree({quote_name(name)})",
+        "btree": f"btree({quote_name(name)}, preset='classic')",
     }
 
 
@@ -4080,7 +4080,7 @@ def probe_interactions(data, response, formula, family, columns, terms, *,
             leads.append(InteractionLead(
                 left=lead.left, right=lead.right, removed=lead.removed,
                 term=(f"btree({quote_name(lead.left)}, {quote_name(lead.right)}, "
-                      f"maxdepth=3, selection=sse)"),
+                      f"maxdepth=3, selection=sse, preset='classic')"),
                 kind="joint_tree", source=lead.source, h2=lead.h2))
             break
     return tuple(leads) + tuple(duplicates), screen_fits, reused

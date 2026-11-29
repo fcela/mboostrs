@@ -97,7 +97,7 @@ def _as_shape(term, shape, df=4.0):
     if shape == "bols":
         return f"bols({quote_name(variable)})"
     if shape == "btree":
-        return f"btree({quote_name(variable)})"
+        return f"btree({quote_name(variable)}, preset='classic')"
     if shape == "brandom":
         return f"brandom({quote_name(variable)}, df={df})"
     return f"bbs({quote_name(variable)}, df={df})"

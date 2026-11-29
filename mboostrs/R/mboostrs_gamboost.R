@@ -215,6 +215,10 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
         colsample = as.double(sp$colsample %||% 1.0),
         colsample_seed = as.integer(sp$colsample_seed %||% 0L),
         newton_leaf = isTRUE(sp$newton_leaf),
+        subsample = as.double(sp$subsample %||% 1.0),
+        random_strength = as.double(sp$random_strength %||% 0.0),
+        random_seed = as.integer(sp$random_seed %||% 0L),
+        grow = as.character(sp$grow %||% "depthwise"),
         minbucket = as.integer(sp$minbucket %||% 4L),
         minsplit = as.integer(sp$minsplit %||% 10L),
         maxdepth = as.integer(sp$maxdepth %||% 1L),
@@ -1337,18 +1341,39 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
   sp_levels <- list(names = cols, levels = levels)
   design <- .tree_design(sp_levels, data)
 
-  minbucket <- as.integer(args$named$minbucket %||% 4L)
-  minsplit <- as.integer(args$named$minsplit %||% 10L)
-  maxdepth <- as.integer(args$named$maxdepth %||% 1L)
-  selection <- gsub("[\"']", "", as.character(args$named$selection %||% "ctree"))
+  # Defaults are the measured best configuration (a symmetric, randomised
+  # depth-6 tree, see the tree-learner chapter of the book). `preset =
+  # "classic"` is the greedy CART stump mboostrs used before 0.2.11 and
+  # `preset = "mboost"` is mboost's btree (the same with ctree selection);
+  # an argument given explicitly overrides the preset.
+  presets <- list(
+    default = list(minbucket = 5L, minsplit = 10L, maxdepth = 6L, selection = "sse",
+                   split_method = "histogram", lambda_leaf = 3.0, subsample = 0.8,
+                   random_strength = 0.5, grow = "symmetric"),
+    classic = list(minbucket = 4L, minsplit = 10L, maxdepth = 1L, selection = "sse",
+                   split_method = "exact", lambda_leaf = 0.0, subsample = 1.0,
+                   random_strength = 0.0, grow = "depthwise"),
+    mboost = list(minbucket = 4L, minsplit = 10L, maxdepth = 1L, selection = "ctree",
+                  split_method = "exact", lambda_leaf = 0.0, subsample = 1.0,
+                  random_strength = 0.0, grow = "depthwise")
+  )
+  preset <- gsub("[\"']", "", as.character(args$named$preset %||% "default"))
+  if (!preset %in% names(presets)) {
+    stop("btree preset must be 'default', 'classic' or 'mboost'", call. = FALSE)
+  }
+  base <- presets[[preset]]
+  minbucket <- as.integer(args$named$minbucket %||% base$minbucket)
+  minsplit <- as.integer(args$named$minsplit %||% base$minsplit)
+  maxdepth <- as.integer(args$named$maxdepth %||% base$maxdepth)
+  selection <- gsub("[\"']", "", as.character(args$named$selection %||% base$selection))
   if (!selection %in% c("sse", "ctree", "ctree_pvalue")) {
     stop("btree selection must be 'sse', 'ctree' or 'ctree_pvalue'")
   }
-  split_method <- gsub("[\"']", "", as.character(args$named$split_method %||% "exact"))
+  split_method <- gsub("[\"']", "", as.character(args$named$split_method %||% base$split_method))
   if (!split_method %in% c("exact", "histogram")) {
     stop("btree split_method must be 'exact' or 'histogram'", call. = FALSE)
   }
-  lambda_leaf <- as.double(args$named$lambda_leaf %||% 0.0)
+  lambda_leaf <- as.double(args$named$lambda_leaf %||% base$lambda_leaf)
   if (!is.finite(lambda_leaf) || lambda_leaf < 0.0) {
     stop("btree lambda_leaf must be a finite non-negative number", call. = FALSE)
   }
@@ -1361,6 +1386,33 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
     stop("btree colsample_seed must be a non-negative integer", call. = FALSE)
   }
   newton_leaf <- isTRUE(args$named$newton_leaf)
+  subsample <- as.double(args$named$subsample %||% base$subsample)
+  if (!is.finite(subsample) || subsample <= 0.0 || subsample > 1.0) {
+    stop("btree subsample must be in (0, 1]", call. = FALSE)
+  }
+  random_strength <- as.double(args$named$random_strength %||% base$random_strength)
+  if (!is.finite(random_strength) || random_strength < 0.0) {
+    stop("btree random_strength must be a finite non-negative number", call. = FALSE)
+  }
+  random_seed <- as.integer(args$named$random_seed %||% 0L)
+  if (is.na(random_seed) || random_seed < 0L) {
+    stop("btree random_seed must be a non-negative integer", call. = FALSE)
+  }
+  grow_given <- !is.null(args$named$grow)
+  grow <- gsub("[\"']", "", as.character(args$named$grow %||% base$grow))
+  if (!grow_given && (!identical(selection, "sse") || !identical(split_method, "histogram"))) {
+    # An explicit rule a symmetric tree cannot honour selects depthwise growth.
+    grow <- "depthwise"
+  }
+  if (!grow %in% c("depthwise", "symmetric")) {
+    stop("btree grow must be 'depthwise' or 'symmetric'", call. = FALSE)
+  }
+  if (identical(grow, "symmetric") && (!identical(selection, "sse") || !identical(split_method, "histogram"))) {
+    stop(sprintf(paste0("btree grow = 'symmetric' splits at histogram bins by squared error, so it cannot ",
+                        "use selection = '%s' with split_method = '%s'; pass grow = 'depthwise' for that rule ",
+                        "(mboost's btree is grow = 'depthwise', selection = 'ctree', split_method = 'exact', maxdepth = 1)"),
+                 selection, split_method), call. = FALSE)
+  }
   n <- nrow(data)
 
   list(
@@ -1380,7 +1432,11 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
       lambda_leaf = lambda_leaf,
       colsample = colsample,
       colsample_seed = colsample_seed,
-      newton_leaf = newton_leaf
+      newton_leaf = newton_leaf,
+      subsample = subsample,
+      random_strength = random_strength,
+      random_seed = random_seed,
+      grow = grow
     ),
     design = design,
     name = paste(cols, collapse = ", "),

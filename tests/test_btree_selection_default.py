@@ -28,9 +28,9 @@ def _hole_dgp(seed):
 
 def _fit(selection, data):
     return mb.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2)", data, family=mb.Gaussian(),
+        "y ~ btree(x1, x2, maxdepth=2, preset='classic')", data, family=mb.Gaussian(),
         control=mb.boost_control(50, 0.3),
-        learners=[Btree(["x1", "x2"], maxdepth=2, selection=selection)])
+        learners=[Btree(["x1", "x2"], maxdepth=2, selection=selection, preset="classic")])
 
 
 def test_btree_default_selection_is_sse():
@@ -65,10 +65,10 @@ def test_formula_without_selection_matches_explicit_sse():
     default path, i.e. behave exactly like explicit ``selection="sse"``."""
     data = _hole_dgp(7)
     default_fit = mb.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2)", data, family=mb.Gaussian(),
+        "y ~ btree(x1, x2, maxdepth=2, preset='classic')", data, family=mb.Gaussian(),
         control=mb.boost_control(50, 0.3))
     explicit_fit = mb.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2, selection=sse)", data,
+        "y ~ btree(x1, x2, maxdepth=2, selection=sse, preset='classic')", data,
         family=mb.Gaussian(), control=mb.boost_control(50, 0.3))
     np.testing.assert_allclose(np.asarray(default_fit.risk),
                                np.asarray(explicit_fit.risk), rtol=1e-12)

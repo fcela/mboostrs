@@ -445,7 +445,7 @@ def _incumbent_tree_term(data, response, rhs):
              ("numeric", "boolean", "categorical")]
     if len(names) < 2:
         return None
-    return f"btree({', '.join(quote_name(_c) for _c in names)}, maxdepth=5, selection=sse)"
+    return f"btree({', '.join(quote_name(_c) for _c in names)}, maxdepth=5, selection=sse, preset='classic')"
 
 
 def _policy_folds(data, response, folds, groups, seed, weights):

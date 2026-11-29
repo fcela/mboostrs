@@ -30,11 +30,11 @@ def test_patchy_location_effect_picks_the_tree():
     surface = rec.evidence["coordinate_surface"]
     assert surface["adopted"]
     assert surface["chosen"] == "btree3"
-    assert "btree(x, y, maxdepth=3)" in rec.formula
+    assert "btree(x, y, maxdepth=3, preset='classic')" in rec.formula
     assert "bspatial(x" not in rec.formula
     assert "coordinate_surface" in rec.measured
     assert "coordinate pair x, y" in rec.report()
-    assert "btree(x, y, maxdepth=3)" in rec.report()
+    assert "btree(x, y, maxdepth=3, preset='classic')" in rec.report()
 
 
 def test_smooth_location_effect_keeps_the_surface():

@@ -102,7 +102,7 @@ def test_btree_depth1_fit_parity():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=1, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=1, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(mstop_val, nu_val),
@@ -128,7 +128,7 @@ def test_btree_depth1_predict_parity():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=1, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=1, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(50, 0.1),
@@ -150,7 +150,7 @@ def test_btree_depth1_single_step_exact():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=1, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=1, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(1, 0.1),
@@ -179,7 +179,7 @@ def test_btree_depth2_fit_approximate():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=2, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(mstop_val, nu_val),
@@ -216,7 +216,7 @@ def test_btree_depth2_predict_approximate():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=2, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(50, 0.1),
@@ -238,7 +238,7 @@ def test_btree_depth2_single_step_exact():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=2, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(1, 0.1),
@@ -268,7 +268,7 @@ def test_btree_depth3_fit_approximate():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=3, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=3, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(mstop_val, nu_val),
@@ -299,7 +299,7 @@ def test_btree_depth3_predict_approximate():
 
     data = {"y": r["y"], "x1": r["x1"], "x2": r["x2"]}
     model = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=3, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=3, selection=ctree, preset='mboost')",
         data=data,
         family=Gaussian(),
         control=mboost.boost_control(50, 0.1),
@@ -323,12 +323,12 @@ def test_btree_depth1_deeper_is_better():
     data = {"y": r1["y"], "x1": r1["x1"], "x2": r1["x2"]}
 
     m1 = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=1, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=1, selection=ctree, preset='mboost')",
         data=data, family=Gaussian(),
         control=mboost.boost_control(50, 0.1),
     )
     m2 = mboost.gamboost(
-        "y ~ btree(x1, x2, maxdepth=2, selection=ctree)",
+        "y ~ btree(x1, x2, maxdepth=2, selection=ctree, preset='mboost')",
         data=data, family=Gaussian(),
         control=mboost.boost_control(50, 0.1),
     )

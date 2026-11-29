@@ -1329,7 +1329,7 @@ def test_btree_matches_r_gamboostlss():
         for name in ("x", "z", "y")
     }
     model = gamboostLSS(
-        "y ~ btree(x) + bols(z)",
+        "y ~ btree(x, preset='mboost') + bols(z)",
         data,
         families=GaussianLSS(),
         control=mb.boost_control(10, 0.1),

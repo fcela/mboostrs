@@ -39,7 +39,7 @@ def test_joint_tree_lead_proposed_for_planted_interaction():
     assert len(joint) == 1, "exactly one joint-tree lead for the top pair"
     lead = joint[0]
     assert {lead.left, lead.right} == {"x0", "x1"}
-    assert lead.term == "btree(x0, x1, maxdepth=3, selection=sse)"
+    assert lead.term == "btree(x0, x1, maxdepth=3, selection=sse, preset='classic')"
     assert lead.removed > 0
 
 
@@ -60,7 +60,7 @@ def test_multicolumn_btree_formula_syntax_executes():
     # columns, splitting on both.
     import polars as pl
     df = pl.DataFrame(_interaction_data())
-    fit = mb.gamboost("y ~ btree(x0, x1, maxdepth=3, selection=sse)", data=df,
+    fit = mb.gamboost("y ~ btree(x0, x1, maxdepth=3, selection=sse, preset='classic')", data=df,
                       control=mb.boost_control(50, 0.1))
     splits = fit.btree_splits()
     assert "x0" in splits

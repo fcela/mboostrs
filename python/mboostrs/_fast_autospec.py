@@ -780,21 +780,12 @@ def run_fast_autospec(
                     if not any(c in pair for pair in forbidden)
                 ]
             if len(active_cols) >= 2:
-                split_opt = ", split_method=histogram" if search_n >= 256 else ""
-                tree_depth = 5 if (radar.interaction_gain >= 0.06 and search_n >= 800) else 4
-                minbucket = max(10, min(25, search_n // 60))
-                lambda_leaf = 2.0 if len(active_cols) >= 20 else 1.0
-                colsample_opt = (
-                    f", colsample=0.75, colsample_seed={int(seed)}"
-                    if len(active_cols) >= 16
-                    else ""
-                )
+                # btree's defaults: the symmetric, row-subsampled, noisy
+                # depth-6 tree with leaf ridge 3 that measured best on the
+                # 95 development tables (see the tree-learner chapter).
                 newton_opt = ", newton_leaf=True" if is_binary else ""
                 cols_str = ", ".join(quote_name(c) for c in active_cols)
-                tree_term = (
-                    f"btree({cols_str}, maxdepth={tree_depth}, minbucket={minbucket}, "
-                    f"selection=sse{split_opt}, lambda_leaf={lambda_leaf:g}{colsample_opt}{newton_opt})"
-                )
+                tree_term = f"btree({cols_str}, random_seed={int(seed)}{newton_opt})"
                 tree_terms.append(tree_term)
                 tree_added_desc.append(tree_term)
                 has_tree_term = True
@@ -806,7 +797,9 @@ def run_fast_autospec(
             c_formula = f"{resp_q} ~ " + " + ".join(c_terms)
             c_nu = min(float(nu), 0.1) if is_tree else float(nu)
             c_step = "line_search" if (is_binary and is_tree) else step
-            c_max = 1600 if is_tree else 2400
+            # A depth-6 tree at nu = 0.1 often still improves past 1,600
+            # steps; its path runs to 3,200.
+            c_max = 3200 if is_tree else 2400
             c_row = _plateau_probe_mstop(
                 search_data, response, c_formula, family,
                 folds=search_folds, nu=c_nu, env=env or None,
@@ -976,7 +969,7 @@ def run_fast_autospec(
                     if (use_tree_scale or not sigma_terms) and len(num_for_scale) >= 2 and lss_trees is not False:
                         split_opt = ", split_method=histogram" if search_n >= 256 else ""
                         cols_str = ", ".join(quote_name(c) for c in num_for_scale[:12])
-                        sigma_terms.append(f"btree({cols_str}, maxdepth=4, selection=sse{split_opt})")
+                        sigma_terms.append(f"btree({cols_str}, maxdepth=4, selection=sse{split_opt}, preset='classic')")
                 scale_rhs = " + ".join(sigma_terms) if sigma_terms else "1"
 
                 candidates: list[tuple[Any, dict[str, str], bool]] = []

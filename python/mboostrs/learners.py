@@ -657,6 +657,29 @@ class Btree:
             chi-squared p-values instead, so a factor with many levels has no
             advantage over a number. Pass ``selection="ctree"`` explicitly for
             R-parity with mboost's ``btree``.
+        subsample: fraction of rows, in (0, 1], each boosting step grows its
+            tree on (stochastic gradient boosting). The step's split search
+            and leaf values use only the sampled rows; its prediction covers
+            every row. Below 1, AIC and other hat-matrix results are
+            unavailable, because a step's averaging matrix depends on rows
+            the fitted tree does not record.
+        random_strength: spread of the noise added to the split search. Each
+            candidate split's reduction of the squared error is multiplied by
+            ``exp(random_strength * z)``, ``z`` standard normal, so splits
+            whose gains are close are chosen at random from step to step,
+            which averages over many similar trees. 0 is the greedy search.
+        random_seed: seed of the row subsample and the split noise. The
+            draws depend only on the seed, the step and the candidate, so a
+            fit is reproducible.
+        grow: ``"depthwise"`` lets each node choose its own split (CART, as
+            mboost's ``btree``). ``"symmetric"`` gives every node of a level
+            the same column and cut, chosen by the gain summed over the
+            level (an oblivious tree, CatBoost's default): a depth-d tree is
+            d splits and 2^d leaves, a stronger restriction that generalizes
+            better when many columns carry small effects. It uses histogram
+            split points and the squared-error criterion, and does not apply
+            ``minbucket`` or ``minsplit`` per node; ``lambda_leaf`` shrinks
+            leaves that receive few rows.
 
     Example: where the two criteria disagree.
 
@@ -703,12 +726,75 @@ class Btree:
     #: code (0 for a numeric input); set by the fit.
     categorical = None
 
-    def __init__(self, names, *, minbucket=4, minsplit=10, maxdepth=1, by=None,
-                 selection="sse", split_method="exact",
-                 lambda_leaf: float = 0.0, colsample: float = 1.0,
-                 colsample_seed: int = 0, newton_leaf: bool = False):
+    #: The defaults: the configuration that measured best on the 95
+    #: development tables (see the methodology chapter on tree learners).
+    DEFAULTS = {
+        "minbucket": 5, "minsplit": 10, "maxdepth": 6, "selection": "sse",
+        "split_method": "histogram", "lambda_leaf": 3.0, "subsample": 0.8,
+        "random_strength": 0.5, "grow": "symmetric",
+    }
+    #: Named starting points; an argument passed explicitly overrides them.
+    #: ``"classic"`` is the greedy CART stump that mboostrs used before 0.2.11
+    #: (and that internal search policies were validated with); ``"mboost"``
+    #: is R mboost's ``btree``, the same stump with ``ctree`` selection.
+    PRESETS = {
+        "default": DEFAULTS,
+        "classic": {
+            "minbucket": 4, "minsplit": 10, "maxdepth": 1, "selection": "sse",
+            "split_method": "exact", "lambda_leaf": 0.0, "subsample": 1.0,
+            "random_strength": 0.0, "grow": "depthwise",
+        },
+        "mboost": {
+            "minbucket": 4, "minsplit": 10, "maxdepth": 1, "selection": "ctree",
+            "split_method": "exact", "lambda_leaf": 0.0, "subsample": 1.0,
+            "random_strength": 0.0, "grow": "depthwise",
+        },
+    }
+    MBOOST_DEFAULTS = PRESETS["mboost"]
+
+    def __init__(self, names, *, minbucket=None, minsplit=None, maxdepth=None, by=None,
+                 selection=None, split_method=None,
+                 lambda_leaf: float | None = None, colsample: float = 1.0,
+                 colsample_seed: int = 0, newton_leaf: bool = False,
+                 subsample: float | None = None, random_strength: float | None = None,
+                 random_seed: int = 0, grow: str | None = None, preset: str = "default"):
+        if preset not in self.PRESETS:
+            raise ValueError(f"preset must be one of {sorted(self.PRESETS)}, got {preset!r}")
+        explicit = {
+            "minbucket": minbucket, "minsplit": minsplit, "maxdepth": maxdepth,
+            "selection": selection, "split_method": split_method,
+            "lambda_leaf": lambda_leaf, "subsample": subsample,
+            "random_strength": random_strength, "grow": grow,
+        }
+        resolved = {**self.PRESETS[preset], **{k: v for k, v in explicit.items() if v is not None}}
+        # An explicit rule a symmetric tree cannot honour (ctree selection,
+        # exact split points) selects depthwise growth unless `grow` was also
+        # given explicitly, in which case the conflict is refused below.
+        if grow is None and resolved["grow"] == "symmetric" and (
+                resolved["selection"] != "sse" or resolved["split_method"] != "histogram"):
+            resolved["grow"] = "depthwise"
+        minbucket, minsplit, maxdepth = resolved["minbucket"], resolved["minsplit"], resolved["maxdepth"]
+        selection, split_method = resolved["selection"], resolved["split_method"]
+        lambda_leaf, subsample = resolved["lambda_leaf"], resolved["subsample"]
+        random_strength, grow = resolved["random_strength"], resolved["grow"]
+        self.preset = preset
         if selection not in ("sse", "ctree", "ctree_pvalue"):
             raise ValueError("selection must be 'sse', 'ctree' or 'ctree_pvalue'")
+        if grow not in ("depthwise", "symmetric"):
+            raise ValueError(f"grow must be 'depthwise' or 'symmetric', got {grow!r}")
+        subsample_val = float(subsample)
+        if not np.isfinite(subsample_val) or subsample_val <= 0.0 or subsample_val > 1.0:
+            raise ValueError(f"subsample must lie in (0, 1], got {subsample!r}")
+        random_strength = _nonnegative("random_strength", random_strength)
+        random_seed = _count("random_seed", random_seed, minimum=0)
+        if grow == "symmetric" and (selection != "sse" or split_method != "histogram"):
+            # A symmetric tree splits every node of a level at the same
+            # histogram bin, by squared error; it cannot honour another rule.
+            raise ValueError(
+                f"grow='symmetric' splits at histogram bins by squared error, so it cannot "
+                f"use selection={selection!r} with split_method={split_method!r}; pass "
+                f"grow='depthwise' for that rule (mboost's btree is "
+                f"grow='depthwise', selection='ctree', split_method='exact', maxdepth=1)")
         if split_method not in ("exact", "histogram"):
             raise ValueError("split_method must be 'exact' or 'histogram'")
         self.selection = selection
@@ -733,6 +819,10 @@ class Btree:
         self.colsample = colsample_val
         self.colsample_seed = colsample_seed
         self.newton_leaf = bool(newton_leaf)
+        self.subsample = subsample_val
+        self.random_strength = random_strength
+        self.random_seed = random_seed
+        self.grow = grow
 
     @property
     def name(self):
@@ -740,26 +830,30 @@ class Btree:
 
     def __repr__(self):
         parts = [repr(self.names)]
-        if self.minbucket != 4:
-            parts.append(f"minbucket={self.minbucket!r}")
-        if self.minsplit != 10:
-            parts.append(f"minsplit={self.minsplit!r}")
-        if self.maxdepth != 1:
-            parts.append(f"maxdepth={self.maxdepth!r}")
+        base = self.PRESETS[self.preset]
+        if self.preset != "default":
+            parts.append(f"preset={self.preset!r}")
+        for key in ("minbucket", "minsplit", "maxdepth"):
+            if getattr(self, key) != base[key]:
+                parts.append(f"{key}={getattr(self, key)!r}")
         if self.by is not None:
             parts.append(f"by={self.by!r}")
-        if self.selection != "sse":
-            parts.append(f"selection={self.selection!r}")
-        if self.split_method != "exact":
-            parts.append(f"split_method={self.split_method!r}")
-        if self.lambda_leaf != 0.0:
-            parts.append(f"lambda_leaf={self.lambda_leaf!r}")
+        for key in ("selection", "split_method", "lambda_leaf"):
+            if getattr(self, key) != base[key]:
+                parts.append(f"{key}={getattr(self, key)!r}")
         if self.colsample != 1.0:
             parts.append(f"colsample={self.colsample!r}")
         if self.colsample_seed != 0:
             parts.append(f"colsample_seed={self.colsample_seed!r}")
         if self.newton_leaf:
             parts.append(f"newton_leaf={self.newton_leaf!r}")
+        for key in ("subsample", "random_strength"):
+            if getattr(self, key) != base[key]:
+                parts.append(f"{key}={getattr(self, key)!r}")
+        if self.random_seed != 0:
+            parts.append(f"random_seed={self.random_seed!r}")
+        if self.grow != base["grow"]:
+            parts.append(f"grow={self.grow!r}")
         return f"Btree({', '.join(parts)})"
 
     def __eq__(self, other):
@@ -777,6 +871,10 @@ class Btree:
             and self.colsample == other.colsample
             and self.colsample_seed == other.colsample_seed
             and self.newton_leaf == other.newton_leaf
+            and self.subsample == other.subsample
+            and self.random_strength == other.random_strength
+            and self.random_seed == other.random_seed
+            and self.grow == other.grow
         )
 
 

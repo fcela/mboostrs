@@ -8,16 +8,21 @@ Defined in `mboostrs.learners`; exported as `mboostrs.Btree`.
 ```python
 Btree(
     names,
-    minbucket=4,
-    minsplit=10,
-    maxdepth=1,
+    minbucket=None,
+    minsplit=None,
+    maxdepth=None,
     by=None,
-    selection='sse',
-    split_method='exact',
-    lambda_leaf: float = 0.0,
+    selection=None,
+    split_method=None,
+    lambda_leaf: float | None = None,
     colsample: float = 1.0,
     colsample_seed: int = 0,
-    newton_leaf: bool = False
+    newton_leaf: bool = False,
+    subsample: float | None = None,
+    random_strength: float | None = None,
+    random_seed: int = 0,
+    grow: str | None = None,
+    preset: str = 'default'
 )
 ```
 
@@ -58,6 +63,29 @@ Args:
         chi-squared p-values instead, so a factor with many levels has no
         advantage over a number. Pass `selection="ctree"` explicitly for
         R-parity with mboost's `btree`.
+    subsample: fraction of rows, in (0, 1], each boosting step grows its
+        tree on (stochastic gradient boosting). The step's split search
+        and leaf values use only the sampled rows; its prediction covers
+        every row. Below 1, AIC and other hat-matrix results are
+        unavailable, because a step's averaging matrix depends on rows
+        the fitted tree does not record.
+    random_strength: spread of the noise added to the split search. Each
+        candidate split's reduction of the squared error is multiplied by
+        `exp(random_strength * z)`, `z` standard normal, so splits
+        whose gains are close are chosen at random from step to step,
+        which averages over many similar trees. 0 is the greedy search.
+    random_seed: seed of the row subsample and the split noise. The
+        draws depend only on the seed, the step and the candidate, so a
+        fit is reproducible.
+    grow: `"depthwise"` lets each node choose its own split (CART, as
+        mboost's `btree`). `"symmetric"` gives every node of a level
+        the same column and cut, chosen by the gain summed over the
+        level (an oblivious tree, CatBoost's default): a depth-d tree is
+        d splits and 2^d leaves, a stronger restriction that generalizes
+        better when many columns carry small effects. It uses histogram
+        split points and the squared-error criterion, and does not apply
+        `minbucket` or `minsplit` per node; `lambda_leaf` shrinks
+        leaves that receive few rows.
 
 Example: where the two criteria disagree.
 
@@ -101,7 +129,7 @@ the test. Note the test itself is not neutral -- under `"ctree"` a
 factor with many levels has an edge over a number; `"ctree_pvalue"`
 compares p-values instead and removes it.
 
-Source: [`python/mboostrs/learners.py` lines 622-780](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L622-L780)
+Source: [`python/mboostrs/learners.py` lines 622-878](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L622-L878)
 
 ## Members
 
@@ -120,4 +148,4 @@ Btree.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 737-739](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L737-L739)
+Source: [`python/mboostrs/learners.py` lines 827-829](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L827-L829)

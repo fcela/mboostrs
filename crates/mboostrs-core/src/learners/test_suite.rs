@@ -2399,6 +2399,187 @@ mod tests {
         }
     }
 
+    fn random_design(n: usize, p: usize, seed: u64) -> Array2<f64> {
+        let mut design = Array2::zeros((n, p));
+        let mut state = seed;
+        for i in 0..n {
+            for j in 0..p {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                design[[i, j]] = ((state >> 11) as f64) / ((1u64 << 53) as f64) * 2.0 - 1.0;
+            }
+        }
+        design
+    }
+
+    #[test]
+    fn btree_random_options_off_reproduce_the_default_fit() {
+        let design = random_design(150, 5, 7);
+        let u = Array1::from_shape_fn(150, |i| design[[i, 0]] * design[[i, 1]] + design[[i, 2]]);
+        let w = Array1::ones(150);
+        for method in [SplitMethod::Exact, SplitMethod::Histogram] {
+            let plain = LearnerBlueprint::btree(design.clone(), "t", 4, 10, 4, None)
+                .unwrap()
+                .with_split_method(method);
+            let explicit = plain
+                .clone()
+                .with_subsample(1.0)
+                .with_random_strength(0.0)
+                .with_random_seed(99)
+                .with_grow(TreeGrow::Depthwise);
+            let (mut a, _) = plain.prepare(w.view()).unwrap();
+            let (mut b, _) = explicit.prepare(w.view()).unwrap();
+            for _ in 0..4 {
+                let (ca, pa, sa) = a.fit_step_ref(u.view(), w.view());
+                let (cb, pb, sb) = b.fit_step_ref(u.view(), w.view());
+                assert_eq!(ca, cb);
+                assert_eq!(pa, pb);
+                assert_eq!(sa, sb);
+            }
+        }
+    }
+
+    #[test]
+    fn btree_subsample_and_noise_are_seeded_and_change_the_tree() {
+        let design = random_design(200, 6, 11);
+        let u = Array1::from_shape_fn(200, |i| {
+            design[[i, 0]] + 0.8 * design[[i, 1]] + 0.6 * design[[i, 2]] * design[[i, 3]]
+        });
+        let w = Array1::ones(200);
+        for method in [SplitMethod::Exact, SplitMethod::Histogram] {
+            let base = LearnerBlueprint::btree(design.clone(), "t", 4, 10, 3, None)
+                .unwrap()
+                .with_split_method(method);
+            let (mut l0, _) = base.clone().prepare(w.view()).unwrap();
+            let (c0, _, _) = l0.fit_step_ref(u.view(), w.view());
+            let c0 = c0.to_vec();
+            for (label, bp) in [
+                (
+                    "subsample",
+                    base.clone().with_subsample(0.5).with_random_seed(3),
+                ),
+                (
+                    "noise",
+                    base.clone().with_random_strength(2.0).with_random_seed(3),
+                ),
+            ] {
+                let (mut l1, _) = bp.clone().prepare(w.view()).unwrap();
+                let (mut l2, _) = bp.clone().prepare(w.view()).unwrap();
+                let mut differs = false;
+                for _ in 0..6 {
+                    let (c1, p1, _) = l1.fit_step_ref(u.view(), w.view());
+                    let (c1, p1) = (c1.to_vec(), p1.to_vec());
+                    let (c2, p2, _) = l2.fit_step_ref(u.view(), w.view());
+                    assert_eq!(c1, c2.to_vec(), "{label} {method:?}: same seed, same tree");
+                    assert_eq!(p1, p2.to_vec());
+                    assert!(p1.iter().all(|v| v.is_finite()));
+                    differs |= c1 != c0;
+                }
+                assert!(
+                    differs,
+                    "{label} {method:?}: randomness never changed the tree"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn btree_symmetric_tree_shares_one_split_per_level() {
+        let design = random_design(400, 4, 21);
+        let u = Array1::from_shape_fn(400, |i| {
+            (if design[[i, 0]] > 0.1 { 1.0 } else { -1.0 })
+                + (if design[[i, 1]] > -0.3 { 0.5 } else { 0.0 })
+        });
+        let w = Array1::ones(400);
+        let bp = LearnerBlueprint::btree(design.clone(), "t", 4, 10, 3, None)
+            .unwrap()
+            .with_grow(TreeGrow::Symmetric);
+        let (mut l, _) = bp.prepare(w.view()).unwrap();
+        let (coef, pred, sse) = l.fit_step_ref(u.view(), w.view());
+        let tree = FittedTree::from_coef_vec(ArrayView1::from(coef));
+        // Breadth-first: every split node on a level has the same column and point.
+        let mut level = vec![0usize];
+        let mut depth = 0;
+        while !level.is_empty() {
+            let mut next = Vec::new();
+            let mut key: Option<(usize, u64)> = None;
+            for &idx in &level {
+                if let TreeNode::Split {
+                    var,
+                    point,
+                    left,
+                    right,
+                } = &tree.nodes[idx]
+                {
+                    let k = (*var, point.to_bits());
+                    assert!(
+                        key.is_none_or(|q| q == k),
+                        "level {depth} has different splits"
+                    );
+                    key = Some(k);
+                    next.push(*left);
+                    next.push(*right);
+                }
+            }
+            level = next;
+            depth += 1;
+        }
+        assert!(
+            depth >= 3,
+            "a two-step signal needs at least two levels, got {depth}"
+        );
+        // The two signal columns are recovered: the fit explains most of u.
+        let tss: f64 = u.iter().map(|v| v * v).sum();
+        assert!(sse < 0.1 * tss, "sse {sse} vs total {tss}");
+        assert_eq!(pred.len(), 400);
+    }
+
+    #[test]
+    fn btree_batched_level_average_matches_the_per_row_descent() {
+        // Two categorical columns (70 and 5 levels) and one numeric, a deep
+        // tree, and rows mixing known, unseen and fractional codes.
+        let n = 600usize;
+        let mut design = Array2::zeros((n, 3));
+        let mut state = 0x1234_5678_9ABC_DEF0u64;
+        for i in 0..n {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+            design[[i, 0]] = ((state >> 33) % 70) as f64;
+            design[[i, 1]] = ((state >> 17) % 5) as f64;
+            design[[i, 2]] = ((state >> 11) as f64) / ((1u64 << 53) as f64);
+        }
+        let u = Array1::from_shape_fn(n, |i| {
+            (design[[i, 0]] % 7.0) - 3.0 + 2.0 * design[[i, 2]] + design[[i, 1]]
+        });
+        let w = Array1::ones(n);
+        let bp = LearnerBlueprint::btree(design.clone(), "t", 2, 4, 6, None)
+            .unwrap()
+            .with_categorical(vec![70, 5, 0]);
+        let (mut l, _) = bp.prepare(w.view()).unwrap();
+        let (coef, _, _) = l.fit_step_ref(u.view(), w.view());
+        let tree = FittedTree::from_coef_vec(ArrayView1::from(coef));
+        let mut query = design.slice(ndarray::s![..80, ..]).to_owned();
+        for i in 0..80 {
+            if i % 3 == 0 {
+                query[[i, 0]] = 70.0 + i as f64; // unseen
+            }
+            if i % 5 == 0 {
+                query[[i, 1]] = -1.0; // unseen
+            }
+            if i % 7 == 0 {
+                query[[i, 0]] = 2.5; // not a code
+            }
+        }
+        let cats = [70usize, 5, 0];
+        let batched = tree.predict_level_average(query.view(), &cats);
+        for i in 0..80 {
+            let single = tree.predict_row_level_average(query.row(i), &cats);
+            assert!(
+                (batched[i] - single).abs() < 1e-12,
+                "row {i}: {} vs {single}",
+                batched[i]
+            );
+        }
+    }
+
     #[test]
     fn btree_predict_by_masks_correctly() {
         // btree + by: verify by multiplies prediction element-wise
@@ -3717,6 +3898,8 @@ mod categorical_tree_tests {
             1,
             0.0,
             None,
+            TreeGrow::Depthwise,
+            None,
         );
         for (p, t) in pred.iter().zip(&u) {
             assert!((p - t).abs() < 1e-12);
@@ -3777,6 +3960,8 @@ mod histogram_tree_tests {
             minsplit,
             maxdepth,
             0.0,
+            None,
+            TreeGrow::Depthwise,
             None,
         )
     }

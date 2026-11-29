@@ -711,6 +711,10 @@ def learner_spec(learner, data, *, bols_form="block", kronecker_n_resp=None):
         spec["colsample"] = float(getattr(learner, "colsample", 1.0))
         spec["colsample_seed"] = int(getattr(learner, "colsample_seed", 0))
         spec["newton_leaf"] = bool(getattr(learner, "newton_leaf", False))
+        spec["subsample"] = float(getattr(learner, "subsample", 1.0))
+        spec["random_strength"] = float(getattr(learner, "random_strength", 0.0))
+        spec["random_seed"] = int(getattr(learner, "random_seed", 0))
+        spec["grow"] = str(getattr(learner, "grow", "depthwise"))
     elif isinstance(learner, Bkernel):
         if learner.landmarks is not None:
             spec["kind"] = "bkernel_nystrom"

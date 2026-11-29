@@ -1528,6 +1528,23 @@ fn parse_learner_blueprint_list(
                         optional_spec_value::<u64>(spec, "colsample_seed")?.unwrap_or(0);
                     let newton_leaf =
                         optional_spec_value::<bool>(spec, "newton_leaf")?.unwrap_or(false);
+                    let subsample = optional_spec_value::<f64>(spec, "subsample")?.unwrap_or(1.0);
+                    let random_strength =
+                        optional_spec_value::<f64>(spec, "random_strength")?.unwrap_or(0.0);
+                    let random_seed =
+                        optional_spec_value::<u64>(spec, "random_seed")?.unwrap_or(0);
+                    let grow = match optional_spec_value::<String>(spec, "grow")?
+                        .unwrap_or_else(|| "depthwise".to_string())
+                        .as_str()
+                    {
+                        "depthwise" => mboostrs_core::learners::TreeGrow::Depthwise,
+                        "symmetric" => mboostrs_core::learners::TreeGrow::Symmetric,
+                        other => {
+                            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                                "btree grow must be 'depthwise' or 'symmetric', got {other:?}"
+                            )))
+                        }
+                    };
                     LearnerBlueprint::btree(
                         design,
                         name,
@@ -1544,6 +1561,10 @@ fn parse_learner_blueprint_list(
                             .with_lambda_leaf(lambda_leaf)
                             .with_colsample(colsample, colsample_seed)
                             .with_newton_leaf(newton_leaf)
+                            .with_subsample(subsample)
+                            .with_random_strength(random_strength)
+                            .with_random_seed(random_seed)
+                            .with_grow(grow)
                     })
                 }
                 "bhinge" => LearnerBlueprint::bhinge(

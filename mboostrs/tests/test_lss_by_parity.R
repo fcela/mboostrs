@@ -40,10 +40,15 @@ cases <- list(
   # old $by field.
   # bmrf needs BayesX and BayesX needs foreign; the case is dropped without them.
   if (has_bayesx) list(mu = y ~ bmrf(r, bnd = K, by = z) + bols(w), sigma = y ~ bols(w)),
-  list(mu = y ~ btree(x, by = b) + bols(w), sigma = y ~ bols(w)))
+  # mboostrs's btree defaults differ from mboost's; preset = "mboost" is
+  # mboost's btree, and only the mboostrs side takes it.
+  list(mu = y ~ btree(x, by = b) + bols(w), sigma = y ~ bols(w),
+       ours = list(mu = y ~ btree(x, by = b, preset = "mboost") + bols(w), sigma = y ~ bols(w))))
 cases <- Filter(Negate(is.null), cases)
 for (f in cases) {
-  ours <- mboostrs::gamboostLSS(f, data = d, families = mboostrs::GaussianLSS(),
+  f_ours <- if (is.null(f$ours)) f else f$ours
+  f <- f[c("mu", "sigma")]
+  ours <- mboostrs::gamboostLSS(f_ours, data = d, families = mboostrs::GaussianLSS(),
                                 control = mboostrs::boost_control(mstop = 100))
   up <- gamboostLSS::gamboostLSS(f, data = d, families = gamboostLSS::GaussianLSS(),
                                  control = mboost::boost_control(mstop = 100))

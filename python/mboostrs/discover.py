@@ -1583,7 +1583,7 @@ class _Analysis:
         failed comparison leaves the incumbent intact. Numeric fitting and
         paired risk differences use the existing core-backed comparison.
         """
-        tree = f"btree({quote_name(pair.left)}, {quote_name(pair.right)}, maxdepth=3, selection=sse)"
+        tree = f"btree({quote_name(pair.left)}, {quote_name(pair.right)}, maxdepth=3, selection=sse, preset='classic')"
         reference = list(self.mean_terms)
         alternative = [term for term in reference if term != tensor] + [tree]
         specs = [_join(reference), _join(alternative)]

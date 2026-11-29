@@ -94,7 +94,7 @@ def test_auto_takes_the_tree_formula_at_a_cliff(cliff_data):
     record = result.diagnostics["propensity_learner"]
     assert record["chosen"] == "smooth+trees"
     assert record["out_of_fold_deviance"]["smooth+trees"] < record["out_of_fold_deviance"]["smooth"]
-    assert "btree(prior, maxdepth=1)" in result.nuisance["terms"]["propensity"]
+    assert "btree(prior, maxdepth=1, preset='classic')" in result.nuisance["terms"]["propensity"]
     assert "Propensity: formula 'smooth+trees'" in result.describe()
 
 

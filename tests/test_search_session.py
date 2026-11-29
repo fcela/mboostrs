@@ -250,7 +250,7 @@ def test_transform_candidates_nominates_log_and_one_cutpoint_with_a_charged_prob
     assert nominated.status == "screening_only" and nominated.fit_charges == 1
     by_kind = {row["kind"]: row for row in nominated.summary["leads"]}
     assert by_kind["log1p_predictor"]["term"] == "bols(log1p(x))"
-    assert by_kind["single_cutpoint_interaction"]["term"] == "btree(z, by=x, maxdepth=1)"
+    assert by_kind["single_cutpoint_interaction"]["term"] == "btree(z, by=x, maxdepth=1, preset='classic')"
     measured = search.run("compare", candidates={
         "log": by_kind["log1p_predictor"]["candidate_rhs"],
         "cutpoint": by_kind["single_cutpoint_interaction"]["candidate_rhs"],
@@ -375,11 +375,11 @@ def test_tree_selection_keyword_is_not_mistaken_for_a_data_column():
     from mboostrs.formula import term_variables
 
     assert term_variables("bols(sse)") == ("sse",)
-    assert term_variables("btree(z, selection=sse)") == ("z",)
+    assert term_variables("btree(z, selection=sse, preset='classic')") == ("z",)
     data = sample(groups=4)
     search = mb.open_search(data, "y", family=mb.Gaussian(), folds=2)
-    result = search.run("set_spec", rhs="bols(x) + btree(z, selection=sse)")
-    assert "btree(z, selection=sse)" in result.summary["spec"]
+    result = search.run("set_spec", rhs="bols(x) + btree(z, selection=sse, preset='classic')")
+    assert "btree(z, selection=sse, preset='classic')" in result.summary["spec"]
 
 
 def test_causal_session_excludes_treatment_and_post_treatment_from_search():
@@ -566,7 +566,7 @@ def test_structure_candidates_surfaces_typed_basis_leads():
     assert interaction["slope_column"] == "x"
     assert interaction["threshold_column"] == "z"
     assert abs(interaction["cutpoint"]) < .15      # the median split
-    assert interaction["term"] == "btree(z, by=log1p(x), maxdepth=1)"
+    assert interaction["term"] == "btree(z, by=log1p(x), maxdepth=1, preset='classic')"
     assert interaction["screens_positive"]
 
     hinge_columns = {lead["column"] for lead in by_kind["hinge_term"]}
@@ -653,7 +653,7 @@ def test_coef_and_btree_splits_expose_the_fitted_tree():
     x = rng.uniform(0, 3, n)
     z = rng.uniform(0, 1, n)
     y = x * (z >= .3) + rng.normal(0, .12, n)
-    model = mb.gamboost("y ~ bols(x) + btree(x, z, maxdepth=1)",
+    model = mb.gamboost("y ~ bols(x) + btree(x, z, maxdepth=1, preset='classic')",
                         data={"x": x, "z": z, "y": y}, family=mb.Gaussian(),
                         control=mb.boost_control(40, .3))
 
@@ -693,7 +693,7 @@ def test_structure_candidates_distill_a_soft_tree_soak():
     search = mb.open_search(data, "y", family=mb.Gaussian(), folds=5,
                             mstop=60, nu=.3, budget=mb.CostBudget(fits=24))
     search.run("set_spec",
-               rhs="bols(x) + bols(z) + bols(w) + btree(x, z, maxdepth=1)")
+               rhs="bols(x) + bols(z) + bols(w) + btree(x, z, maxdepth=1, preset='classic')")
     search.run("fit")
     soak_splits = search.model.btree_splits()["x (btree)"]["splits"]
     on_z = [row for row in soak_splits if row["variable"] == "z"]
@@ -703,7 +703,7 @@ def test_structure_candidates_distill_a_soft_tree_soak():
     top = distilled.summary["leads"][0]
     assert top["kind"] == "basis_interaction"
     assert top["slope_column"] == "x" and top["threshold_column"] == "z"
-    assert top["term"] == "btree(z, by=log1p(x), maxdepth=1)"
+    assert top["term"] == "btree(z, by=log1p(x), maxdepth=1, preset='classic')"
 
     measured = search.run("compare", candidates={"distilled":
                                                  top["candidate_rhs"]})
@@ -755,7 +755,7 @@ def test_compare_reports_paired_winner_gaps():
     search.run("set_spec", rhs="bols(x) + bols(z)")
     comparison = search.run("compare", candidates={
         "typed": "bols(x) + bbs(x, df=4) + bols(z)",
-        "catch-all": "bols(x) + bols(z) + btree(x, z, maxdepth=3)",
+        "catch-all": "bols(x) + bols(z) + btree(x, z, maxdepth=3, preset='classic')",
     })
     gaps = comparison.summary["winner_gaps"]
     clearing = [c["candidate"] for c in comparison.summary["two_se_candidates"]]
@@ -767,7 +767,7 @@ def test_compare_reports_paired_winner_gaps():
     independent = compare_specifications(
         {"current": "bols(x) + bols(z)",
          "typed": "bols(x) + bbs(x, df=4) + bols(z)",
-         "catch-all": "bols(x) + bols(z) + btree(x, z, maxdepth=3)"},
+         "catch-all": "bols(x) + bols(z) + btree(x, z, maxdepth=3, preset='classic')"},
         data, "y", family=mb.Gaussian(), folds=search.folds, mstop=60,
         nu=.3, seed=0, score="mse", include_evaluations=True)
     by_name = {row["specification"]: row for row in independent}
