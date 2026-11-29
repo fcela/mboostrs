@@ -23,7 +23,7 @@ _BUDGET_FITS = {"quick": 16, "standard": 64, "thorough": 512}
 # exceeded 600 s at both settings. The limits are about twice the slowest
 # completed run, so they bind on outliers rather than on typical tables.
 _BUDGET_SECONDS = {"quick": 60.0, "standard": 120.0, "thorough": 1200.0}
-_UNCERTAINTIES = ("stability", "bootstrap", "conformal", "none")
+_UNCERTAINTIES = ("stability", "bootstrap", "conformal", "quantile", "none")
 
 
 #: How a model returned by `fit` predicts a ``brandom`` or factor level the
@@ -59,6 +59,7 @@ class Fit:
         stability: Any = None,
         bootstrap: Any = None,
         conformal: Any = None,
+        quantile_model: Any = None,
         *,
         time: str | None = None,
     ):
@@ -67,6 +68,7 @@ class Fit:
         self.stability = stability
         self.bootstrap = bootstrap
         self.conformal = conformal
+        self.quantile_model = quantile_model
         self._time = time
 
     def predict(self, newdata: Any, **kwargs: Any) -> Any:
@@ -105,6 +107,9 @@ class Fit:
         and ``method="split"`` otherwise.
         """
         from mboostrs.conformal import conformal_interval
+
+        if method is None and self.quantile_model is not None:
+            return self.quantile_model.predict_interval(newdata, level=level, **kwargs)
 
         chosen_method = (
             method
@@ -965,6 +970,7 @@ def fit(
     stability_val = None
     bootstrap_val = None
     conformal_val = None
+    quantile_val = None
     if uncertainty == "none":
         trail.set_uncertainty("none")
     elif uncertainty == "stability":
@@ -976,6 +982,25 @@ def fit(
     elif uncertainty == "conformal":
         conformal_val, unc_fields = _compute_conformal(model, data, response, seed, time)
         trail.set_uncertainty("conformal", **unc_fields)
+    elif uncertainty == "quantile":
+        from mboostrs.quantile import quantile_boost
+
+        q_formula = (
+            final_formula["mu"]
+            if isinstance(final_formula, dict) and "mu" in final_formula
+            else str(final_formula)
+        )
+        quantile_val = quantile_boost(
+            q_formula,
+            data,
+            quantiles=(0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95),
+            folds=5,
+            max_mstop=400,
+            nu=0.2,
+            residual_tree=True,
+            seed=seed,
+        )
+        trail.set_uncertainty("quantile", quantiles=list(quantile_val.quantiles))
 
     degradations = []
     if stopped == "fallback":
@@ -999,5 +1024,6 @@ def fit(
         stability=stability_val,
         bootstrap=bootstrap_val,
         conformal=conformal_val,
+        quantile_model=quantile_val,
         time=time,
     )

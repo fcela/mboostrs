@@ -314,6 +314,33 @@ def mboostrs_quantiles(prep):
     return Forecast(qq, qq.mean(axis=1), None, {"mstop": dict(mq.optimal_mstop), "crossing_share": crossing})
 
 
+def mboostrs_quantiles_tree(prep):
+    """Tree-assisted simultaneous multi-quantile boosting (`mb.quantile_boost`
+    with `residual_tree=True`) across all levels in QR_LEVELS."""
+    import mboostrs as mb
+
+    dev, test = _polars(prep.dev), _polars(prep.test)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        mq = mb.quantile_boost(
+            _formula(prep),
+            dev,
+            quantiles=tuple(float(t) for t in QR_LEVELS),
+            folds=5,
+            max_mstop=600,
+            nu=0.2,
+            residual_tree=True,
+            tree_depth=5,
+            seed=prep.seed,
+        )
+        q_raw = np.asarray(mq.predict(test, rearrange=False), float)
+        rq = mq.predict(test, rearrange=True)
+        q = np.asarray(rq.predictions, float)
+    crossing = float(np.mean(np.any(np.diff(q_raw, axis=1) < 0, axis=1)))
+    qq = interpolate_levels(q)
+    return Forecast(qq, qq.mean(axis=1), None, {"mstop": dict(mq.optimal_mstop), "crossing_share": crossing})
+
+
 # ------------------------------------------------------------------ hessboost
 def _hessboost_fit(prep, family, rounds=None):
     import hessboost as hb
@@ -625,6 +652,7 @@ ARMS = {
     "mboostrs.LSS_select_noncyclic": mboostrs_lss_select_noncyclic,
     "mboostrs.LSS_select_tree": mboostrs_lss_select_tree,
     "mboostrs.quantiles": mboostrs_quantiles,
+    "mboostrs.quantiles_tree": mboostrs_quantiles_tree,
     "hessboost.normal": hessboost_normal,
     "hessboost.tuned": hessboost_tuned,
     "ngboost.normal": ngboost_normal,
