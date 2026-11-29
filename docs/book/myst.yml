@@ -76,6 +76,7 @@ project:
         - file: methodology/functional_gradient_boosting.ipynb
         - file: methodology/worked_example.ipynb
         - file: methodology/base_learners.ipynb
+        - file: methodology/tree_learners.ipynb
         - file: methodology/penalties_df.ipynb
         - file: methodology/penalized_reml.ipynb
         - file: methodology/families.ipynb
