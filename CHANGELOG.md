@@ -6,6 +6,72 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-11-29
+
+Versions 0.2.5 through 0.2.8 were tagged, but their release workflows failed
+verification, so none was published to PyPI or crates.io. 0.2.9 is the first
+published release since 0.2.4 and contains all of their changes, listed under
+their own headings below.
+
+### Added
+
+- **Step-rule choice for binary responses in the fast search:** when the
+  caller does not set `step=`, `autospec(..., search="fast")` and `mb.fit`
+  score the additive model of a binary response with both the fixed step and
+  the line search on the same folds, recorded in `evidence["fast_step"]`. The
+  line search is adopted only when its CV risk is clearly lower (by 1.5%, or by
+  0.5% and more than two paired standard errors); otherwise the fixed step
+  stays. With a fixed step the logistic gradient shrinks as fitted
+  probabilities approach 0 or 1, so on nearly separable tables the path ran to
+  its step cap while still under-confident. On the 95-table comparison (mean
+  test log loss over three splits, against the same code with the fixed step)
+  Musk (Version 1) fell from 0.0086 to 0.0002, Banknote Authentication from
+  0.0061 to 0.0002, PhiUSIIL from 0.0010 to 0.0003, and Musk (Version 2) from
+  0.208 to 0.072 (its fixed-step search had been running past the 120 s
+  limit). Mushroom rose from 0.00012 to 0.00022; 41 of the 50 binary tables
+  were unchanged. An explicit `step="fixed"` is kept.
+
+### Changed
+
+- **Benchmark labelling:** the 10-task suite in `docs/benchmarks/unseen_heldout/`
+  is now described as a development benchmark. It was held out for its first
+  run (0.2.7 code: mboostrs third, mean rank 2.60, behind EBM 1.70 and CatBoost
+  1.90), but the 0.2.8 search change and two of its settings (the
+  interaction-pair screening threshold and the pair-term spline grid size) were
+  chosen after seeing those results, so the 0.2.8 result (first, mean rank
+  1.30) is not a held-out measurement. The 0.2.7 and 0.2.8 entries below are
+  corrected to match.
+- `MultiQuantileModel.to_dict()` takes the keyword-only `include_arrays=False`
+  flag of the export contract. The per-step `cv_risk` paths are included only
+  with `include_arrays=True`; the summary now carries `min_cv_risk` per
+  quantile instead.
+- The book's Part I lists the quickstart directly after installation, before
+  "What's new".
+
+### Fixed
+
+- **`mb.fit` skipped the tree challenger when smooth pairs gained a lot
+  (0.2.8 regression):** the specification search no longer skips the joint
+  `btree` candidate when the smooth two-variable candidate cuts CV risk by 30%
+  or more (12% for binary responses), or when it appears to capture 90% of the
+  screened interaction gain. A large gain from pairwise terms indicates strong
+  interactions, where the tree often does better. On the 95-table comparison
+  the skip had raised held-out loss 1.7–3.1× on `airfoil_self_noise`,
+  `naval_propulsion_plant`, `grid_stability` and Early Stage Diabetes; with
+  the fix those return to their earlier values. Regression test:
+  `test_fast_autospec_scores_tree_when_pairs_gain_a_lot`.
+- **`mb.fit(..., uncertainty="quantile")` failed when the search chose a
+  distributional model:** the location formula was taken from the text form
+  `"mu: ...; sigma: ..."` as a whole, so `quantile_boost` raised
+  `bspatial(...) got df= more than once`. The `mu` formula is now extracted.
+  This also broke the book build.
+- The R test `test_r_parity_v025.R` now loads the package, which `R CMD check`
+  needs to find `adaptive_conformal_stream`.
+- The API and R reference pages place `quantile_boost`, `MultiQuantileModel`,
+  `adaptive_conformal_stream`, `AdaptiveConformalStream` and `digest` in their
+  sections, with examples; the tests that forbade the `mb.conformal` and
+  `mb.diagnostics` namespaces (added on purpose in 0.2.5) are updated.
+
 ## [0.2.8] - 2026-11-29
 
 ### Added
@@ -13,11 +79,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Held-out-validated FAST 2D residual pair screening & GA2M Stage 2 challenger (`mb.fit` / `autospec(..., search="fast")`):**
   - Added `_screen_interaction_pairs` in `python/mboostrs/_fast_screen.py` (~3–11 ms ANOVA-centered ridge-shrunk 2D residual grid screen scored strictly on the validation slice, with parent-child tree edge extraction for wide tables) exposed via `FastRadarResult.interaction_pairs`.
   - Replaced the `if use_residual_tree ... elif interactions == "adopt"` short-circuit in `python/mboostrs/_fast_autospec.py` with a two-challenger Stage 2: **Stage 2A (smooth GA2M: `bspatial(..., knots=6, df=6)` and varying-coefficient `bbs(..., by=...)`)** competes directly against **Stage 2B (`btree`)** on the same CV folds, skipping Stage 2B when GA2M already captures ≥ 90% of the radar interaction gain and preferring smooth interpretable GA2M unless `btree` wins by a clear CV margin.
-  - On the 10-task fresh unseen held-out benchmark (`docs/benchmarks/unseen_heldout/`), `mb.fit` jumps from **#3 (mean rank 2.60, 1/10 wins)** to **#1 outright (mean rank 1.30, 8/10 wins, 9.68 s median — 9.7× faster than EBM's 93.49 s)**, ahead of EBM (2.30, 1 win), CatBoost (2.60, 1 win), LightGBM (4.00), and XGBoost (4.80), while maintaining 100% TPR / 0% FDR on planted `S1`/`S2`/`S4` discovery.
+  - On the 10-task development benchmark (`docs/benchmarks/unseen_heldout/`), `mb.fit` moves from third (mean rank 2.60, 1/10 wins) to first (mean rank 1.30, 8/10 wins), ahead of EBM (2.30, 1 win), CatBoost (2.60, 1 win), LightGBM (4.00), and XGBoost (4.80), and keeps 100% TPR / 0% FDR on planted `S1`/`S2`/`S4` discovery. The change was tuned on this suite, so this is a development result, not a held-out one. Median mboostrs fit-plus-predict time rose from 4.83 s to 9.68 s (EBM: 93.49 s).
   - Added `--mboostrs-only` refresh mode to `benches/unseen_heldout/run_unseen.py`.
 - **Documentation & capability contract updates:**
   - Expanded `docs/book/usage/whats_new.ipynb` to cover `0.2.5–0.2.8` with executable examples for `btree(..., newton_leaf=True)`, `mb.quantile_boost(..., residual_tree=True)`, `mb.fit(..., uncertainty="quantile")`, and `GamRefit.effects(..., simultaneous=True)`.
-  - Added the 10-task fresh unseen held-out benchmark to `docs/book/benchmarks/where_we_stand.ipynb` and `docs/book/benchmarks/heldout_competition.ipynb`.
+  - Added the 10-task benchmark to `docs/book/benchmarks/where_we_stand.ipynb` and `docs/book/benchmarks/heldout_competition.ipynb`.
   - Synced R `digest` and `quantile_boost` exports into `python/mboostrs/capability_manifest.json`.
 
 ### Fixed
@@ -50,12 +116,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     and `digest()` S3 generics/methods in `mboostrs/R/mboostrs_quantile.R`,
     with `.Rd` manuals and synced `docs/book/appendix/r_reference.ipynb` (139
     entries).
-- **Fresh unseen held-out benchmark (`benches/unseen_heldout/`):**
-  - Evaluated `mb.fit` vs. CatBoost, LightGBM, XGBoost, and EBM across 10 fresh
-    never-seen-during-development tasks (3 splits each, 30 runs per library) in
-    `docs/benchmarks/unseen_heldout/results.json`: `mboostrs` achieves mean rank
-    **2.60** (4.83 s median, 19× faster than EBM's 93.49 s), decisively ahead of
-    LightGBM (**4.00**) and XGBoost (**4.80**).
+- **10-task held-out benchmark (`benches/unseen_heldout/`):**
+  - Evaluated `mb.fit` vs. CatBoost, LightGBM, XGBoost, and EBM across 10 tasks
+    not used during development up to this release (2 real, 8 simulated; 3
+    splits each, 30 runs per library) in
+    `docs/benchmarks/unseen_heldout/results.json`: `mboostrs` placed third with
+    mean rank 2.60 (4.83 s median fit-plus-predict), behind EBM (1.70) and
+    CatBoost (1.90) and ahead of LightGBM (4.00) and XGBoost (4.80). The suite
+    was used to tune 0.2.8 afterwards.
 
 ## [0.2.6] - 2026-11-28
 
