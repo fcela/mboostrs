@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-11-29
+
+### Added
+
+- **Held-out-validated FAST 2D residual pair screening & GA2M Stage 2 challenger (`mb.fit` / `autospec(..., search="fast")`):**
+  - Added `_screen_interaction_pairs` in `python/mboostrs/_fast_screen.py` (~3–11 ms ANOVA-centered ridge-shrunk 2D residual grid screen scored strictly on the validation slice, with parent-child tree edge extraction for wide tables) exposed via `FastRadarResult.interaction_pairs`.
+  - Replaced the `if use_residual_tree ... elif interactions == "adopt"` short-circuit in `python/mboostrs/_fast_autospec.py` with a two-challenger Stage 2: **Stage 2A (smooth GA2M: `bspatial(..., knots=6, df=6)` and varying-coefficient `bbs(..., by=...)`)** competes directly against **Stage 2B (`btree`)** on the same CV folds, skipping Stage 2B when GA2M already captures ≥ 90% of the radar interaction gain and preferring smooth interpretable GA2M unless `btree` wins by a clear CV margin.
+  - On the 10-task fresh unseen held-out benchmark (`docs/benchmarks/unseen_heldout/`), `mb.fit` jumps from **#3 (mean rank 2.60, 1/10 wins)** to **#1 outright (mean rank 1.30, 8/10 wins, 9.68 s median — 9.7× faster than EBM's 93.49 s)**, ahead of EBM (2.30, 1 win), CatBoost (2.60, 1 win), LightGBM (4.00), and XGBoost (4.80), while maintaining 100% TPR / 0% FDR on planted `S1`/`S2`/`S4` discovery.
+  - Added `--mboostrs-only` refresh mode to `benches/unseen_heldout/run_unseen.py`.
+- **Documentation & capability contract updates:**
+  - Expanded `docs/book/usage/whats_new.ipynb` to cover `0.2.5–0.2.8` with executable examples for `btree(..., newton_leaf=True)`, `mb.quantile_boost(..., residual_tree=True)`, `mb.fit(..., uncertainty="quantile")`, and `GamRefit.effects(..., simultaneous=True)`.
+  - Added the 10-task fresh unseen held-out benchmark to `docs/book/benchmarks/where_we_stand.ipynb` and `docs/book/benchmarks/heldout_competition.ipynb`.
+  - Synced R `digest` and `quantile_boost` exports into `python/mboostrs/capability_manifest.json`.
+
+### Fixed
+
+- **Multi-column learner `offset=` prediction (`GAMBoostModel.predict`):** Fixed `python/mboostrs/gamboost.py` passing `len(x_data[0])` (`n_rows * p` for multi-column `btree`, `bspatial`, and `buser` learners) instead of `n_rows` to `_resolve_prediction_offset`.
+
 ## [0.2.7] - 2026-11-28
 
 ### Added
