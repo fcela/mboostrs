@@ -142,7 +142,7 @@ fn mboostrs_error_to_pyerr(e: MboostrsError) -> pyo3::PyErr {
             "UnseenLevel".to_string(),
         ),
     };
-    pyo3::Python::with_gil(|py| {
+    pyo3::Python::attach(|py| {
         let built: PyResult<PyErr> = (|| {
             let module = py.import("mboostrs._errors")?;
             let class: Bound<PyAny> = module.getattr(class_name)?;
@@ -183,7 +183,7 @@ fn parse_unseen_levels(value: Option<&str>) -> PyResult<UnseenLevels> {
 
 /// Identity embedded in the loaded native extension, not the source checkout.
 #[pyfunction(name = "build_info")]
-fn native_build_info(py: Python<'_>) -> PyResult<PyObject> {
+fn native_build_info(py: Python<'_>) -> PyResult<Py<PyAny>> {
     let info = mboostrs_core::build_info();
     let dict = PyDict::new(py);
     dict.set_item("package_version", info.package_version)?;
@@ -279,7 +279,7 @@ type FitResult = (
     Vec<f64>,
     Vec<Vec<f64>>,
     Py<LearnerStore>,
-    PyObject,
+    Py<PyAny>,
 );
 type GamFitResult = (
     f64,
@@ -290,11 +290,11 @@ type GamFitResult = (
     Vec<f64>,
     Vec<Vec<f64>>,
     Py<LearnerStore>,
-    PyObject,
+    Py<PyAny>,
     Vec<f64>,
 );
 
-fn fit_report_to_py(py: Python<'_>, report: &FitReport) -> PyResult<PyObject> {
+fn fit_report_to_py(py: Python<'_>, report: &FitReport) -> PyResult<Py<PyAny>> {
     let dict = PyDict::new(py);
     dict.set_item("schema_version", report.schema_version)?;
     dict.set_item("instrumentation", report.instrumentation.as_str())?;
@@ -540,7 +540,7 @@ fn same_family_glm_fit(
     offsets: Vec<PyReadonlyArray1<f64>>,
     starts: Vec<PyReadonlyArray1<f64>>,
     nuisance: Vec<f64>,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     use mboostrs_core::same_family::{fit_same_family, LinearPredictor, SameFamily};
     let kind = SameFamily::from_name(family).map_err(mboostrs_error_to_pyerr)?;
     if designs.len() != offsets.len() || designs.len() != starts.len() {
@@ -1121,7 +1121,7 @@ fn fit_glmboost(
     let family_name_owned = family_name.to_string();
     let binding_input_ns = binding_started.map(|started| started.elapsed().as_nanos() as u64);
     let mut path = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params, |fam| {
                 match offset.vector() {
                     Some(vector) => {
@@ -1197,7 +1197,7 @@ type LssFitResult = (
     Vec<LssParamResult>,
     Vec<f64>,
     Vec<usize>,
-    PyObject,
+    Py<PyAny>,
     Vec<Vec<f64>>,
 );
 
@@ -1229,10 +1229,10 @@ fn required_spec_item<'py>(spec: &Bound<'py, PyDict>, key: &str) -> PyResult<Bou
 
 fn optional_spec_value<'py, T>(spec: &Bound<'py, PyDict>, key: &str) -> PyResult<Option<T>>
 where
-    T: FromPyObject<'py>,
+    T: pyo3::conversion::FromPyObjectOwned<'py>,
 {
     match spec.get_item(key)? {
-        Some(value) if !value.is_none() => value.extract().map(Some),
+        Some(value) if !value.is_none() => value.extract::<T>().map(Some).map_err(Into::into),
         _ => Ok(None),
     }
 }
@@ -1250,13 +1250,13 @@ where
 /// names the learner it came from, so a malformed field is attributable.
 fn parse_learner_blueprint_list(
     py: Python<'_>,
-    specs: Vec<PyObject>,
+    specs: Vec<Py<PyAny>>,
 ) -> PyResult<Vec<LearnerBlueprint>> {
     let mut parameter_blueprints = Vec::with_capacity(specs.len());
     {
         {
             for raw_spec in specs {
-                let spec = raw_spec.bind(py).downcast::<PyDict>().map_err(|_| {
+                let spec = raw_spec.bind(py).cast::<PyDict>().map_err(|_| {
                     pyo3::exceptions::PyTypeError::new_err(
                         "each learner specification must be a dict",
                     )
@@ -1641,7 +1641,7 @@ fn parse_learner_blueprint_list(
 /// learner" check.
 fn parse_lss_learner_blueprints(
     py: Python<'_>,
-    per_param_specs: Vec<Vec<PyObject>>,
+    per_param_specs: Vec<Vec<Py<PyAny>>>,
 ) -> PyResult<Vec<Vec<LearnerBlueprint>>> {
     let mut result = Vec::with_capacity(per_param_specs.len());
     for (parameter, specs) in per_param_specs.into_iter().enumerate() {
@@ -1776,7 +1776,7 @@ fn lss_row_nll<'py>(
         etas.iter().map(|e| e.as_array().to_owned()).collect();
     let ys = y_owned.as_slice().expect("owned y is contiguous");
     let (nll, parameters) = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::lss::row_nll_and_parameters(family.as_ref(), ys, &etas_owned)
         })
         .map_err(mboostrs_error_to_pyerr)?;
@@ -1907,7 +1907,7 @@ fn fit_glmboostlss(
     let mstop_ref = mstop_per_param.as_deref();
     let binding_input_ns = binding_started.map(|started| started.elapsed().as_nanos() as u64);
     let path = py
-        .allow_threads(|| {
+        .detach(|| {
             try_fit_lss(
                 &mut per_param,
                 yv,
@@ -2030,7 +2030,7 @@ fn fit_glmboostlss_noncyclic(
     let offsets_ref = offsets.as_deref();
     let binding_input_ns = binding_started.map(|started| started.elapsed().as_nanos() as u64);
     let path = py
-        .allow_threads(|| {
+        .detach(|| {
             try_fit_lss_noncyclic(
                 &mut per_param,
                 yv,
@@ -2122,7 +2122,7 @@ fn stabsel_selected_glmboostlss(
     let folds_arr = folds.as_array().to_owned();
     let b = folds_arr.ncols();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             use rayon::prelude::*;
             // Subsamples are independent; run them in parallel. The indexed
             // collect keeps fold order, so output is identical to sequential.
@@ -2255,7 +2255,7 @@ fn stabsel_selected_gamboostlss(
     let folds_arr = folds.as_array().to_owned();
     let b = folds_arr.ncols();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             use rayon::prelude::*;
             // Fold-invariant templates (basis + penalty), built once before the
             // per-subsample loop — every subsample previously rebuilt every
@@ -2409,7 +2409,7 @@ fn cvrisk_glmboostlss(
 
     let folds_arr = folds.as_array().to_owned();
     let risk = py
-        .allow_threads(|| {
+        .detach(|| {
             try_cvrisk_lss(
                 &per_param,
                 yv,
@@ -2490,7 +2490,7 @@ fn cvrisk_gamboostlss(
     let bbs_cols: Vec<Vec<f64>> = bbs_x.iter().map(|a| a.as_array().to_vec()).collect();
 
     let risk = py
-        .allow_threads(|| {
+        .detach(|| {
             // Fold-invariant templates (basis + penalty), built once — not
             // rebuilt from the raw x columns on every fold. Only the
             // weight-dependent df -> lambda solve below runs per fold (R
@@ -2554,7 +2554,7 @@ fn cvrisk_gamboostlss(
 /// boosting step: (offset, selected, coefs_per_step, fitted).
 type GamLssParamResult = (f64, Vec<usize>, Vec<Vec<f64>>, Vec<f64>);
 /// (per-parameter results, joint risk, global parameter order, report).
-type GamLssFitResult = (Vec<GamLssParamResult>, Vec<f64>, Vec<usize>, PyObject);
+type GamLssFitResult = (Vec<GamLssParamResult>, Vec<f64>, Vec<usize>, Py<PyAny>);
 /// Generic mixed-learner result. One `LearnerStore` is returned per
 /// distribution parameter so training and new-data prediction replay the same
 /// prepared design used for fitting.
@@ -2563,7 +2563,7 @@ type MixedGamLssFitResult = (
     Vec<f64>,
     Vec<usize>,
     Vec<Py<LearnerStore>>,
-    PyObject,
+    Py<PyAny>,
     Vec<Vec<f64>>,
 );
 
@@ -2671,7 +2671,7 @@ fn fit_gamboostlss(
     let mstop_ref = mstop_per_param.as_deref();
     let binding_input_ns = binding_started.map(|started| started.elapsed().as_nanos() as u64);
     let path = py
-        .allow_threads(|| {
+        .detach(|| {
             try_fit_lss(
                 &mut per_param,
                 yv,
@@ -2766,7 +2766,7 @@ fn lss_auto_response_scale(
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboostlss_mixed(
     py: Python<'_>,
-    learner_specs: Vec<Vec<PyObject>>,
+    learner_specs: Vec<Vec<Py<PyAny>>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -2826,7 +2826,7 @@ fn fit_gamboostlss_mixed(
     let preparation_timing = preparation_timer.map(PreparationTimer::finish);
     let binding_input_ns = binding_started.map(|started| started.elapsed().as_nanos() as u64);
     let path = py
-        .allow_threads(|| {
+        .detach(|| {
             if method == "noncyclic" {
                 try_fit_lss_noncyclic(
                     &mut per_param,
@@ -2904,7 +2904,7 @@ fn fit_gamboostlss_mixed(
 #[pyfunction(signature = (learner_specs, weights, nu, nu_per_param=None))]
 fn prepare_gamboostlss_stores(
     py: Python<'_>,
-    learner_specs: Vec<Vec<PyObject>>,
+    learner_specs: Vec<Vec<Py<PyAny>>>,
     weights: PyReadonlyArray1<'_, f64>,
     nu: f64,
     nu_per_param: Option<Vec<f64>>,
@@ -2946,7 +2946,7 @@ fn prepare_gamboostlss_stores(
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboostlss_mixed(
     py: Python<'_>,
-    learner_specs: Vec<Vec<PyObject>>,
+    learner_specs: Vec<Vec<Py<PyAny>>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -2979,7 +2979,7 @@ fn cvrisk_gamboostlss_mixed(
         .map_err(mboostrs_error_to_pyerr)?;
 
     let risk = py
-        .allow_threads(|| {
+        .detach(|| {
             try_cvrisk_lss_with(
                 |fold_weights| {
                     prepare_lss_blueprints(&blueprints, fold_weights).map(|(learners, _)| learners)
@@ -3009,7 +3009,7 @@ fn cvrisk_gamboostlss_mixed(
 #[allow(clippy::too_many_arguments)]
 fn search_gamboostlss_grid(
     py: Python<'_>,
-    learner_specs: Vec<Vec<PyObject>>,
+    learner_specs: Vec<Vec<Py<PyAny>>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     nu: f64,
@@ -3064,7 +3064,7 @@ fn search_gamboostlss_grid(
         .collect();
 
     let search = py
-        .allow_threads(|| {
+        .detach(|| {
             try_cvrisk_lss_search(
                 |fold_weights| {
                     prepare_lss_blueprints(&blueprints, fold_weights).map(|(learners, _)| learners)
@@ -3102,7 +3102,7 @@ fn search_gamboostlss_grid(
 #[pyfunction(signature = (advance, ends, grids, boundary_share))]
 fn search_fold_scores(
     py: Python<'_>,
-    advance: PyObject,
+    advance: Py<PyAny>,
     ends: Vec<usize>,
     grids: Vec<Vec<usize>>,
     boundary_share: f64,
@@ -3111,7 +3111,7 @@ fn search_fold_scores(
 
     struct PyFolds<'py> {
         py: Python<'py>,
-        callback: PyObject,
+        callback: Py<PyAny>,
         error: Option<PyErr>,
     }
 
@@ -3176,7 +3176,7 @@ fn search_fold_scores(
 #[allow(clippy::too_many_arguments)]
 fn stabsel_selected_gamboostlss_mixed(
     py: Python<'_>,
-    learner_specs: Vec<Vec<PyObject>>,
+    learner_specs: Vec<Vec<Py<PyAny>>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -3220,7 +3220,7 @@ fn stabsel_selected_gamboostlss_mixed(
         total += parameter_blueprints.len();
     }
 
-    py.allow_threads(|| {
+    py.detach(|| {
         (0..folds_owned.ncols())
             .into_par_iter()
             .map(|fold| {
@@ -3479,7 +3479,7 @@ fn run_gamboost_fit(
     let family_name_owned = family_name.to_string();
     let binding_input_ns = binding_started.map(|started| started.elapsed().as_nanos() as u64);
     let mut path = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), family_params, |fam| {
                 match offset.vector() {
                     Some(vector) => {
@@ -3561,7 +3561,7 @@ fn cv_and_fit_multi_quantile_specs(
     max_mstop: u32,
     nu: f64,
     response_scale: Option<f64>,
-) -> PyResult<Vec<PyObject>> {
+) -> PyResult<Vec<Py<PyAny>>> {
     use mboostrs_core::control::ResponseScale;
     use mboostrs_core::cv::score_fold_oob_path;
     use rayon::prelude::*;
@@ -3625,7 +3625,7 @@ fn cv_and_fit_multi_quantile_specs(
         None => None,
     };
 
-    let spec_objs: Vec<PyObject> = specs.iter().map(|item| item.unbind()).collect();
+    let spec_objs: Vec<Py<PyAny>> = specs.iter().map(|item| item.unbind()).collect();
     let blueprints = parse_learner_blueprint_list(py, spec_objs)?;
 
     struct QuantileFitOut {
@@ -3638,7 +3638,7 @@ fn cv_and_fit_multi_quantile_specs(
     }
 
     let fit_outputs = py
-        .allow_threads(|| -> Result<Vec<QuantileFitOut>, MboostrsError> {
+        .detach(|| -> Result<Vec<QuantileFitOut>, MboostrsError> {
             let q_count = taus.len();
             let (opt_mstops, cv_curves): (Vec<usize>, Vec<Vec<f64>>) = match folds_owned {
                 Some(ref folds_mat) => {
@@ -3808,7 +3808,7 @@ fn cv_and_fit_multi_quantile_specs(
 #[pyfunction]
 fn prepare_learner_store(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     weights: PyReadonlyArray1<'_, f64>,
     nu: f64,
 ) -> PyResult<Py<LearnerStore>> {
@@ -3837,7 +3837,7 @@ fn prepare_learner_store(
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboost_specs(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -3899,7 +3899,7 @@ fn fit_gamboost_specs(
     // per-fold caller (stabsel's subsample refits) pays on every fold.
     // `par_iter().collect()` preserves formula order.
     let prepared = py
-        .allow_threads(|| {
+        .detach(|| {
             use rayon::prelude::*;
             // Consumed: a one-shot fit moves each template design into its
             // learner instead of holding the template and a clone of it.
@@ -3949,7 +3949,7 @@ fn fit_gamboost_specs(
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboost_continue_specs(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -4020,7 +4020,7 @@ fn fit_gamboost_continue_specs(
 
     let family_name_owned = family_name.to_string();
     let mut path = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params, |fam| {
                 try_fit_continue(&mut learners, y, w_expanded.view(), &mut fam, &ctrl, &warm)
             })
@@ -4709,7 +4709,7 @@ fn predict_glmboost(
     let x_flat: Vec<f64> = x_owned.into_raw_vec_and_offset().0;
     let cm = centering_means.unwrap_or_default();
 
-    py.allow_threads(|| {
+    py.detach(|| {
         core_predict_glmboost_vec(
             offset.scalar().unwrap_or(0.0),
             offset.vector(),
@@ -4751,7 +4751,7 @@ fn predict_glmboost_path<'py>(
     let cm = centering_means.unwrap_or_default();
 
     let rows = py
-        .allow_threads(|| {
+        .detach(|| {
             core_predict_glmboost_path_vec(
                 offset.scalar().unwrap_or(0.0),
                 offset.vector(),
@@ -5180,7 +5180,7 @@ fn predict_gamboost(
     let offset = extract_offset_arg(Some(&offset))?;
     let start = eta_start(&offset, n)?;
 
-    let eta = py.allow_threads(|| {
+    let eta = py.detach(|| {
         let mut eta = ndarray::Array1::from(start);
 
         for m in 0..max_m {
@@ -6041,7 +6041,7 @@ fn joint_support(
             new.ncols()
         )));
     }
-    Ok(py.allow_threads(|| {
+    Ok(py.detach(|| {
         mboostrs_core::support::joint_support(train.view(), new.view()).map(|rows| {
             (
                 rows.iter().map(|r| r.distance_sq).collect(),
@@ -6067,7 +6067,7 @@ fn cell_nearest_distance(
     let train_numeric = train_numeric.as_array().to_owned();
     let new_cells = new_cells.as_array().to_owned();
     let new_numeric = new_numeric.as_array().to_owned();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::support::cell_nearest_distance(
             train_cells.view(),
             train_numeric.view(),
@@ -6107,7 +6107,7 @@ fn cluster_average(
         })
         .collect::<PyResult<Vec<usize>>>()?;
     let out = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::contrast::cluster_average(&values, &weights, &codes, draws, seed, level)
         })
         .map_err(mboostrs_error_to_pyerr)?;
@@ -6164,7 +6164,7 @@ fn residual_cluster_icc(
     let residuals = residuals.as_array().to_vec();
     let codes = residual_codes(&clusters)?;
     let out = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::residual_structure::cluster_icc(&residuals, &codes, permutations, seed)
         })
         .map_err(mboostrs_error_to_pyerr)?;
@@ -6199,7 +6199,7 @@ fn residual_serial_dependence(
     let residuals = residuals.as_array().to_vec();
     let times = times.as_array().to_vec();
     let out = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::residual_structure::serial_dependence(
                 &residuals,
                 &times,
@@ -6237,7 +6237,7 @@ fn residual_influence(
     let residuals = residuals.as_array().to_vec();
     let hat = hat.as_array().to_vec();
     let out = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::residual_structure::gaussian_influence(&residuals, &hat, alpha)
         })
         .map_err(mboostrs_error_to_pyerr)?;
@@ -6264,7 +6264,7 @@ fn residual_cluster_false_alarm_rate(
     alpha: f64,
 ) -> PyResult<f64> {
     let codes = residual_codes(&clusters)?;
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::residual_structure::cluster_false_alarm_rate(
             &codes,
             draws,
@@ -6289,7 +6289,7 @@ fn residual_serial_false_alarm_rate(
     alpha: f64,
 ) -> PyResult<f64> {
     let times = times.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::residual_structure::serial_false_alarm_rate(
             &times,
             lags,
@@ -6314,7 +6314,7 @@ fn residual_influence_false_alarm_rate(
     alpha: f64,
 ) -> PyResult<f64> {
     let hat = hat.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::residual_structure::influence_false_alarm_rate(
             &hat, sigma, draws, seed, alpha,
         )
@@ -6375,7 +6375,7 @@ fn special_function(
         value,
         converged: true,
     };
-    Ok(py.allow_threads(|| {
+    Ok(py.detach(|| {
         let mut unconverged = 0usize;
         let values = (0..n)
             .map(|i| {
@@ -6428,7 +6428,7 @@ fn varimp_attribution(
     percent: bool,
 ) -> PyResult<(Vec<f64>, Vec<f64>)> {
     let out = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::inference::varimp_attribution(&changes, &groups, n_groups, percent)
         })
         .map_err(mboostrs_error_to_pyerr)?;
@@ -6446,7 +6446,7 @@ fn group_bootstrap_counts(
     seed: u64,
 ) -> PyResult<Py<PyArray2<f64>>> {
     let counts = py
-        .allow_threads(|| {
+        .detach(|| {
             mboostrs_core::inference::group_bootstrap_counts(&codes, &eligible, b, seed)
         })
         .map_err(mboostrs_error_to_pyerr)?;
@@ -6470,7 +6470,7 @@ fn percentile_interval(
     centre_rows: bool,
 ) -> PyResult<(Vec<f64>, Vec<f64>)> {
     let values = values.as_array().to_owned();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::inference::percentile_interval(values.view(), level, centre_rows)
     })
     .map_err(mboostrs_error_to_pyerr)
@@ -6485,7 +6485,7 @@ fn lss_quantile(
     columns: Vec<Vec<f64>>,
 ) -> PyResult<(Vec<f64>, usize)> {
     let out = py
-        .allow_threads(|| mboostrs_core::lss_quantile::lss_quantile(family, &columns))
+        .detach(|| mboostrs_core::lss_quantile::lss_quantile(family, &columns))
         .map_err(mboostrs_error_to_pyerr)?;
     Ok((out.values, out.unconverged))
 }
@@ -6506,7 +6506,7 @@ fn brad_basis(
 )> {
     let x = x.as_array().to_owned();
     let (recipe, design) = py
-        .allow_threads(|| {
+        .detach(|| {
             let recipe = mboostrs_core::radial::RadialBasis::new(x.view(), knots, theta)?;
             let design = recipe.design(x.view())?;
             Ok::<_, mboostrs_core::MboostrsError>((recipe, design))
@@ -6538,7 +6538,7 @@ fn brad_design(
         theta,
     };
     let design = py
-        .allow_threads(|| recipe.design(x.view()))
+        .detach(|| recipe.design(x.view()))
         .map_err(mboostrs_error_to_pyerr)?;
     Ok(design.into_pyarray(py).unbind())
 }
@@ -6561,7 +6561,7 @@ fn brad_covariance(distance: Vec<f64>, theta: f64) -> PyResult<Vec<f64>> {
 #[pyfunction(signature = (x, eps=1e-3))]
 fn brad_effective_range(py: Python<'_>, x: PyReadonlyArray2<'_, f64>, eps: f64) -> PyResult<f64> {
     let x = x.as_array().to_owned();
-    py.allow_threads(|| mboostrs_core::radial::effective_range(x.view(), eps))
+    py.detach(|| mboostrs_core::radial::effective_range(x.view(), eps))
         .map_err(mboostrs_error_to_pyerr)
 }
 
@@ -7245,7 +7245,7 @@ fn preexplore_json(
 ) -> PyResult<String> {
     let x = x.as_array().to_owned();
     let y = y.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::preexplore::preexplore(
             x.view(),
             &y,
@@ -7390,7 +7390,7 @@ fn screen_pairs(
 ) -> PyResult<Vec<(usize, usize, f64)>> {
     let x = x.as_array().to_owned();
     let residual = residual.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::screen::screen_pairs(
             x.view(),
             &residual,
@@ -7429,7 +7429,7 @@ fn screen_main_effects(
 ) -> PyResult<Vec<(usize, f64)>> {
     let x = x.as_array().to_owned();
     let residual = residual.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::screen::screen_main_effects(
             x.view(),
             &residual,
@@ -7478,7 +7478,7 @@ fn disc_scan(
     let target = target.as_array().to_vec();
     let fit = fit.as_array().to_vec();
     let cuts = cuts.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::disc::disc_scan(&u, background.view(), &target, &fit, &cuts, min_side)
     })
     .map(|rows| {
@@ -7522,7 +7522,7 @@ fn disc_step_z(
     let indicator = indicator.as_array().to_vec();
     let target = target.as_array().to_vec();
     let eval = eval.as_array().to_vec();
-    py.allow_threads(|| {
+    py.detach(|| {
         mboostrs_core::disc::disc_step_z(background.view(), &indicator, &target, &eval)
     })
     .map_err(mboostrs_error_to_pyerr)
@@ -8291,7 +8291,7 @@ fn cvrisk_glmboost(
     let family_name_owned = family_name.to_string();
     let family_params_owned = family_params.clone();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params_owned, |fam| {
                 try_cvrisk_with(
                     &preparer,
@@ -8384,7 +8384,7 @@ fn cvrisk_selected_glmboost(
     let family_name_owned = family_name.to_string();
     let family_params_owned = family_params.clone();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params_owned, |fam| {
                 match offset.vector() {
                     Some(vector) => try_cvrisk_selected_with_offset_vec(
@@ -8420,7 +8420,7 @@ fn cvrisk_selected_glmboost(
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboost_specs_impl(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -8514,7 +8514,7 @@ fn cvrisk_gamboost_specs_impl(
     let family_name_owned = family_name.to_string();
     let family_params_owned = family_params.clone();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params_owned, |fam| {
                 match rule.as_ref() {
                     Some(rule) => mboostrs_core::try_cvrisk_extending(
@@ -8567,7 +8567,7 @@ fn cvrisk_gamboost_specs_impl(
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboost_specs(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -8617,7 +8617,7 @@ fn cvrisk_gamboost_specs(
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboost_specs_extending(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -8679,7 +8679,7 @@ fn cvrisk_gamboost_specs_extending(
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_selected_gamboost_specs(
     py: Python<'_>,
-    learner_specs: Vec<PyObject>,
+    learner_specs: Vec<Py<PyAny>>,
     y: PyReadonlyArray1<'_, f64>,
     weights: PyReadonlyArray1<'_, f64>,
     mstop: u32,
@@ -8732,7 +8732,7 @@ fn cvrisk_selected_gamboost_specs(
     let family_name_owned = family_name.to_string();
     let family_params_owned = family_params.clone();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params_owned, |fam| {
                 match offset.vector() {
                     Some(vector) => try_cvrisk_selected_with_offset_vec(
@@ -9232,7 +9232,7 @@ fn cvrisk_gamboost(
     let family_name_owned = family_name.to_string();
     let family_params_owned = family_params.clone();
     let result = py
-        .allow_threads(|| {
+        .detach(|| {
             with_concrete_family!(family_name_owned.as_str(), &family_params_owned, |fam| {
                 try_cvrisk_with(
                     &preparer,
@@ -9486,7 +9486,7 @@ impl LearnerStore {
         let trace = match df {
             Some(df) => Some(df),
             None => py
-                .allow_threads(|| {
+                .detach(|| {
                     mboostrs_core::engine::try_compute_aic_trace_fast_steps(
                         &self.learners,
                         &selected,
@@ -9506,7 +9506,7 @@ impl LearnerStore {
         }
     }
     fn hat_traces(&self, py: Python<'_>) -> Option<Vec<f64>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let n = self.learners.first()?.hat_matrix()?.nrows();
             let mut traces = Vec::with_capacity(self.learners.len());
             for learner in &self.learners {
@@ -9534,7 +9534,7 @@ impl LearnerStore {
         selected: Vec<usize>,
         coefs: Option<Vec<Vec<f64>>>,
     ) -> PyResult<Option<Vec<f64>>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             mboostrs_core::engine::try_compute_hat_diag_steps(
                 &self.learners,
                 &selected,
@@ -9569,7 +9569,7 @@ impl LearnerStore {
                     .collect()
             })
             .collect();
-        py.allow_threads(|| {
+        py.detach(|| {
             mboostrs_core::engine::try_compute_hat_weighted_steps(
                 &self.learners,
                 &selected,
@@ -9583,7 +9583,7 @@ impl LearnerStore {
 
     #[pyo3(signature = (which))]
     fn extract_design(&self, py: Python<'_>, which: usize) -> Option<Vec<Vec<f64>>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let learner = self.learners.get(which)?;
             let design = learner.design_matrix()?;
             let (n, p) = (design.nrows(), design.ncols());
@@ -9601,7 +9601,7 @@ impl LearnerStore {
 
     #[pyo3(signature = (which))]
     fn extract_penalty(&self, py: Python<'_>, which: usize) -> Option<Vec<Vec<f64>>> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let learner = self.learners.get(which)?;
             let pen = learner.penalty_matrix()?;
             let (n, p) = (pen.nrows(), pen.ncols());
@@ -9636,14 +9636,14 @@ impl LearnerStore {
 
     #[pyo3(signature = (which))]
     fn extract_df(&self, py: Python<'_>, which: usize) -> Option<f64> {
-        py.allow_threads(|| self.learners.get(which)?.df())
+        py.detach(|| self.learners.get(which)?.df())
     }
 
     /// `tr(2H - HᵀH)`, which is the quantity `mboost`'s `df` names and the
     /// one its `df2lambda` inverts. See `PreparedLearner::df_mboost`.
     #[pyo3(signature = (which))]
     fn extract_df_mboost(&self, py: Python<'_>, which: usize) -> Option<f64> {
-        py.allow_threads(|| self.learners.get(which)?.df_mboost())
+        py.detach(|| self.learners.get(which)?.df_mboost())
     }
 
     /// Per learner `(selections, single_step, boosted, unpenalized)` df, or
@@ -9656,7 +9656,7 @@ impl LearnerStore {
         selected: Vec<usize>,
     ) -> PyResult<Vec<Option<(usize, f64, f64, f64)>>> {
         let drift = py
-            .allow_threads(|| mboostrs_core::penalty_drift(&self.learners, &selected, self.nu))
+            .detach(|| mboostrs_core::penalty_drift(&self.learners, &selected, self.nu))
             .map_err(mboostrs_error_to_pyerr)?;
         Ok(drift
             .into_iter()
@@ -9690,7 +9690,7 @@ impl LearnerStore {
         coefs_vecs: Vec<Vec<f64>>,
     ) -> PyResult<(Vec<usize>, Vec<(f64, f64, f64)>, Vec<Vec<(f64, f64, f64)>>)> {
         let (included, mc) = py
-            .allow_threads(|| {
+            .detach(|| {
                 mboostrs_core::gam::boosted_concurvity(
                     &self.learners,
                     self.nu,
@@ -9753,7 +9753,7 @@ impl LearnerStore {
                 "fewer coefficient vectors than selected steps",
             ));
         }
-        Ok(py.allow_threads(|| {
+        Ok(py.detach(|| {
             let y = ndarray::Array1::from_vec(y);
             let w = ndarray::Array1::from_vec(w);
             let mut out = Vec::with_capacity(selected.len() + 1);
@@ -9794,7 +9794,7 @@ impl LearnerStore {
                 "fewer coefficient vectors than selected steps",
             ));
         }
-        let eta = py.allow_threads(|| {
+        let eta = py.detach(|| {
             let mut eta = start;
             // Every learner except a tree or an adaptive hinge is linear in
             // its coefficients, so the steps that chose it collapse into one
@@ -9860,7 +9860,7 @@ impl LearnerStore {
         bbs_cyclic: Vec<bool>,
         bbs_deriv: Vec<usize>,
     ) -> PyResult<()> {
-        py.allow_threads(|| {
+        py.detach(|| {
             let total = self.learners.len();
             self.basis_info = Vec::with_capacity(total);
             let n_scalar = scalar_center.len();
@@ -9960,7 +9960,7 @@ impl LearnerStore {
         let offset = extract_offset_arg(Some(&offset))?;
         let start = eta_start(&offset, n)?;
 
-        let eta = py.allow_threads(|| {
+        let eta = py.detach(|| {
             let mut eta = start;
             for m in 0..max_m {
                 let idx = selected[m];
@@ -10020,7 +10020,7 @@ impl LearnerStore {
         let offset = extract_offset_arg(Some(&offset))?;
         let start = eta_start(&offset, n)?;
 
-        let eta = py.allow_threads(|| {
+        let eta = py.detach(|| {
             let mut eta = start;
             // Learner index -> summed coefficients across the steps that chose it.
             let mut summed: Vec<Option<Vec<f64>>> = vec![None; self.basis_info.len()];
@@ -10108,7 +10108,7 @@ impl LearnerStore {
         let unseen = parse_unseen_levels(unseen_levels)?;
         let family = make_family(family_name, &family_params)
             .map_err(pyo3::exceptions::PyValueError::new_err)?;
-        py.allow_threads(|| {
+        py.detach(|| {
             mboostrs_core::scoring::response_prediction_path(
                 &self.basis_info,
                 &selected,
@@ -10170,7 +10170,7 @@ impl LearnerStore {
         let offset = extract_offset_arg(Some(&offset))?;
         let start = eta_start(&offset, n)?;
 
-        let out = py.allow_threads(|| {
+        let out = py.detach(|| {
             let path_len = selected.len();
             let mut summed: Vec<Option<Vec<f64>>> = vec![None; self.basis_info.len()];
             // Tree and hinge contributions accumulate into their own vector,
@@ -10287,7 +10287,7 @@ impl LearnerStore {
         let unseen = parse_unseen_levels(unseen_levels)?;
         let offset = extract_offset_arg(Some(&offset))?;
         let start = eta_start(&offset, n)?;
-        py.allow_threads(|| {
+        py.detach(|| {
             mboostrs_core::scoring::predict_over_grid(
                 &self.basis_info,
                 &selected,
@@ -10330,7 +10330,7 @@ impl LearnerStore {
             .map(|v| v.as_array().len())
             .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("empty x_data"))?;
         let x_data: Vec<Vec<f64>> = x_data.iter().map(|a| a.as_array().to_vec()).collect();
-        let eta = py.allow_threads(|| {
+        let eta = py.detach(|| {
             let mut eta = vec![offset; n * n_resp];
 
             // The predictor is linear in the coefficients and, for a fixed
@@ -10568,10 +10568,10 @@ fn stabsel_params(
     b: usize,
     assumption: &str,
     sampling_type: &str,
-) -> PyResult<PyObject> {
+) -> PyResult<Py<PyAny>> {
     use pyo3::types::PyDict;
     let result = py
-        .allow_threads(|| rust_stabsel_parameters(p, cutoff, q, pfer, b, assumption, sampling_type))
+        .detach(|| rust_stabsel_parameters(p, cutoff, q, pfer, b, assumption, sampling_type))
         .map_err(mboostrs_error_to_pyerr)?;
     let dict = PyDict::new(py);
     dict.set_item("cutoff", result.cutoff)?;

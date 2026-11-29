@@ -47,7 +47,7 @@ fn log_variance_screen(
 ) -> PyResult<Option<(Vec<f64>, Vec<f64>, f64, usize)>> {
     let residual = residual.as_array().to_vec();
     let design = design.as_array().to_owned();
-    py.allow_threads(|| stats::log_variance_screen(&residual, design.view()))
+    py.detach(|| stats::log_variance_screen(&residual, design.view()))
         .map(|r| r.map(|s| (s.slopes, s.t_stats, s.r_squared, s.n_used)))
         .map_err(mboostrs_error_to_pyerr)
 }
