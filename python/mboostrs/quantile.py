@@ -407,7 +407,10 @@ def quantile_boost(
             if c != resp_col
         ]
         if len(pred_cols) >= 2:
-            n_cur = int(getattr(data, "height", len(next(iter(data.values()))))) if isinstance(data, dict) else int(getattr(data, "height", len(data)))
+            if isinstance(data, dict):
+                n_cur = int(getattr(data, "height", len(next(iter(data.values())))))
+            else:
+                n_cur = int(getattr(data, "height", len(data)))
             split_opt = ", split_method=histogram" if n_cur >= 256 else ""
             depth = max(1, int(tree_depth))
             minb = max(10, min(25, n_cur // 60))

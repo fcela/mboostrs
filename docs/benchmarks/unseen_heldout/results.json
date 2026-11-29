@@ -1,0 +1,1316 @@
+{
+  "mboostrs_version": "0.2.6",
+  "tasks": [
+    "binary_wide_40d",
+    "binary_xor_sin_15d",
+    "friedman1_2500",
+    "friedman2_2500",
+    "friedman3_2500",
+    "ishigami_12d",
+    "reg_10k_12d",
+    "sklearn_breast_cancer",
+    "sklearn_diabetes",
+    "student_t3_hetero_inter"
+  ],
+  "summary": {
+    "mboostrs": {
+      "wins": 1,
+      "med_seconds": 4.834,
+      "mean_rank": 2.6
+    },
+    "catboost": {
+      "wins": 4,
+      "med_seconds": 4.421,
+      "mean_rank": 1.9
+    },
+    "lightgbm": {
+      "wins": 0,
+      "med_seconds": 0.145,
+      "mean_rank": 4.0
+    },
+    "xgboost": {
+      "wins": 0,
+      "med_seconds": 0.247,
+      "mean_rank": 4.8
+    },
+    "ebm": {
+      "wins": 5,
+      "med_seconds": 93.493,
+      "mean_rank": 1.7
+    }
+  },
+  "per_task_mean_loss": {
+    "binary_wide_40d": {
+      "mboostrs": 0.5465975176987851,
+      "catboost": 0.49258280000485666,
+      "lightgbm": 0.5927411590318811,
+      "xgboost": 0.6795856813941888,
+      "ebm": 0.5096807775005693
+    },
+    "binary_xor_sin_15d": {
+      "mboostrs": 0.4855925967075043,
+      "catboost": 0.4541383358431703,
+      "lightgbm": 0.5182915597759242,
+      "xgboost": 0.5948120285508534,
+      "ebm": 0.45517329843398396
+    },
+    "friedman1_2500": {
+      "mboostrs": 1.5452816358974246,
+      "catboost": 1.335581215260784,
+      "lightgbm": 1.8422341221932033,
+      "xgboost": 2.2980509768867514,
+      "ebm": 1.310033864916604
+    },
+    "friedman2_2500": {
+      "mboostrs": 2800.2506662704513,
+      "catboost": 2794.538756352147,
+      "lightgbm": 2978.8862207576935,
+      "xgboost": 3440.2141628003023,
+      "ebm": 2627.9041897541083
+    },
+    "friedman3_2500": {
+      "mboostrs": 0.012699999977158044,
+      "catboost": 0.01129416513597542,
+      "lightgbm": 0.013071782048717893,
+      "xgboost": 0.014477105068908579,
+      "ebm": 0.011519542197240594
+    },
+    "ishigami_12d": {
+      "mboostrs": 0.4928874200081456,
+      "catboost": 0.4097511604850572,
+      "lightgbm": 0.631765946828921,
+      "xgboost": 0.8661577007885919,
+      "ebm": 0.7228833700695945
+    },
+    "reg_10k_12d": {
+      "mboostrs": 0.7686566048534909,
+      "catboost": 0.7261796071030954,
+      "lightgbm": 0.8797427583102774,
+      "xgboost": 0.9077770329013878,
+      "ebm": 0.6866230553652132
+    },
+    "sklearn_breast_cancer": {
+      "mboostrs": 0.06358106928147479,
+      "catboost": 0.08081754530474504,
+      "lightgbm": 0.11366874673444045,
+      "xgboost": 0.07830580055431509,
+      "ebm": 0.0677064063325621
+    },
+    "sklearn_diabetes": {
+      "mboostrs": 2859.3323996684626,
+      "catboost": 3362.0184796846465,
+      "lightgbm": 3378.4827473021346,
+      "xgboost": 3790.5341126455673,
+      "ebm": 2850.3326410994027
+    },
+    "student_t3_hetero_inter": {
+      "mboostrs": 2.282382727424082,
+      "catboost": 2.2302861703711634,
+      "lightgbm": 2.4312834863993884,
+      "xgboost": 2.85771357216451,
+      "ebm": 2.175079122473481
+    }
+  },
+  "rows": [
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 3506.651719612845,
+      "seconds": 7.526
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 4291.647096936669,
+      "seconds": 2.015
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 4399.6617947932855,
+      "seconds": 0.077
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 5115.857597799869,
+      "seconds": 0.138
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 3637.1769595914748,
+      "seconds": 59.722
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 2638.8988225568746,
+      "seconds": 7.27
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 3080.2662563734666,
+      "seconds": 1.631
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 3205.82763120513,
+      "seconds": 0.023
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 3635.931805286448,
+      "seconds": 0.081
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 2676.3575210703157,
+      "seconds": 61.584
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 2432.446656835667,
+      "seconds": 6.685
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 2714.142085743805,
+      "seconds": 1.496
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 2529.958815907988,
+      "seconds": 0.022
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 2619.812934850384,
+      "seconds": 0.096
+    },
+    {
+      "task": "sklearn_diabetes",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 2237.463442636418,
+      "seconds": 57.025
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 0.04708628725047439,
+      "seconds": 3.074
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 0.04949776274144821,
+      "seconds": 10.893
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 0.07766805841164329,
+      "seconds": 0.166
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 0.039444070555378984,
+      "seconds": 0.117
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 0.06281998002127966,
+      "seconds": 104.116
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 0.07855710029178525,
+      "seconds": 2.896
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 0.1365203418787608,
+      "seconds": 9.817
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 0.22111505336736234,
+      "seconds": 0.113
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 0.15541862082848143,
+      "seconds": 0.07
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 0.11656767281253444,
+      "seconds": 98.727
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 0.06509982030216474,
+      "seconds": 2.173
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 0.05643453129402609,
+      "seconds": 12.055
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 0.04222312842431577,
+      "seconds": 0.1
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 0.040054710279084825,
+      "seconds": 0.066
+    },
+    {
+      "task": "sklearn_breast_cancer",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 0.023731566163872238,
+      "seconds": 92.327
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 1.4860632635333635,
+      "seconds": 2.666
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 1.339036135761888,
+      "seconds": 4.686
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 1.8025348653720716,
+      "seconds": 0.222
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 2.2155763650185816,
+      "seconds": 0.654
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 1.3700919440474268,
+      "seconds": 129.626
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 1.5573691601370196,
+      "seconds": 1.524
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 1.3182447384385247,
+      "seconds": 4.044
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 1.8066627982656804,
+      "seconds": 0.12
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 2.207189381450369,
+      "seconds": 0.373
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 1.2363655158807572,
+      "seconds": 120.602
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 1.5924124840218903,
+      "seconds": 3.37
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 1.3494627715819398,
+      "seconds": 3.681
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 1.9175047029418575,
+      "seconds": 0.14
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 2.471387184191303,
+      "seconds": 0.311
+    },
+    {
+      "task": "friedman1_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 1.3236441348216272,
+      "seconds": 100.356
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 2655.1222949224693,
+      "seconds": 2.052
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 2543.2326743975755,
+      "seconds": 2.076
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 2920.7259585412776,
+      "seconds": 0.182
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 3308.119365577494,
+      "seconds": 0.219
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 2475.6591648565795,
+      "seconds": 26.535
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 2711.2713928915173,
+      "seconds": 1.399
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 2717.280935030212,
+      "seconds": 1.896
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 2859.74254221654,
+      "seconds": 0.076
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 3472.3158525434715,
+      "seconds": 0.135
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 2479.4120988328336,
+      "seconds": 21.584
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 3034.358310997368,
+      "seconds": 1.299
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 3123.102659628654,
+      "seconds": 1.746
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 3156.190161515264,
+      "seconds": 0.065
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 3540.207270279941,
+      "seconds": 0.108
+    },
+    {
+      "task": "friedman2_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 2928.6413055729113,
+      "seconds": 26.728
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 0.010944388847578763,
+      "seconds": 2.351
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 0.010332955996104889,
+      "seconds": 1.86
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 0.01157605796880912,
+      "seconds": 0.15
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 0.012977268153777689,
+      "seconds": 0.18
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 0.01057800741151837,
+      "seconds": 20.324
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 0.014319758761625534,
+      "seconds": 1.579
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 0.012368148218640587,
+      "seconds": 1.74
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 0.014547714689389287,
+      "seconds": 0.067
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 0.016757009172888384,
+      "seconds": 0.12
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 0.012238546689330634,
+      "seconds": 25.127
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 0.012835852322269834,
+      "seconds": 1.649
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 0.011181391193180786,
+      "seconds": 1.642
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 0.01309157348795527,
+      "seconds": 0.067
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 0.013697037880059664,
+      "seconds": 0.113
+    },
+    {
+      "task": "friedman3_2500",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 0.011742072490872781,
+      "seconds": 19.228
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 0.5797916947222418,
+      "seconds": 6.32
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 0.493261548737915,
+      "seconds": 5.171
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 0.7517357185359658,
+      "seconds": 0.233
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 1.0011790971306744,
+      "seconds": 0.368
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 0.8940147380640308,
+      "seconds": 277.248
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 0.4279373410342191,
+      "seconds": 8.429
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 0.36314952400312916,
+      "seconds": 4.246
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 0.5510342630195105,
+      "seconds": 0.128
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 0.7313000058494539,
+      "seconds": 0.31
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 0.6396503776871003,
+      "seconds": 200.124
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 0.470933224267976,
+      "seconds": 4.924
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 0.3728424087141276,
+      "seconds": 2.9
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 0.5925278589312866,
+      "seconds": 0.088
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 0.8659939993856475,
+      "seconds": 0.181
+    },
+    {
+      "task": "ishigami_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 0.6349849944576524,
+      "seconds": 111.541
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 3.0754478346292173,
+      "seconds": 9.986
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 2.8023602522619018,
+      "seconds": 3.906
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 2.974394142014751,
+      "seconds": 0.153
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 3.560598246568278,
+      "seconds": 0.315
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 2.73908988166653,
+      "seconds": 78.191
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 1.7381094121404823,
+      "seconds": 10.919
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 1.8084588238667383,
+      "seconds": 4.738
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 2.008096453926145,
+      "seconds": 0.124
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 2.394890102291125,
+      "seconds": 0.28
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 1.8371287569432866,
+      "seconds": 74.854
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 2.033590935502547,
+      "seconds": 8.438
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 2.08003943498485,
+      "seconds": 3.418
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 2.3113598632572687,
+      "seconds": 0.112
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 2.617652367634128,
+      "seconds": 0.249
+    },
+    {
+      "task": "student_t3_hetero_inter",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 1.9490187288106255,
+      "seconds": 72.542
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 0.5044874299782082,
+      "seconds": 7.778
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 0.4675339254342573,
+      "seconds": 6.428
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 0.5343697994418783,
+      "seconds": 0.208
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 0.6328856321329659,
+      "seconds": 0.314
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 0.46821785391062554,
+      "seconds": 112.322
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 0.4821911635027865,
+      "seconds": 4.743
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 0.4447848411950412,
+      "seconds": 5.516
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 0.5078921912620855,
+      "seconds": 0.153
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 0.5709379531459418,
+      "seconds": 0.24
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 0.44871664932837896,
+      "seconds": 94.659
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 0.4700991966415181,
+      "seconds": 5.382
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 0.4500962409002125,
+      "seconds": 7.275
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 0.5126126886238086,
+      "seconds": 0.183
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 0.5806125003736524,
+      "seconds": 0.246
+    },
+    {
+      "task": "binary_xor_sin_15d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 0.44858539206294734,
+      "seconds": 88.534
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 0.5323109246825086,
+      "seconds": 9.438
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 0.49618575505948675,
+      "seconds": 16.648
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 0.5830957651614362,
+      "seconds": 0.395
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 0.7017945532715385,
+      "seconds": 0.79
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 0.4956245224616639,
+      "seconds": 217.531
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 0.550280024406825,
+      "seconds": 1.619
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 0.48630794607199784,
+      "seconds": 11.935
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 0.5918507626463757,
+      "seconds": 0.342
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 0.6564881876089567,
+      "seconds": 0.496
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 0.5216811487761074,
+      "seconds": 145.01
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 0.5572016040070219,
+      "seconds": 1.456
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 0.4952546988830855,
+      "seconds": 8.836
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 0.6032769492878312,
+      "seconds": 0.242
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 0.6804743033020714,
+      "seconds": 0.318
+    },
+    {
+      "task": "binary_wide_40d",
+      "kind": "binary",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 0.5117366612639365,
+      "seconds": 104.02
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "mboostrs",
+      "loss": 0.7517934603167448,
+      "seconds": 10.544
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "catboost",
+      "loss": 0.7116884916379057,
+      "seconds": 6.515
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "lightgbm",
+      "loss": 0.8915021772276446,
+      "seconds": 0.339
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "xgboost",
+      "loss": 0.9049215259919006,
+      "seconds": 0.546
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 0,
+      "arm": "ebm",
+      "loss": 0.6877115191430909,
+      "seconds": 108.699
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "mboostrs",
+      "loss": 0.7511058866422695,
+      "seconds": 13.416
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "catboost",
+      "loss": 0.7146635060047343,
+      "seconds": 5.319
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "lightgbm",
+      "loss": 0.8705081730158968,
+      "seconds": 0.213
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "xgboost",
+      "loss": 0.897958643552948,
+      "seconds": 0.432
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 1,
+      "arm": "ebm",
+      "loss": 0.6626239694294918,
+      "seconds": 102.827
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "mboostrs",
+      "loss": 0.8030704676014586,
+      "seconds": 7.685
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "catboost",
+      "loss": 0.7521868236666462,
+      "seconds": 4.597
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "lightgbm",
+      "loss": 0.8772179246872904,
+      "seconds": 0.183
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "xgboost",
+      "loss": 0.920450929159315,
+      "seconds": 0.333
+    },
+    {
+      "task": "reg_10k_12d",
+      "kind": "regression",
+      "seed": 2,
+      "arm": "ebm",
+      "loss": 0.7095336775230568,
+      "seconds": 78.528
+    }
+  ]
+}

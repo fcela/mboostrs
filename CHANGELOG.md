@@ -6,6 +6,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-11-28
+
+### Added
+
+- **Tree-assisted multi-quantile boosting & `uncertainty="quantile"` in `mb.fit`:**
+  - `mb.quantile_boost(..., residual_tree=True, tree_depth=4, lambda_leaf=1.0)`
+    appends a joint histogram `btree(...)` over the formula's predictors in the
+    parallel Rayon quantile pass (`44959` concrete CRPS drops 37.5% from 3.561
+    to **2.225**, median MAE drops 45.4% from 5.055 to **2.760**).
+  - `mb.fit(..., uncertainty="quantile")` attaches `fit.quantile_model` and
+    routes `fit.predict_interval()` through non-parametric rearranged quantile
+    intervals, recorded in `DecisionTrail` (`docs/schemas/decision_trail.schema.json`).
+  - Added `mboostrs.quantiles_tree` arm to `benches/distributional_shootout/arms.py`.
+- **Simultaneous (whole-curve) Bayesian confidence bands in `gam_refit`:**
+  - Added deterministic posterior simulation (`block_simultaneous_crit` in
+    `mboostrs-core/src/gam/mod.rs` and `GamRefitCore::effect_simultaneous_crit`
+    in `mboostrs-py`) exposed via `GamRefit.effects(..., simultaneous=True,
+    n_sim=2000, seed=0)` (Wood 2017 / Simpson 2018 whole-curve critical
+    multiplier).
+- **R package parity (`mboostrs-r` & `mboostrs` R package):**
+  - Added `newton_leaf` support to `btree()` in `crates/mboostrs-r` and
+    `mboostrs/R/mboostrs_gamboost.R`.
+  - Added and exported `quantile_boost()`, `predict.mboostrs_multi_quantile()`,
+    and `digest()` S3 generics/methods in `mboostrs/R/mboostrs_quantile.R`,
+    with `.Rd` manuals and synced `docs/book/appendix/r_reference.ipynb` (139
+    entries).
+- **Fresh unseen held-out benchmark (`benches/unseen_heldout/`):**
+  - Evaluated `mb.fit` vs. CatBoost, LightGBM, XGBoost, and EBM across 10 fresh
+    never-seen-during-development tasks (3 splits each, 30 runs per library) in
+    `docs/benchmarks/unseen_heldout/results.json`: `mboostrs` achieves mean rank
+    **2.60** (4.83 s median, 19× faster than EBM's 93.49 s), decisively ahead of
+    LightGBM (**4.00**) and XGBoost (**4.80**).
+
 ## [0.2.6] - 2026-11-28
 
 ### Added
