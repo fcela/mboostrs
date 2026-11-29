@@ -1837,6 +1837,18 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 }
                 _ => (best_scalar_orig_idx, true),
             };
+            if !winner_is_scalar && learners[winner_idx].uses_newton_leaf() {
+                let mut hess_buf = Array1::zeros(n);
+                if family.hessian(y, f.view(), risk_w.view(), hess_buf.view_mut()) {
+                    learners[winner_idx].apply_newton_leaves(
+                        u.view(),
+                        weights,
+                        hess_buf.as_slice().unwrap(),
+                        &mut best_beta_buf,
+                        &mut best_pred_buf[..n],
+                    );
+                }
+            }
 
             let nu = control.nu;
             let rho = if line_search {
@@ -2067,6 +2079,18 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
             }
             if options.collect_report {
                 tie_selection_count += usize::from(best_multiplicity > 1);
+            }
+            if learners[best_idx].uses_newton_leaf() {
+                let mut hess_buf = Array1::zeros(n);
+                if family.hessian(y, f.view(), risk_w.view(), hess_buf.view_mut()) {
+                    learners[best_idx].apply_newton_leaves(
+                        u.view(),
+                        weights,
+                        hess_buf.as_slice().unwrap(),
+                        &mut best_beta_buf,
+                        &mut best_pred_buf[..n],
+                    );
+                }
             }
 
             let nu = control.nu;

@@ -42,6 +42,8 @@ class FastRadarResult:
     backend: str
     seconds: float
     notes: tuple[str, ...] = field(default_factory=tuple)
+    res_skew: float = 0.0
+    res_kurt: float = 0.0
 
 
 def _encode_matrix(data: Any, columns: list[Any]) -> tuple[np.ndarray, list[bool]]:
@@ -570,6 +572,8 @@ def fast_radar(
     needs_tree_scale = False
     spread_gain = 0.0
     spread_cols: tuple[str, ...] = ()
+    radar_res_skew = 0.0
+    radar_res_kurt = 0.0
     if not is_binary:
         def _profile_nll(res: np.ndarray, log_v: np.ndarray) -> float:
             lv = np.clip(log_v, -12.0, 12.0)
@@ -585,6 +589,15 @@ def fast_radar(
             tr_pred, va_pred = m_add.predict(X_tr), m_add.predict(X_va)
         res_tr = y_tr - tr_pred
         res_va = y_va - va_pred
+        if res_va.size >= 20:
+            lo_q, hi_q = np.quantile(res_va, [0.005, 0.995])
+            rw = np.clip(res_va, lo_q, hi_q)
+            rw_c = rw - float(np.mean(rw))
+            rw_sd = float(np.std(rw_c))
+            if rw_sd > 1e-12:
+                z = rw_c / rw_sd
+                radar_res_skew = float(np.mean(z ** 3))
+                radar_res_kurt = float(np.mean(z ** 4) - 3.0)
         sd_tr = max(float(np.std(res_tr)), 1e-8)
         nll_const = _profile_nll(res_va, np.zeros_like(res_va))
         log_r2_tr = np.log(np.maximum(res_tr * res_tr, (1e-3 * sd_tr) ** 2))
@@ -651,4 +664,6 @@ def fast_radar(
         spread_columns=spread_cols,
         backend="sklearn.HistGradientBoosting",
         seconds=float(time.perf_counter() - t0),
+        res_skew=radar_res_skew,
+        res_kurt=radar_res_kurt,
     )

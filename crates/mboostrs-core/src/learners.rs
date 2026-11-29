@@ -1196,6 +1196,8 @@ pub enum LearnerBlueprint {
         colsample: f64,
         /// Deterministic seed for per-step column subsampling.
         colsample_seed: u64,
+        /// Use second-order Newton/Hessian leaf updates when supported by the family.
+        newton_leaf: bool,
         /// New-data replay recipe for this basis.
         basis_info: BasisInfo,
     },
@@ -3032,8 +3034,18 @@ impl LearnerBlueprint {
             lambda_leaf: 0.0,
             colsample: 1.0,
             colsample_seed: 0,
+            newton_leaf: false,
             basis_info,
         })
+    }
+
+    /// Enable or disable second-order Newton/Hessian leaf updates on a tree
+    /// blueprint; other blueprints are returned unchanged.
+    pub fn with_newton_leaf(mut self, enabled: bool) -> Self {
+        if let Self::Btree { newton_leaf, .. } = &mut self {
+            *newton_leaf = enabled;
+        }
+        self
     }
 
     /// Set L2 leaf shrinkage penalty on a tree blueprint (`lambda_leaf >= 0`);
@@ -4073,6 +4085,7 @@ impl LearnerBlueprint {
                 lambda_leaf,
                 colsample,
                 colsample_seed,
+                newton_leaf,
                 basis_info,
             } => {
                 let mut learner = prepare_btree_selected_with_method(
@@ -4091,12 +4104,14 @@ impl LearnerBlueprint {
                     lambda_leaf: ll,
                     colsample: cs,
                     colsample_seed: seed,
+                    newton_leaf: nl,
                     ..
                 } = &mut learner
                 {
                     *ll = *lambda_leaf;
                     *cs = *colsample;
                     *seed = *colsample_seed;
+                    *nl = *newton_leaf;
                 }
                 Ok((learner, basis_info.clone()))
             }
@@ -5556,6 +5571,8 @@ pub enum PreparedLearner {
         colsample_seed: u64,
         /// Monotonic step counter incremented on each tree fit.
         step_counter: u64,
+        /// Use second-order Newton/Hessian leaf updates when supported by the family.
+        newton_leaf: bool,
     },
     /// Adaptive hinge base-learner (`bhinge`, mboostrs extension for kinked
     /// DGPs, issue #279). At each fit step, scans the candidate knots in both
@@ -6269,6 +6286,78 @@ impl PreparedLearner {
     ///
     /// The returned slices borrow `self.beta_buf` and `self.pred_buf` respectively,
     /// so they are valid until the next call to `fit_step_ref` on this learner.
+    /// Whether this learner opts into second-order Newton leaf updates.
+    pub(crate) fn uses_newton_leaf(&self) -> bool {
+        matches!(
+            self,
+            PreparedLearner::Btree {
+                newton_leaf: true,
+                by: None,
+                ..
+            }
+        )
+    }
+
+    /// Re-estimate the winning tree's leaf means using exact second-order
+    /// Newton steps `sum(w * u) / (sum(w * h) + lambda_leaf)` clamped to
+    /// `[-4, 4]`, updating both `beta_buf` and `pred_buf`.
+    pub(crate) fn apply_newton_leaves(
+        &self,
+        u: ArrayView1<f64>,
+        weights: ArrayView1<f64>,
+        hessian: &[f64],
+        beta_buf: &mut Vec<f64>,
+        pred_buf: &mut [f64],
+    ) {
+        let PreparedLearner::Btree {
+            design,
+            lambda_leaf,
+            newton_leaf: true,
+            by: None,
+            ..
+        } = self
+        else {
+            return;
+        };
+        if beta_buf.is_empty() {
+            return;
+        }
+        let mut tree = FittedTree::from_coef_vec(ArrayView1::from(beta_buf.as_slice()));
+        let n_nodes = tree.nodes.len();
+        let mut sum_wu = vec![0.0_f64; n_nodes];
+        let mut sum_wh = vec![0.0_f64; n_nodes];
+        let n = design.nrows();
+        let mut row_leaf = vec![0usize; n];
+        for i in 0..n {
+            let leaf = tree.leaf_index(design.row(i));
+            row_leaf[i] = leaf;
+            let w = weights[i];
+            if w > 0.0 {
+                sum_wu[leaf] += w * u[i];
+                sum_wh[leaf] += w * hessian[i];
+            }
+        }
+        let lam = (*lambda_leaf).max(1e-6);
+        for (idx, node) in tree.nodes.iter_mut().enumerate() {
+            if let TreeNode::Leaf { mean } = node {
+                let denom = sum_wh[idx] + lam;
+                if denom > 0.0 && denom.is_finite() {
+                    *mean = (sum_wu[idx] / denom).clamp(-4.0, 4.0);
+                }
+            }
+        }
+        for i in 0..n {
+            if let TreeNode::Leaf { mean } = tree.nodes[row_leaf[i]] {
+                pred_buf[i] = mean;
+            }
+        }
+        let updated = tree.to_coef_vec();
+        beta_buf.clear();
+        beta_buf.extend_from_slice(updated.as_slice().expect("coef contiguous"));
+    }
+
+    /// Fit a single boosting step, returning `(beta, pred, sse)` by borrowing
+    /// internal scratch buffers.
     pub fn fit_step_ref(
         &mut self,
         u: ArrayView1<f64>,
@@ -13005,6 +13094,7 @@ pub fn prepare_btree_selected_with_method(
         colsample: 1.0,
         colsample_seed: 0,
         step_counter: 0,
+        newton_leaf: false,
     }
 }
 

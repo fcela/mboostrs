@@ -1526,6 +1526,8 @@ fn parse_learner_blueprint_list(
                     let colsample = optional_spec_value::<f64>(spec, "colsample")?.unwrap_or(1.0);
                     let colsample_seed =
                         optional_spec_value::<u64>(spec, "colsample_seed")?.unwrap_or(0);
+                    let newton_leaf =
+                        optional_spec_value::<bool>(spec, "newton_leaf")?.unwrap_or(false);
                     LearnerBlueprint::btree(
                         design,
                         name,
@@ -1541,6 +1543,7 @@ fn parse_learner_blueprint_list(
                             .with_split_method(split_method)
                             .with_lambda_leaf(lambda_leaf)
                             .with_colsample(colsample, colsample_seed)
+                            .with_newton_leaf(newton_leaf)
                     })
                 }
                 "bhinge" => LearnerBlueprint::bhinge(

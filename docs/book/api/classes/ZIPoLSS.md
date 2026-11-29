@@ -13,7 +13,7 @@ Zero-inflated Poisson family: `mu` (log link, Poisson mean), `sigma`
 (logit link, zero-inflation probability). Matches R `gamboostLSS::ZIPoLSS()`
 (wrapping gamlss.dist `ZIP`). Requires non-negative integer counts.
 
-Source: [`python/mboostrs/gamlss.py` lines 1487-1570](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1487-L1570)
+Source: [`python/mboostrs/gamlss.py` lines 1488-1571](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1488-L1571)
 
 ## Members
 
@@ -45,7 +45,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1501-1508](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1501-L1508)
+Source: [`python/mboostrs/gamlss.py` lines 1502-1509](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1502-L1509)
 
 (zipolss-mean)=
 ## `ZIPoLSS.mean`
@@ -58,7 +58,7 @@ ZIPoLSS.mean(params) -> ndarray
 
 Mixture mean `(1 - sigma) * mu`.
 
-Source: [`python/mboostrs/gamlss.py` lines 1510-1512](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1510-L1512)
+Source: [`python/mboostrs/gamlss.py` lines 1511-1513](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1511-L1513)
 
 (zipolss-pmf)=
 ## `ZIPoLSS.pmf`
@@ -78,7 +78,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1514-1526](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1514-L1526)
+Source: [`python/mboostrs/gamlss.py` lines 1515-1527](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1515-L1527)
 
 (zipolss-cdf)=
 ## `ZIPoLSS.cdf`
@@ -97,7 +97,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1528-1537](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1528-L1537)
+Source: [`python/mboostrs/gamlss.py` lines 1529-1538](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1529-L1538)
 
 (zipolss-quantile)=
 ## `ZIPoLSS.quantile`
@@ -110,7 +110,7 @@ ZIPoLSS.quantile(p, params) -> ndarray
 
 ZIP quantile: smallest k with CDF(k) >= p.
 
-Source: [`python/mboostrs/gamlss.py` lines 1539-1541](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1539-L1541)
+Source: [`python/mboostrs/gamlss.py` lines 1540-1542](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1540-L1542)
 
 (zipolss-simulate)=
 ## `ZIPoLSS.simulate`
@@ -129,7 +129,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1543-1552](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1543-L1552)
+Source: [`python/mboostrs/gamlss.py` lines 1544-1553](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1544-L1553)
 
 (zipolss-deviance_increment)=
 ## `ZIPoLSS.deviance_increment`
@@ -142,7 +142,7 @@ ZIPoLSS.deviance_increment(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 1554-1556](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1554-L1556)
+Source: [`python/mboostrs/gamlss.py` lines 1555-1557](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1555-L1557)
 
 (zipolss-pdf)=
 ## `ZIPoLSS.pdf`
@@ -162,4 +162,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1558-1570](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1558-L1570)
+Source: [`python/mboostrs/gamlss.py` lines 1559-1571](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1559-L1571)

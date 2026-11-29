@@ -706,7 +706,7 @@ class Btree:
     def __init__(self, names, *, minbucket=4, minsplit=10, maxdepth=1, by=None,
                  selection="sse", split_method="exact",
                  lambda_leaf: float = 0.0, colsample: float = 1.0,
-                 colsample_seed: int = 0):
+                 colsample_seed: int = 0, newton_leaf: bool = False):
         if selection not in ("sse", "ctree", "ctree_pvalue"):
             raise ValueError("selection must be 'sse', 'ctree' or 'ctree_pvalue'")
         if split_method not in ("exact", "histogram"):
@@ -732,6 +732,7 @@ class Btree:
         self.lambda_leaf = lambda_leaf
         self.colsample = colsample_val
         self.colsample_seed = colsample_seed
+        self.newton_leaf = bool(newton_leaf)
 
     @property
     def name(self):
@@ -757,6 +758,8 @@ class Btree:
             parts.append(f"colsample={self.colsample!r}")
         if self.colsample_seed != 0:
             parts.append(f"colsample_seed={self.colsample_seed!r}")
+        if self.newton_leaf:
+            parts.append(f"newton_leaf={self.newton_leaf!r}")
         return f"Btree({', '.join(parts)})"
 
     def __eq__(self, other):
@@ -773,6 +776,7 @@ class Btree:
             and self.lambda_leaf == other.lambda_leaf
             and self.colsample == other.colsample
             and self.colsample_seed == other.colsample_seed
+            and self.newton_leaf == other.newton_leaf
         )
 
 
@@ -1201,7 +1205,7 @@ def apply_global_bins(learners, bins):
     bins = _bins("bins", bins)
     out, skipped = [], []
     for learner in learners:
-        if not isinstance(learner, Bols | Bbs | Bspatial | Brandom):
+        if not isinstance(learner, Bols | Bbs | Bspatial):
             out.append(learner)
             continue
         if learner.bins is not None:

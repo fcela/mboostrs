@@ -179,6 +179,19 @@ pub trait Family: Sync + Send {
         out: ArrayViewMut1<f64>,
     );
 
+    /// Optional observation-wise second derivative `d^2 L / d f^2` at `f`.
+    /// Returns `true` if `out` was populated; `false` when the family does not
+    /// expose an analytic positive diagonal Hessian.
+    fn hessian(
+        &self,
+        _y: ArrayView1<f64>,
+        _f: ArrayView1<f64>,
+        _w: ArrayView1<f64>,
+        _out: ArrayViewMut1<f64>,
+    ) -> bool {
+        false
+    }
+
     /// Weighted empirical risk at fitted value `f`.
     fn risk(&self, y: ArrayView1<f64>, f: ArrayView1<f64>, w: ArrayView1<f64>) -> f64;
 
@@ -1034,6 +1047,22 @@ impl Family for Binomial {
         "Binomial"
     }
 
+    fn hessian(
+        &self,
+        _y: ArrayView1<f64>,
+        f: ArrayView1<f64>,
+        _w: ArrayView1<f64>,
+        mut out: ArrayViewMut1<f64>,
+    ) -> bool {
+        let fs = f.as_slice().unwrap();
+        let os = out.as_slice_mut().unwrap();
+        for i in 0..fs.len() {
+            let p = 1.0 / (1.0 + (-2.0 * fs[i]).clamp(-40.0, 40.0).exp());
+            os[i] = (4.0 * p * (1.0 - p)).max(1e-4);
+        }
+        true
+    }
+
     fn encode_response(&self, y: ArrayView1<f64>) -> Option<Array1<f64>> {
         // Labels go to {-1, +1}: 0 -> -1, 1 -> +1, -1 stays. A proportion
         // strictly between 0 and 1 is left as it is, so encoding an encoded
@@ -1148,6 +1177,21 @@ pub struct Poisson;
 impl Family for Poisson {
     fn name(&self) -> &'static str {
         "Poisson"
+    }
+
+    fn hessian(
+        &self,
+        _y: ArrayView1<f64>,
+        f: ArrayView1<f64>,
+        _w: ArrayView1<f64>,
+        mut out: ArrayViewMut1<f64>,
+    ) -> bool {
+        let fs = f.as_slice().unwrap();
+        let os = out.as_slice_mut().unwrap();
+        for i in 0..fs.len() {
+            os[i] = fs[i].clamp(-20.0, 20.0).exp().clamp(1e-4, 1e6);
+        }
+        true
     }
 
     fn offset(&self, y: ArrayView1<f64>, w: ArrayView1<f64>) -> f64 {
@@ -1891,6 +1935,23 @@ fn plloss(sigma: f64, y: f64, f_val: f64) -> f64 {
 impl Family for GammaReg {
     fn name(&self) -> &'static str {
         "GammaReg"
+    }
+
+    fn hessian(
+        &self,
+        y: ArrayView1<f64>,
+        f: ArrayView1<f64>,
+        _w: ArrayView1<f64>,
+        mut out: ArrayViewMut1<f64>,
+    ) -> bool {
+        let ys = y.as_slice().unwrap();
+        let fs = f.as_slice().unwrap();
+        let os = out.as_slice_mut().unwrap();
+        let sigma = self.sigma.max(1e-6);
+        for i in 0..fs.len() {
+            os[i] = (sigma * ys[i] * (-fs[i]).clamp(-20.0, 20.0).exp()).clamp(1e-4, 1e6);
+        }
+        true
     }
 
     fn risk_rise_threshold(&self) -> Option<f64> {

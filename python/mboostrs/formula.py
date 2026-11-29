@@ -752,7 +752,7 @@ _LEARNER_PARAMETERS: dict[str, tuple[str, ...]] = {
     ),
     "btree": (
         "minbucket", "minsplit", "maxdepth", "by", "selection",
-        "split_method", "lambda_leaf", "colsample", "colsample_seed",
+        "split_method", "lambda_leaf", "colsample", "colsample_seed", "newton_leaf",
     ),
     "hinge": ("df", "n_candidates", "lambda", "lambda_value", "center", "by"),
     "bmrf": ("K", "df", "lambda", "lambda_value", "center", "by"),
@@ -931,6 +931,8 @@ def _parse_btree_kwargs(kwargs_str: str) -> dict:
             kwargs[key] = val
         elif key in ("selection", "split_method"):
             kwargs[key] = val.strip().strip("'\"")
+        elif key == "newton_leaf":
+            kwargs[key] = _kwarg_bool(val, key, "btree")
         else:
             _raise_unknown_parameter('btree', key)
     return kwargs
