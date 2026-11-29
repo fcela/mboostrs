@@ -265,18 +265,29 @@ class MultiQuantileModel:
         trap = getattr(np, "trapezoid", None) or np.trapz
         return float(np.mean(2.0 * trap(pinball, taus, axis=1)))
 
-    def to_dict(self) -> dict[str, Any]:
-        """Return a JSON-safe summary dictionary of the multi-quantile model."""
-        return {
+    def to_dict(self, *, include_arrays: bool = False) -> dict[str, Any]:
+        """Return a JSON-safe summary dictionary of the multi-quantile model.
+
+        The per-step cross-validated risk path of each quantile is included
+        only with ``include_arrays=True``; the summary always carries each
+        quantile's chosen ``mstop`` and the minimum of its risk path.
+        """
+        out: dict[str, Any] = {
             "formula": self.formula,
             "response": self.response,
             "quantiles": list(self.quantiles),
             "optimal_mstop": {str(k): int(v) for k, v in self.optimal_mstop.items()},
-            "cv_risk": {
-                str(k): [float(x) for x in v.tolist()]
+            "min_cv_risk": {
+                str(k): (float(np.min(v)) if np.size(v) else None)
                 for k, v in self.cv_risk.items()
             },
         }
+        if include_arrays:
+            out["cv_risk"] = {
+                str(k): [float(x) for x in np.asarray(v).tolist()]
+                for k, v in self.cv_risk.items()
+            }
+        return out
 
     def __repr__(self) -> str:
         qs = ", ".join(f"{q:g}" for q in self.quantiles)

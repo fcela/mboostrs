@@ -380,4 +380,4 @@ declared both a group and a measurement, or `treatment`
 names the response, a column the frame does not hold, or a
 `CausalSpec` whose outcome is not this call's response.
 
-Source: [`python/mboostrs/autospec.py` lines 147-619](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/autospec.py#L147-L619)
+Source: [`python/mboostrs/autospec.py` lines 148-626](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/autospec.py#L148-L626)

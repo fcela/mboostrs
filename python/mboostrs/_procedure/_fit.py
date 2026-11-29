@@ -255,6 +255,28 @@ def _formula_text(formula: Any) -> str:
     return str(formula)
 
 
+def _mean_formula_text(formula: Any) -> str:
+    """The location formula of a fitted specification, as one formula string.
+
+    A distributional fit records its formula as ``"mu: y ~ ...; sigma: y ~ ..."``
+    (see :func:`_formula_text`); a model that takes a single formula, such as
+    ``quantile_boost``, needs only the ``mu`` part.
+    """
+    import re
+
+    if isinstance(formula, dict):
+        return str(formula.get("mu", next(iter(formula.values()))))
+    text = str(formula)
+    parts = re.split(r";\s*(?=[A-Za-z_]\w*:\s)", text)
+    if len(parts) > 1 or re.match(r"[A-Za-z_]\w*:\s", text):
+        named = {}
+        for part in parts:
+            name, _, value = part.partition(":")
+            named[name.strip()] = value.strip()
+        return named.get("mu", next(iter(named.values())))
+    return text
+
+
 def _row_count(data: Any) -> int:
     if isinstance(data, dict):
         return len(next(iter(data.values()))) if data else 0
@@ -985,11 +1007,7 @@ def fit(
     elif uncertainty == "quantile":
         from mboostrs.quantile import quantile_boost
 
-        q_formula = (
-            final_formula["mu"]
-            if isinstance(final_formula, dict) and "mu" in final_formula
-            else str(final_formula)
-        )
+        q_formula = _mean_formula_text(final_formula)
         quantile_val = quantile_boost(
             q_formula,
             data,

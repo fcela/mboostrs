@@ -51,12 +51,12 @@ SECTIONS: list[tuple[str, str, Any]] = [
                 "additive predictor. Arguments after `*` in a signature are "
                 "keyword-only.",
      lambda name, obj: name in ("fit", "glmboost", "gamboost", "glmboostLSS",
-                                "gamboostLSS", "gam", "gamlss")),
+                                "gamboostLSS", "gam", "gamlss", "quantile_boost")),
     ("Control", "Set the maximum iterations and update step length.",
      lambda name, obj: name in ("boost_control", "BoostControl")),
     ("Fitted models", "Fitted-model classes and stopping budgets.",
      lambda name, obj: name in ("Fit", "GLMBoostModel", "GAMBoostModel",
-                                "LSSModel", "StoppingBudget")),
+                                "LSSModel", "MultiQuantileModel", "StoppingBudget")),
     ("Families", "Each family defines the loss and response encoding used by "
                  "the fit. The *Python fit* and *R fit* columns give the evidence "
                  "the capability manifest (`mb.family_capabilities()`) records for "
@@ -108,6 +108,7 @@ SECTIONS: list[tuple[str, str, Any]] = [
          "same_family_gap", "SameFamilyGap",
          "worm_data", "conformal_interval", "ConformalInterval",
          "ConformalReliabilityWarning",
+         "adaptive_conformal_stream", "AdaptiveConformalStream",
          "rearrange_quantiles", "RearrangedQuantiles",
          "heteroscedasticity", "interval_metrics", "evaluate_distribution",
          "cluster_residual_check", "time_residual_check", "influence_check",
@@ -160,7 +161,7 @@ SECTIONS: list[tuple[str, str, Any]] = [
     ("Persistence and reporting", "Save fitted models, inspect recorded decisions, and report predictions.",
      lambda name, obj: name in ("report", "DecisionTrail", "reproduce", "ReproductionResult",
                                 "save_model", "load_model", "dump_result_json", "load_result_json", "ExecutionReport",
-                                "PathRow", "build_info", "provenance", "llm_describe",
+                                "PathRow", "build_info", "provenance", "llm_describe", "digest",
                                 "llm_explain_prompt")),
     ("Capabilities", "List supported operations and the tests used to validate them.",
      lambda name, obj: name.endswith("capabilities")),
@@ -417,6 +418,13 @@ EXAMPLES: dict[str, str] = {
                   'fit.unavailable_operations()',
     "conformal_interval": 'interval = mb.conformal_interval(fit, level=0.9)\n'
                           'interval.lower[:3]',
+    "quantile_boost": 'mq = mb.quantile_boost("y ~ bbs(x1) + bbs(x2)", df, quantiles=(0.1, 0.5, 0.9))\n'
+                      'mq.predict(new_df).predictions',
+    "MultiQuantileModel": 'mq.optimal_mstop, mq.predict_interval(new_df, level=0.8)',
+    "adaptive_conformal_stream": 'stream = mb.adaptive_conformal_stream(predicted, observed, half_width=1.0, level=0.9)\n'
+                                 'stream.coverage, stream.lower[:3]',
+    "AdaptiveConformalStream": 'stream.alpha_path[-5:], stream.multipliers[-5:]',
+    "digest": 'print(mb.digest(fit))',
     "rearrange_quantiles": 'r = mb.rearrange_quantiles([fit_q10, fit_q50, fit_q90], rows)\n'
                            'r.crossing_share, r.predictions',
     "RearrangedQuantiles": 'r = mb.rearrange_quantiles([fit_q10, fit_q50, fit_q90], rows)\n'

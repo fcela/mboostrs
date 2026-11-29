@@ -17,11 +17,14 @@ from mboostrs.learners import Bbs, Bkernel
 
 
 def test_top_level_namespace_does_not_leak_implementation_modules():
-    """Only the intentionally exported ``datasets`` and ``plot`` modules live
-    on the package; the flat API exposes names from the other modules."""
-    assert hasattr(mb, "datasets")
-    assert hasattr(mb, "plot")
-    for name in ("compare", "conformal", "cvrisk", "diagnostics", "serialize"):
+    """Only intentionally exported modules live on the package: ``datasets``,
+    ``plot``, and since 0.2.5 the topic namespaces ``causal``, ``conformal``,
+    ``diagnostics``, ``families``, ``learners`` and ``quantile``. Other
+    implementation modules stay off it."""
+    for name in ("datasets", "plot", "causal", "conformal", "diagnostics", "families",
+                 "learners", "quantile"):
+        assert hasattr(mb, name)
+    for name in ("build", "compare", "cvrisk", "explain", "serialize"):
         assert not hasattr(mb, name)
 
 

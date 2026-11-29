@@ -48,7 +48,7 @@ OUTPUT = ROOT / "docs" / "book" / "appendix" / "r_reference.ipynb"
 #: either the grouping or the export needs a decision -- not a place to leave
 #: things.
 GROUPS = (
-    ("Fitting", (r"^(glm|gam)boost(LSS)?$", r"^boost_control$")),
+    ("Fitting", (r"^(glm|gam)boost(LSS)?$", r"^boost_control$", r"^quantile_boost$")),
     ("Families", (r"^[A-Z][A-Za-z0-9]*LSS$", r"^(Gaussian|Binomial|Poisson|Laplace|Huber|"
                   r"Quantile|Expectile|AdaExp|NBinomial|Hurdle|PropOdds|CoxPH|"
                   r"Weibull|Loglog|Lognormal|Multinomial|GammaReg|GaussReg|"
@@ -61,7 +61,7 @@ GROUPS = (
     ("Reading a fit", (r"^(coef|predict|fitted|residuals|risk|selected|"
                        r"varimp|summary|logLik|AIC|confint|extract|"
                        r"model_weights|nuisance|size|hatvalues|partial_effects|"
-                       r"path_frame|execution_report|deviance_increment)",
+                       r"path_frame|execution_report|deviance_increment|digest)",
                        r"^coefAll", r"^coef_path")),
     ("Distributional predictions", (r"^lss_", r"^(centiles|PI|predint)$",
                                     r"^make_grid_lss$")),

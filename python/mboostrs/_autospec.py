@@ -1212,6 +1212,11 @@ _FAMILY_DECISION_SES = 2.0
 #: "line_search" when a fixed-step fit of the specification diverges.
 _STEP = contextvars.ContextVar("autospec_step", default="fixed")
 
+#: True while `autospec(step=None)` runs, i.e. the caller did not choose the
+#: step rule. The fast search then compares the fixed step with the line
+#: search for a binary response and keeps the one with lower CV risk.
+_STEP_DEFAULTED = contextvars.ContextVar("autospec_step_defaulted", default=False)
+
 #: The per-row log-exposure offset every probe fit carries, for a call that
 #: declared `exposure=`. `autospec` sets it on the complete rows; None means
 #: the response is not a rate.
