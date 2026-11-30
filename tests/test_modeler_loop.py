@@ -339,20 +339,34 @@ def test_the_search_fits_with_the_step_rule_autospec_measured():
     assert _steps(result, "final")[0]["step_rule"] == "line_search"
 
 
-def test_a_shared_distributional_formula_gives_each_parameter_its_right_hand_side():
-    # autospec proposes GammaLSS with one formula, which gamboostLSS reads as
-    # the same right-hand side for every parameter.
+def test_a_shared_distributional_formula_gives_each_parameter_its_right_hand_side(monkeypatch):
+    # autospec can propose a distributional family with one formula (GammaLSS
+    # on the gamma scenario of the agent-search benchmark), which gamboostLSS
+    # reads as the same right-hand side for every parameter. The proposal's
+    # family is fixed here so the case does not depend on autospec's choice.
+    import dataclasses
+
+    import mboostrs.modeler as modeler
     from benches import bench_agent_search as search
 
+    real = modeler.autospec
+
+    def shared_gamma(*args, **kwargs):
+        rec = real(*args, **kwargs)
+        return dataclasses.replace(rec, family=mb.GammaLSS(stabilization="L2"),
+                                   formula=str(rec.formula))
+
+    monkeypatch.setattr(modeler, "autospec", shared_gamma)
     scenario = search.SCENARIOS["gamma"]
     frame, _, _ = scenario.build(np.random.default_rng(search.TRAIN_SEED), scenario.n,
                                  np.random.default_rng(search.TRAIN_SEED + 1000))
-    result = modeler_loop(frame, budget=search.BUDGET, max_rounds=2)
+    result = modeler_loop(frame, family=mb.GammaReg(), budget=search.BUDGET, max_rounds=2)
     proposal = _steps(result, "autospec")[0]
     assert proposal["family"] == "GammaLSS" and isinstance(proposal["formula"], str)
     check = _steps(result, "scale-check")[0]
     assert check["proposed"]["sigma"] == proposal["formula"].split("~", 1)[1].strip()
     assert type(result.model).__name__ == "LSSModel"
+
 
 
 def test_a_real_scale_effect_is_adopted_after_the_mean_search():

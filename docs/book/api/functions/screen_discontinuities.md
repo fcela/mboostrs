@@ -140,4 +140,4 @@ A diagonal jump that no single-column step can express:
 (True, ('s0', 's1'))
 ```
 
-Source: [`python/mboostrs/terms.py` lines 1079-1515](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1079-L1515)
+Source: [`python/mboostrs/terms.py` lines 1136-1572](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1136-L1572)

@@ -77,7 +77,7 @@ from mboostrs.cvrisk import cv_weights
 from mboostrs.families import Binomial, GammaReg, Gaussian, Multinomial, Poisson, PropOdds
 from mboostrs.folds import grouped_folds, rolling_folds
 from mboostrs.formula import parse_gamboost_formula
-from mboostrs.terms import CATEGORICAL_MAX_LEVELS, count_like, label_evidence
+from mboostrs.terms import CATEGORICAL_MAX_LEVELS, count_reading, label_evidence
 
 #: Doublings of the mstop grid a probe may make: 200 doubled 6 times passes
 #: the 10,000-step cap.
@@ -4126,8 +4126,9 @@ def _term_for(column, df, smooth, response_values=None):
     # A whole-number column that reads as a count is a measurement, not a
     # set of labels: `brandom` has no coefficient for a count the fit never
     # saw, so `predict()` raises on one (issue #313). The same rule
-    # `classify_columns` applies decides first.
-    if count_like(column, levels) is not None:
+    # `classify_columns` applies decides first, consulting the response when
+    # the values are too many to read as levels by their count alone.
+    if count_reading(column, levels, response_values) is not None:
         if levels <= 4:
             return f"bols({quote_name(name)})"
         return f"bbs({quote_name(name)}, df={min(df, levels - 1)})"
