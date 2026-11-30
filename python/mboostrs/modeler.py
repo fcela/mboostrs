@@ -15,10 +15,12 @@ other terms are never selected and their removal costs nothing.
 
 A distributional proposal (``GaussianLSS`` and the other LSS families) gives
 each parameter its own formula. The search edits the location formula
-(``mu``) and holds the others fixed. After the last round, the scale model is
-scored once more against a constant scale and replaced by it unless it is
-better by two paired standard errors: autospec chose it for the proposal's
-mean, and structure that mean lacked shows up as uneven spread. The result's
+(``mu``) with the other parameters constant. After the last round, the
+proposal's scale model is fitted with the searched mean and adopted if it
+beats the constant scale by two paired standard errors. autospec chose it for
+the proposal's mean, and mean structure that the proposal lacks shows up as
+uneven spread; fitted jointly during the search, a scale model that overfits
+would also stop the shared step count early. The result's
 ``parameters`` holds the other parameters' right-hand sides and ``formula``
 the full mapping. Run with ``judgment=None`` it is fully
 deterministic and makes no network request; it is the documented search
@@ -952,8 +954,13 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
     # tuned with the line search can overflow under a fixed step of that size.
     step = getattr(rec.control, "step", "fixed") if rec.control is not None else "fixed"
     # A distributional proposal gives each parameter its own formula. The
-    # search edits the location's (the first parameter's) and holds the
-    # others fixed until the scale check after the last round.
+    # search edits the location's (the first parameter's) with the other
+    # parameters constant, and the proposal's scale model is scored against
+    # the constant scale after the last round. autospec chose that scale
+    # model for the proposal's mean, where mean structure the proposal lacks
+    # shows up as uneven spread; and fitted jointly with the mean, a scale
+    # model that overfits stops the shared step count early, so the mean's
+    # candidates would be scored at a step count too small for them.
     parameters = None
     if isinstance(rec.formula, Mapping):
         location, *others = tuple(family.param_names)
@@ -967,6 +974,9 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
             # the same right-hand side, as a single-formula gamboostLSS does.
             location, *others = tuple(family.param_names)
             parameters = {name: spec for name in others}
+    proposed_scale = parameters
+    if parameters is not None:
+        parameters = {name: "1" for name in parameters}
     if base_locks:
         absent = [c for c in base_locks if c not in _columns_of(spec)]
         if absent:
@@ -1155,24 +1165,23 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
               spec=spec, comparison_id=comparison_id)
         candidates = {}
 
-    if parameters is not None and any(part != "1" for part in parameters.values()):
-        # The proposal's scale model was chosen for the proposal's mean. Once
-        # the mean is searched, structure the proposal lacked no longer shows
-        # as uneven spread, so the scale model is scored again against a
-        # constant scale and kept only if it still earns its terms.
+    if proposed_scale is not None and proposed_scale != parameters:
+        # The proposal's scale model, on the searched mean, must beat the
+        # constant scale by two paired SE, the rule for any added term.
         if tuned_for != (spec, parameters):
             tuning, tuned_for = tune()
-        constant = {location: spec, **{name: "1" for name in parameters}}
-        compared = action_session.run("compare", candidates={"constant scale": constant})
+        scaled = {location: spec, **proposed_scale}
+        compared = action_session.run("compare", candidates={"proposed scale": scaled})
         row = compared.value[1]
         fits += compared.value[-1]["cumulative fit count"]
-        keep_scale = not (row["change"] <= 0 or row["change"] < 2 * row["change se"])
-        t.log("scale-check", parameters=parameters, delta=round(row["change"], 5),
-              se=round(row["change se"], 5), kept=keep_scale,
-              rule="the constant scale is adopted unless it is worse by two paired SE")
-        if not keep_scale:
+        adopt_scale = row["change"] < -2 * row["change se"]
+        t.log("scale-check", proposed=proposed_scale, delta=round(row["change"], 5),
+              se=round(row["change se"], 5), adopted=adopt_scale,
+              rule="the proposed scale model is adopted if it beats the constant "
+                   "scale by two paired SE")
+        if adopt_scale:
             action_session.run("adopt", comparison_id=compared.evidence_id,
-                               candidate="constant scale", simplification_se=2.0)
+                               candidate="proposed scale")
             parameters = dict(action_session.parameters)
     if tuned_for != (spec, parameters):
         tuning, tuned_for = tune()

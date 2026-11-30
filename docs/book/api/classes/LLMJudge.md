@@ -36,7 +36,7 @@ so a run's judgments are auditable without retaining their text
 usage, so the last request can exceed it. Missing usage prevents another
 request when a token budget is set; it is never treated as zero cost.
 
-Source: [`python/mboostrs/modeler.py` lines 382-497](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L382-L497)
+Source: [`python/mboostrs/modeler.py` lines 384-499](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L384-L499)
 
 ## Members
 
@@ -55,4 +55,4 @@ LLMJudge.tokens_used
 
 Provider-reported tokens, or None when usage is unavailable.
 
-Source: [`python/mboostrs/modeler.py` lines 416-425](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L416-L425)
+Source: [`python/mboostrs/modeler.py` lines 418-427](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L418-L427)
