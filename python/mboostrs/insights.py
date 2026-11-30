@@ -179,8 +179,8 @@ def _coordinate_surface_finding(data, response, columns, family, mstop, seed):
     def with_pair(term):
         return f"{quote_response(response)} ~ " + " + ".join(rest + [term])
 
-    stump_term = f"btree({quote_name(x)}, {quote_name(y)})"
-    deep_term = f"btree({quote_name(x)}, {quote_name(y)}, maxdepth=3)"
+    stump_term = f"btree({quote_name(x)}, {quote_name(y)}, preset='classic')"
+    deep_term = f"btree({quote_name(x)}, {quote_name(y)}, maxdepth=3, preset='classic')"
     surface_term = f"bspatial({quote_name(x)}, {quote_name(y)}, df=6.0)"
     candidates = {"bspatial": with_pair(surface_term),
                   "btree": with_pair(stump_term),

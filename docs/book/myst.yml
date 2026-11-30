@@ -17,6 +17,7 @@ version: 1
 project:
   id: mboostrs-book
   title: "mboostrs — component-wise gradient boosting in Rust"
+  subtitle: "Version 0.2.11"
   description: >-
     Three-layer documentation for mboostrs: usage tutorials, a methodological
     review, and implementation details.
@@ -76,6 +77,7 @@ project:
         - file: methodology/functional_gradient_boosting.ipynb
         - file: methodology/worked_example.ipynb
         - file: methodology/base_learners.ipynb
+        - file: methodology/tree_learners.ipynb
         - file: methodology/penalties_df.ipynb
         - file: methodology/penalized_reml.ipynb
         - file: methodology/families.ipynb
@@ -141,8 +143,7 @@ project:
         - file: cases/shape_constraint_and_variable_selection.ipynb
         - file: cases/deposit_elasticity.ipynb
         - file: cases/deposit_saturation.ipynb
-        - file: cases/fdic_preexplore_reason.ipynb
-        - file: cases/fdic_distill_unfold.ipynb
+        - file: cases/fdic_deposit_passthrough.ipynb
         - file: cases/desk_ops_exceptions.ipynb
         - file: cases/cz_inequality.ipynb
         - file: cases/cz_known_variance.ipynb
@@ -195,6 +196,7 @@ project:
         - title: "Headline competitive benchmarks"
           children:
             - file: benchmarks/heldout_competition.ipynb
+            - file: benchmarks/fresh_heldout.ipynb
             - file: benchmarks/distributional_shootout.ipynb
             - file: benchmarks/competitive_shootout.ipynb
             - file: benchmarks/competitive_refresh.ipynb
@@ -281,5 +283,5 @@ site:
   template: ./book-theme
   options:
     url: https://fcela.github.io/mboostrs
-    logo_text: "mboostrs"
+    logo_text: "mboostrs 0.2.11"
     style: custom.css

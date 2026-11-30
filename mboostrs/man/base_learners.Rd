@@ -59,11 +59,30 @@ formula spelling is otherwise the same.
     two predictors, with the additive Kronecker penalty. Its penalty null space
     has dimension \code{differences^2}, so \code{df} must be at least 4 at the
     defaults.}
-  \item{\code{btree(x, maxdepth = 1, selection = "ctree", split_method = c("exact", "histogram"), lambda_leaf = 0, colsample = 1)}}{
-    Decision stump or shallow interaction tree over one or more predictors,
-    supporting exact or 256-bin histogram split scanning, L2 leaf shrinkage
-    (\code{lambda_leaf}), and deterministic per-step column subsampling
-    (\code{colsample}, \code{colsample_seed}).}
+  \item{\code{btree(x, ..., maxdepth = 6, grow = "symmetric", subsample = 0.8, random_strength = 0.5, lambda_leaf = 3, preset = "default")}}{
+    Regression tree over one or more predictors. The defaults grow a
+    symmetric (oblivious) tree: every node of a level splits on the same
+    column and cut, chosen by the squared-error gain summed over the level,
+    at 256-bin histogram split points, so a depth-6 tree is 6 splits and 64
+    leaves. Each boosting step grows its tree on a random 80\% of the rows
+    (\code{subsample}) and multiplies each candidate split's gain by
+    \code{exp(random_strength * z)}, \code{z} standard normal, both drawn
+    from \code{random_seed}; leaves are shrunk by the L2 penalty
+    \code{lambda_leaf}. These settings measured best on 95 development tables
+    (see the book's tree-learner chapter). \code{grow = "depthwise"} lets
+    each node choose its own split; \code{selection = "ctree"} or
+    \code{split_method = "exact"} implies it. \code{preset = "mboost"} is
+    mboost's \code{btree} (a \code{ctree} stump: \code{maxdepth = 1},
+    \code{selection = "ctree"}, \code{split_method = "exact"},
+    \code{minbucket = 4}, \code{lambda_leaf = 0}, \code{subsample = 1},
+    \code{random_strength = 0}, \code{grow = "depthwise"}), and
+    \code{preset = "classic"} the same stump with squared-error selection;
+    arguments given explicitly override the preset. Also takes
+    \code{minbucket}, \code{minsplit}, \code{colsample} and
+    \code{colsample_seed} (per-step column subsampling) and
+    \code{newton_leaf}. With \code{subsample < 1} the hat matrix, and so
+    AIC, is unavailable, because each step averages over a random subset of
+    rows the fitted model does not record.}
   \item{\code{bkernel(x, bandwidth = 1)}}{Kernel ridge effect built from a
     dense kernel matrix. Upstream \code{mboost::bkernel} constructs its kernel
     from genotype data for pathway and GWAS analysis; this learner does not

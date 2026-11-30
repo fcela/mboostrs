@@ -428,7 +428,7 @@ def quantile_boost(
             cols_str = ", ".join(quote_name(c) for c in pred_cols[:24])
             formula = (
                 f"{formula} + btree({cols_str}, maxdepth={depth}, minbucket={minb}, "
-                f"selection=sse{split_opt}, lambda_leaf={float(lambda_leaf):g})"
+                f"selection=sse{split_opt}, lambda_leaf={float(lambda_leaf):g}, preset='classic')"
             )
     imputed = _model_imputed
     if na_action == "impute":

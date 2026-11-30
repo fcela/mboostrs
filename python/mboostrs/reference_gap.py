@@ -968,7 +968,7 @@ def reference_gap(formula_or_model, data, *, family=None, folds=5, fold_scheme=N
         lag_used = list(lag_names)
     used_columns = [*covariates, *extra_columns, *lag_used]
     reference_formula = (f"{quote_response(response)} ~ btree({', '.join(quote_name(_c) for _c in used_columns)}, "
-                         f"maxdepth={int(maxdepth)}, selection=sse)")
+                         f"maxdepth={int(maxdepth)}, selection=sse, preset='classic')")
     floor = _risk_floor(family, frame, response)
 
     _check_budget(started, time_budget, "specification scan", completed)

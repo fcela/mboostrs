@@ -258,7 +258,7 @@ def _rug(x_values, panel_height):
     return alt.Chart(pl.DataFrame({"x": values})).mark_tick(
         color="#a8a8a8", thickness=1, size=7, opacity=0.85,
     ).encode(
-        x=alt.X("x:Q"),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False)),
         # Pixel position, so the ticks do not travel through the shared y scale.
         y=alt.value(panel_height - 3),
     )
@@ -333,7 +333,7 @@ def _sparse_layer(x_values, line_x):
     return alt.Chart(bands).mark_rect(
         opacity=0.10, color="#b07aa1",
     ).encode(
-        x=alt.X("start:Q"), x2=alt.X2("end:Q"),
+        x=alt.X("start:Q", scale=alt.Scale(zero=False)), x2=alt.X2("end:Q"),
         tooltip=[alt.Tooltip("start:Q", format=".4g", title="sparse from"),
                  alt.Tooltip("end:Q", format=".4g", title="to")],
     )
@@ -587,7 +587,7 @@ def _build_partial_chart(line_df, point_df, rug_x, title, single=False, y_title=
     points = alt.Chart(point_df).mark_circle(
         opacity=0.13, size=11, color="#8a6a8a"
     ).encode(
-        x=alt.X("x:Q"),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False)),
         y=alt.Y("y:Q"),
         tooltip=[alt.Tooltip("x:Q", format=".4f"),
                  alt.Tooltip("y:Q", format=".4f")],
@@ -603,7 +603,7 @@ def _build_partial_chart(line_df, point_df, rug_x, title, single=False, y_title=
     line = alt.Chart(line_df).mark_line(
         strokeWidth=2.0, color="#4e79a7"
     ).encode(
-        x=alt.X("x:Q", title=title if single else ""),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False), title=title if single else ""),
         y=alt.Y("y:Q", title=y_title),
         tooltip=[alt.Tooltip("x:Q", format=".4f"),
                  alt.Tooltip("y:Q", format=".4f")],
@@ -937,7 +937,7 @@ def plot_residuals(model, type="response", parameter=None):
     df = pl.DataFrame({"fitted": yhat, "residual": resid})
 
     points = alt.Chart(df).mark_circle(opacity=0.35, size=24).encode(
-        x=alt.X("fitted:Q", title="Fitted values"),
+        x=alt.X("fitted:Q", scale=alt.Scale(zero=False), title="Fitted values"),
         y=alt.Y("residual:Q", title="Residuals" if type != "pearson" else "Pearson residuals"),
         tooltip=[alt.Tooltip("fitted:Q", format=".4f"),
                  alt.Tooltip("residual:Q", format=".4f")],
@@ -1123,7 +1123,7 @@ def plot_evaluation_residuals(result):
         raise TypeError("result must be an EvaluationResult")
     frame = pl.DataFrame(result.residual_frame(output="records"))
     points = alt.Chart(frame).mark_circle(opacity=.35, size=24).encode(
-        x=alt.X("prediction:Q", title="Held-out response prediction"),
+        x=alt.X("prediction:Q", scale=alt.Scale(zero=False), title="Held-out response prediction"),
         y=alt.Y("residual:Q", title="Observed − predicted"),
         color=alt.Color("fold:N", title="Fold"),
         tooltip=["record_id:N", "fold:N",
@@ -1317,7 +1317,7 @@ def plot_distribution_evaluation(result):
 
     log_score = alt.Chart(rows).mark_circle(opacity=.35, size=20).encode(
         x=alt.X("row:Q", title="Evaluation row"),
-        y=alt.Y("negative_log_score:Q", title="Negative log score"),
+        y=alt.Y("negative_log_score:Q", scale=alt.Scale(zero=False), title="Negative log score"),
         tooltip=["row:Q", alt.Tooltip("observed:Q", format=".4g"),
                  alt.Tooltip("negative_log_score:Q", format=".4g")],
     ).properties(title="Row predictive log score", width=WIDTH // 3,
@@ -1379,7 +1379,7 @@ def plot_marginal_effect(result):
         row["variable_value"] = (row["lower_value"] + row["upper_value"]) / 2
     frame = pl.DataFrame(rows)
     points = alt.Chart(frame).mark_circle(opacity=.35, size=24).encode(
-        x=alt.X("variable_value:Q", title=result.variable),
+        x=alt.X("variable_value:Q", scale=alt.Scale(zero=False), title=result.variable),
         y=alt.Y("marginal_effect:Q",
                 title=f"Derivative of {result.scale}-scale prediction"),
         tooltip=["record_id:N", alt.Tooltip("variable_value:Q", format=".4g"),
@@ -1401,7 +1401,7 @@ def plot_accumulated_local_effect(result):
         raise TypeError("result must be an ALE1DResult")
     frame = pl.DataFrame(result.to_frame(output="records"))
     line = alt.Chart(frame).mark_line(color=PALETTE[0], strokeWidth=2).encode(
-        x=alt.X("grid:Q", title=result.variable),
+        x=alt.X("grid:Q", scale=alt.Scale(zero=False), title=result.variable),
         y=alt.Y("effect:Q", title=f"ALE on {result.scale} scale"),
     )
     points = alt.Chart(frame).mark_circle(color=PALETTE[0], opacity=.85).encode(
@@ -1430,6 +1430,15 @@ def plot_prediction_profile(result, *, max_ice=50):
         raise TypeError("result must be a PredictionProfileResult")
     max_ice = check_int_at_least("max_ice", max_ice, 0, allow_none=False)
     average_frame = pl.DataFrame(result.to_frame(output="records"))
+    # A numeric grid gets a continuous axis that does not stretch to zero; a
+    # categorical grid keeps Altair's own encoding.
+    numeric_grid = average_frame["grid"].dtype.is_numeric()
+
+    def grid_x():
+        if numeric_grid:
+            return alt.X("grid:Q", scale=alt.Scale(zero=False), title=result.variable)
+        return alt.X("grid", title=result.variable)
+
     layers = []
     if result.ice is not None and max_ice > 0:
         ids = result.observation_ids[:max_ice]
@@ -1439,16 +1448,16 @@ def plot_prediction_profile(result, *, max_ice=50):
         ice = alt.Chart(pl.DataFrame(records)).mark_line(
             color="#a8a8a8", opacity=.18, strokeWidth=1,
         ).encode(
-            x=alt.X("grid", title=result.variable),
-            y=alt.Y("prediction:Q", title=f"Prediction ({result.scale})"),
+            x=grid_x(),
+            y=alt.Y("prediction:Q", scale=alt.Scale(zero=False), title=f"Prediction ({result.scale})"),
             detail="record_id:N",
         )
         layers.append(ice)
     average = alt.Chart(average_frame).mark_line(
         color=PALETTE[0], strokeWidth=2.5,
     ).encode(
-        x=alt.X("grid", title=result.variable),
-        y=alt.Y("average_prediction:Q", title=f"Prediction ({result.scale})"),
+        x=grid_x(),
+        y=alt.Y("average_prediction:Q", scale=alt.Scale(zero=False), title=f"Prediction ({result.scale})"),
         tooltip=["grid", alt.Tooltip("average_prediction:Q", format=".4g")],
     )
     layers.append(average)
@@ -1721,7 +1730,7 @@ def _plot_confint_gam(model, parm, level, n_points, B, seed, interval=None):
             x="x:Q", y="lower:Q", y2="upper:Q",
         )
         line = alt.Chart(df).mark_line(strokeWidth=1.8, color="#4e79a7").encode(
-            x=alt.X("x:Q", title=name),
+            x=alt.X("x:Q", scale=alt.Scale(zero=False), title=name),
             y=alt.Y("y:Q", title=effect_axis_title(model)),
             tooltip=[alt.Tooltip("x:Q", format=".4f"),
                      alt.Tooltip("y:Q", format=".4f")],
@@ -2110,11 +2119,11 @@ def _plot_lss_gam(model, k, p):
         df = pl.DataFrame({"index": np.arange(len(eta)), "eta": eta})
         return alt.Chart(df).mark_circle(opacity=0.3, size=12).encode(
             x=alt.X("index:Q", title="Observation"),
-            y=alt.Y("eta:Q", title="Linear predictor"),
+            y=alt.Y("eta:Q", scale=alt.Scale(zero=False), title="Linear predictor"),
         ).properties(width=WIDTH, height=HEIGHT)
 
     line = alt.Chart(df).mark_line(strokeWidth=1.5).encode(
-        x=alt.X("x:Q", title=""),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False), title=""),
         y=alt.Y("y:Q", title="Partial effect"),
         color=alt.Color("predictor:N", title="Predictor"),
         tooltip=[alt.Tooltip("x:Q", format=".4f"),
@@ -2133,7 +2142,7 @@ def _plot_lss_linear(model, k, p):
         df = pl.DataFrame({"index": np.arange(len(eta)), "eta": eta})
         return alt.Chart(df).mark_circle(opacity=0.3, size=12).encode(
             x=alt.X("index:Q", title="Observation"),
-            y=alt.Y("eta:Q", title="Linear predictor"),
+            y=alt.Y("eta:Q", scale=alt.Scale(zero=False), title="Linear predictor"),
         ).properties(width=WIDTH, height=HEIGHT)
 
     # Accumulate per-predictor coefficients across boosting steps
@@ -2159,7 +2168,7 @@ def _plot_lss_linear(model, k, p):
     df = pl.DataFrame(rows)
 
     line = alt.Chart(df).mark_line(strokeWidth=1.5).encode(
-        x=alt.X("x:Q", title=""),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False), title=""),
         y=alt.Y("y:Q", title="Partial effect"),
         color=alt.Color("predictor:N", title="Predictor"),
         tooltip=[alt.Tooltip("x:Q", format=".4f"),
@@ -2188,7 +2197,7 @@ def _plot_lss_bbs(model, k, p, n_points):
         df = pl.DataFrame({"index": np.arange(len(eta)), "eta": eta})
         return alt.Chart(df).mark_circle(opacity=0.3, size=12).encode(
             x=alt.X("index:Q", title="Observation"),
-            y=alt.Y("eta:Q", title="Linear predictor"),
+            y=alt.Y("eta:Q", scale=alt.Scale(zero=False), title="Linear predictor"),
         ).properties(width=WIDTH, height=HEIGHT)
 
     selected = p["selected"]
@@ -2247,7 +2256,7 @@ def _plot_lss_bbs(model, k, p, n_points):
     df = pl.DataFrame(rows)
 
     line = alt.Chart(df).mark_line(strokeWidth=1.5).encode(
-        x=alt.X("x:Q", title=""),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False), title=""),
         y=alt.Y("y:Q", title="Smooth effect"),
         color=alt.Color("variable:N", title="Variable"),
         tooltip=[alt.Tooltip("x:Q", format=".4f"),
@@ -2369,7 +2378,7 @@ def plot_distribution_density(model, newdata=None, mstop=None, grid=None,
     kind = "mass" if "mass" in kinds else "density"
     curve_frame = frame.filter(pl.col("kind") == kind)
     line = alt.Chart(curve_frame).mark_line(strokeWidth=2, point=kind == "mass").encode(
-        x=alt.X("x:Q", title="Response"),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False), title="Response"),
         y=alt.Y("value:Q", title="Probability mass" if kind == "mass" else "Density",
                 scale=alt.Scale(zero=True)),
         color=alt.Color("series:N", title=None,
@@ -2450,7 +2459,7 @@ def plot_centile_fan(model, xvar, probs=(0.025, 0.1, 0.25, 0.5, 0.75, 0.9, 0.975
         median = alt.Chart(panel_frame).mark_line(
             color=PALETTE[0], strokeWidth=2
         ).encode(
-            x=alt.X("x:Q", title=str(xvar)),
+            x=alt.X("x:Q", scale=alt.Scale(zero=False), title=str(xvar)),
             y=alt.Y(f"{median_column}:Q", title="Response",
                     scale=alt.Scale(zero=False)),
         )
@@ -2489,7 +2498,7 @@ def plot_deviance_profile(model, xvar=None, bins=10, newdata=None, mstop=None,
     ))
     variable = "Observation order" if xvar is None else str(xvar)
     line = alt.Chart(frame).mark_line(point=True, color=PALETTE[0], strokeWidth=2).encode(
-        x=alt.X("x_mid:Q", title=variable),
+        x=alt.X("x_mid:Q", scale=alt.Scale(zero=False), title=variable),
         y=alt.Y("mean_deviance:Q", title="Mean joint deviance",
                 scale=alt.Scale(zero=False)),
         tooltip=[alt.Tooltip("interval:Q", title="Bin"),
@@ -2564,7 +2573,7 @@ def plot_multinomial(model):
     df = pl.DataFrame(rows)
 
     return alt.Chart(df).mark_line(strokeWidth=1.5).encode(
-        x=alt.X("x:Q", title="x" if x_data is not None else "Observation (sorted)"),
+        x=alt.X("x:Q", scale=alt.Scale(zero=False), title="x" if x_data is not None else "Observation (sorted)"),
         y=alt.Y("prob:Q", title="P(class | x)"),
         color=alt.Color("class:N", title="Class"),
         tooltip=[alt.Tooltip("x:Q", format=".4f"),
@@ -2972,7 +2981,7 @@ def plot_diagnostics(model):
     fx_df = pl.DataFrame({"index": np.arange(len(fx)), "fitted": fx})
     fx_chart = alt.Chart(fx_df).mark_circle(opacity=0.3, size=16).encode(
         x=alt.X("index:Q", title="Observation index"),
-        y=alt.Y("fitted:Q", title="Fitted value"),
+        y=alt.Y("fitted:Q", scale=alt.Scale(zero=False), title="Fitted value"),
         tooltip=[alt.Tooltip("index:Q", format="d"),
                  alt.Tooltip("fitted:Q", format=".4f")],
     ).properties(title="Fitted values", width=WIDTH // 2, height=HEIGHT // 2).interactive()

@@ -1300,7 +1300,7 @@ def encode_factors(formula: str, data, *, factor_bols: bool = False) -> Transfor
                     continue
                 seen.add(column)
                 steps.append(_Step(name=column, kind="factor", sources=(column,),
-                                   expression=f"btree({quote_name(column)})",
+                                   expression=f"btree({quote_name(column)}, preset='classic')",
                                    params=(_levels(data, column),)))
             continue
         match = _TERM_LEARNER_RE.match(term)

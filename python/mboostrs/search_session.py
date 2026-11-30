@@ -493,7 +493,7 @@ class SearchSession:
             if not step:
                 continue
             term = (f"bols({quote_name(slope)}, by={quote_name(threshold)})" if distinct <= 2 else
-                    f"btree({quote_name(threshold)}, by={quote_name(slope)}, maxdepth=1)")
+                    f"btree({quote_name(threshold)}, by={quote_name(slope)}, maxdepth=1, preset='classic')")
             return {"thresholded_sibling_suggested": True,
                     "threshold_column": threshold, "sibling_term": term,
                     "next_action": "transform_candidates"}
@@ -1099,7 +1099,7 @@ class SearchSession:
                 if reason is not None:
                     barred[f"{threshold} x {slope}"] = reason
                     continue
-                term = f"btree({quote_name(threshold)}, by={quote_name(slope)}, maxdepth=1)"
+                term = f"btree({quote_name(threshold)}, by={quote_name(slope)}, maxdepth=1, preset='classic')"
                 rhs = f"{self.spec} + {term}" if self.spec else term
                 leads.append({"kind": "single_cutpoint_interaction",
                               "column": threshold, "partner": slope,
@@ -1263,7 +1263,7 @@ class SearchSession:
                         lead = {"kind": "hinge_term", "column": name,
                                 "cutpoint": entry["cutpoint"]}
                     else:
-                        term = f"btree({quote_name(name)}, maxdepth=1)"
+                        term = f"btree({quote_name(name)}, maxdepth=1, preset='classic')"
                         lead = {"kind": "cutpoint_indicator", "column": name,
                                 "cutpoint": entry["cutpoint"]}
                     lead.update({"term": term,
@@ -1296,7 +1296,8 @@ class SearchSession:
                         continue
                     product = slope * _centered(indicator["values"])
                     r2 = candidate_r2(product)
-                    term = f"btree({quote_name(threshold_name)}, by=log1p({quote_name(slope_name)}), maxdepth=1)"
+                    term = (f"btree({quote_name(threshold_name)}, by=log1p({quote_name(slope_name)}), "
+                            "maxdepth=1, preset='classic')")
                     leads.append({"kind": "basis_interaction",
                                   "slope_column": slope_name, "slope_transform": "log1p",
                                   "threshold_column": threshold_name,

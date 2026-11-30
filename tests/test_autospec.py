@@ -180,7 +180,7 @@ def test_btree_smooth():
     rng = np.random.default_rng(1)
     data = {"y": rng.normal(size=N), "x": rng.normal(size=N)}
     formula, from_terms, family, _ = mb.autospec(data, "y", smooth="btree")
-    assert formula == "y ~ btree(x)"
+    assert formula == "y ~ btree(x, preset='classic')"
     assert len(from_terms) == 1
 
 
@@ -679,7 +679,7 @@ def test_a_prior_is_the_baseline_and_only_a_measured_gain_displaces_it():
     by_column = {row.column: row for row in rec.evidence["shapes"]}
     assert by_column["x"].incumbent == "bbs" and by_column["x"].chosen == "btree"
     assert by_column["z"].chosen == "bbs"
-    assert "btree(x)" in rec.formula and "bbs(z" in rec.formula
+    assert "btree(x, preset='classic')" in rec.formula and "bbs(z" in rec.formula
 
 
 def test_a_prior_naming_some_columns_keeps_only_those():
@@ -1509,7 +1509,7 @@ def test_residual_tree_is_adopted_for_higher_order_structure_only():
     threeway = X[:, 0] + np.sin(3 * X[:, 1] * X[:, 2] * X[:, 3]) + rng.normal(0, .3, n)
     rec = mb.autospec(data | {"y": threeway}, "y", budget=200, residual_tree=True)
     assert rec.evidence["residual_tree"]["adopted"]
-    assert "btree(x0, x1, x2, x3, maxdepth=5, selection=sse)" in rec.formula
+    assert "btree(x0, x1, x2, x3, maxdepth=5, selection=sse, preset='classic')" in rec.formula
     assert "residual tree:" in rec.report()
     additive = X[:, 0] + X[:, 1] ** 2 + rng.normal(0, .3, n)
     rec = mb.autospec(data | {"y": additive}, "y", budget=200, residual_tree=True)
@@ -1529,7 +1529,7 @@ def test_btree_splits_a_factor_into_level_sets():
     x = rng.uniform(-1, 1, n)
     y = np.where(np.isin(g, ["a", "c"]), 2 * x, -x) + rng.normal(0, .2, n)
     data = {"g": g, "x": x, "y": y}
-    model = mb.tune_mstop("y ~ btree(g, x, maxdepth=3)", data, seed=0, max_mstop=5000).model
+    model = mb.tune_mstop("y ~ btree(g, x, maxdepth=3, preset='classic')", data, seed=0, max_mstop=5000).model
     new = {"g": np.array(["a", "b", "z"]), "x": np.array([0.8, 0.8, 0.8])}
     pred = np.asarray(model.predict(newdata=new, unseen_levels="zero_effect"))
     assert pred[0] > 1.2 and pred[1] < -0.5
@@ -1588,7 +1588,7 @@ def test_ctree_pvalue_selection_does_not_favour_many_level_factors():
         data = {"g": rng.choice([f"l{i}" for i in range(30)], n),
                 "x": rng.uniform(-1, 1, n), "y": rng.normal(size=n)}
         for rule in picks:
-            model = mb.gamboost(f"y ~ btree(g, x, selection={rule})", data,
+            model = mb.gamboost(f"y ~ btree(g, x, selection={rule}, preset='classic')", data,
                                 control=mb.boost_control(1))
             tree = np.asarray(model.predict(newdata={"g": np.array(["l0"] * 3),
                                                      "x": np.array([-0.9, 0.0, 0.9])}))

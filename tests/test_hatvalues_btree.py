@@ -35,7 +35,7 @@ def _data():
 def test_btree_binomial_fit_reports_hatvalues_and_aic_df():
     x, z, _y_g, _y_b, y_t = _data()
     model = mb.gamboost(
-        "y ~ bbs(x, df=4) + btree(z)", data={"y": y_t, "x": x, "z": z},
+        "y ~ bbs(x, df=4) + btree(z, subsample=1)", data={"y": y_t, "x": x, "z": z},
         family=Binomial(), control=mb.boost_control(30, 0.1),
     )
     assert "z" in set(model.selected), "the tree term must be on the path"
@@ -55,7 +55,7 @@ def test_btree_binomial_fit_reports_hatvalues_and_aic_df():
 def test_btree_gaussian_fit_reports_hatvalues_and_aic_df():
     x, z, y_g, _y_b, _y_t = _data()
     model = mb.gamboost(
-        "y ~ bbs(x, df=4) + btree(z)", data={"y": y_g, "x": x, "z": z},
+        "y ~ bbs(x, df=4) + btree(z, subsample=1)", data={"y": y_g, "x": x, "z": z},
         family=Gaussian(), control=mb.boost_control(30, 0.1),
     )
     assert "z" in set(model.selected), "the tree term must be on the path"

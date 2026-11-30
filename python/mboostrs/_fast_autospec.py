@@ -769,6 +769,8 @@ def run_fast_autospec(
                 tree_added_desc.append(sp_term)
 
         has_tree_term = False
+        cart_terms: list[str] = []
+        cart_added_desc: list[str] = []
         if radar.needs_interactions and use_residual_tree:
             active_cols = [
                 c for c in (radar.interaction_columns or radar.kept_columns)
@@ -780,21 +782,30 @@ def run_fast_autospec(
                     if not any(c in pair for pair in forbidden)
                 ]
             if len(active_cols) >= 2:
+                # Two trees compete on the same folds. btree's defaults: the
+                # symmetric, row-subsampled, noisy depth-6 tree with leaf
+                # ridge 3 that measured best on the 95 development tables;
+                # and the depthwise CART tree mb.fit used before 0.2.11
+                # (depth 4-5, larger leaves, ridge 1-2, no randomness), which
+                # represents branch-specific logic, such as the win lines of
+                # Tic-Tac-Toe, that a level-wide split cannot.
+                newton_opt = ", newton_leaf=True" if is_binary else ""
+                cols_str = ", ".join(quote_name(c) for c in active_cols)
+                tree_term = f"btree({cols_str}, random_seed={int(seed)}{newton_opt})"
                 split_opt = ", split_method=histogram" if search_n >= 256 else ""
                 tree_depth = 5 if (radar.interaction_gain >= 0.06 and search_n >= 800) else 4
                 minbucket = max(10, min(25, search_n // 60))
-                lambda_leaf = 2.0 if len(active_cols) >= 20 else 1.0
+                cart_lambda = 2.0 if len(active_cols) >= 20 else 1.0
                 colsample_opt = (
-                    f", colsample=0.75, colsample_seed={int(seed)}"
-                    if len(active_cols) >= 16
-                    else ""
+                    f", colsample=0.75, colsample_seed={int(seed)}" if len(active_cols) >= 16 else ""
                 )
-                newton_opt = ", newton_leaf=True" if is_binary else ""
-                cols_str = ", ".join(quote_name(c) for c in active_cols)
-                tree_term = (
+                cart_term = (
                     f"btree({cols_str}, maxdepth={tree_depth}, minbucket={minbucket}, "
-                    f"selection=sse{split_opt}, lambda_leaf={lambda_leaf:g}{colsample_opt}{newton_opt})"
+                    f"selection=sse{split_opt}, lambda_leaf={cart_lambda:g}{colsample_opt}"
+                    f"{newton_opt}, preset='classic')"
                 )
+                cart_terms = list(tree_terms) + [cart_term]
+                cart_added_desc = list(tree_added_desc) + [cart_term]
                 tree_terms.append(tree_term)
                 tree_added_desc.append(tree_term)
                 has_tree_term = True
@@ -806,7 +817,9 @@ def run_fast_autospec(
             c_formula = f"{resp_q} ~ " + " + ".join(c_terms)
             c_nu = min(float(nu), 0.1) if is_tree else float(nu)
             c_step = "line_search" if (is_binary and is_tree) else step
-            c_max = 1600 if is_tree else 2400
+            # A depth-6 tree at nu = 0.1 often still improves past 1,600
+            # steps; its path runs to 3,200.
+            c_max = 3200 if is_tree else 2400
             c_row = _plateau_probe_mstop(
                 search_data, response, c_formula, family,
                 folds=search_folds, nu=c_nu, env=env or None,
@@ -850,6 +863,14 @@ def run_fast_autospec(
         # naval_propulsion_plant, grid_stability and Early Stage Diabetes lost
         # 1.7-3.1x in held-out loss when the tree was skipped on that basis).
         tree_res = _eval_stage2("btree", tree_terms, tree_added_desc, is_tree=has_tree_term)
+        cart_res = (_eval_stage2("btree", cart_terms, cart_added_desc, is_tree=True)
+                    if has_tree_term else None)
+        tree_alternatives = {
+            "symmetric": None if tree_res is None else tree_res["risk"],
+            "depthwise": None if cart_res is None else cart_res["risk"],
+        }
+        if cart_res is not None and (tree_res is None or cart_res["risk"] < tree_res["risk"]):
+            tree_res = cart_res
 
         chosen_s2: dict[str, Any] | None = None
         if ga2m_res is not None and ga2m_res["beats_base"] and tree_res is not None and tree_res["beats_base"]:
@@ -901,6 +922,7 @@ def run_fast_autospec(
                 "candidate_step": report_s2["step"],
                 "ga2m_risk": ga2m_res["risk"] if ga2m_res is not None else None,
                 "btree_risk": tree_res["risk"] if tree_res is not None else None,
+                "btree_risks": tree_alternatives,
             }
             if adopted_inter:
                 best_formula = report_s2["formula"]
@@ -976,7 +998,7 @@ def run_fast_autospec(
                     if (use_tree_scale or not sigma_terms) and len(num_for_scale) >= 2 and lss_trees is not False:
                         split_opt = ", split_method=histogram" if search_n >= 256 else ""
                         cols_str = ", ".join(quote_name(c) for c in num_for_scale[:12])
-                        sigma_terms.append(f"btree({cols_str}, maxdepth=4, selection=sse{split_opt})")
+                        sigma_terms.append(f"btree({cols_str}, maxdepth=4, selection=sse{split_opt}, preset='classic')")
                 scale_rhs = " + ".join(sigma_terms) if sigma_terms else "1"
 
                 candidates: list[tuple[Any, dict[str, str], bool]] = []

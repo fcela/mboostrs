@@ -268,3 +268,16 @@ def test_artifact_measuring_no_mboostrs_code_stays_current(repo):
     assert "bench_competitor.json" not in listed
     assert "bench_mixed.json: older than code changes" in listed
     assert "bench_unrecorded.json: older than code changes" in listed
+
+
+def test_a_change_to_the_chart_code_leaves_an_artifact_current(repo):
+    """Plotting draws results and cannot change them, so a commit that touches
+    only `plot.py` or the fonts does not make a saved benchmark stale."""
+    sha = _git(repo, "rev-parse", "HEAD")
+    _write(repo / "python/mboostrs/plot.py", "axes span the data\n")
+    _write(repo / "python/mboostrs/fonts/font.txt", "a font\n")
+    _commit(repo, "plot: axes span the data")
+    assert check_docs.artifact_status(sha) is None
+    _write(repo / "python/mboostrs/core.py", "v4\n")
+    _commit(repo, "code v4")
+    assert check_docs.artifact_status(sha)[0] == "older than code changes"

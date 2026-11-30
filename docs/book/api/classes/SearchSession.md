@@ -37,7 +37,7 @@ fixed when the session opens. Test rows are accepted only by the one-time
 `final_evaluate` action after `freeze`. The Python caller must keep its
 own test data out of training and domain-context arguments.
 
-Source: [`python/mboostrs/search_session.py` lines 135-1707](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L135-L1707)
+Source: [`python/mboostrs/search_session.py` lines 135-1708](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L135-L1708)
 
 ## Members
 

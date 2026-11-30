@@ -82,7 +82,7 @@ def _tensor_term(left: str, right: str) -> str:
 
 
 def _tree_term(columns, depth: int) -> str:
-    return f"btree({', '.join(quote_name(_c) for _c in columns)}, maxdepth={depth}, selection=sse)"
+    return f"btree({', '.join(quote_name(_c) for _c in columns)}, maxdepth={depth}, selection=sse, preset='classic')"
 
 
 def _fold_se(fold_scores) -> float:

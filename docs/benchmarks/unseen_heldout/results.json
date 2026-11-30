@@ -1,5 +1,5 @@
 {
-  "mboostrs_version": "0.2.7",
+  "mboostrs_version": "0.2.10",
   "tasks": [
     "binary_wide_40d",
     "binary_xor_sin_15d",
@@ -15,8 +15,8 @@
   "summary": {
     "mboostrs": {
       "wins": 8,
-      "med_seconds": 9.683,
-      "mean_rank": 1.3
+      "med_seconds": 11.62,
+      "mean_rank": 1.2
     },
     "catboost": {
       "wins": 1,
@@ -36,7 +36,7 @@
     "ebm": {
       "wins": 1,
       "med_seconds": 93.493,
-      "mean_rank": 2.3
+      "mean_rank": 2.4
     }
   },
   "per_task_mean_loss": {
@@ -69,7 +69,7 @@
       "ebm": 2627.9041897541083
     },
     "friedman3_2500": {
-      "mboostrs": 0.01266803782437056,
+      "mboostrs": 0.01138757721226169,
       "catboost": 0.01129416513597542,
       "lightgbm": 0.013071782048717893,
       "xgboost": 0.014477105068908579,
@@ -90,7 +90,7 @@
       "ebm": 0.6866230553652132
     },
     "sklearn_breast_cancer": {
-      "mboostrs": 0.06358106928147479,
+      "mboostrs": 0.06311621704986294,
       "catboost": 0.08081754530474504,
       "lightgbm": 0.11366874673444045,
       "xgboost": 0.07830580055431509,
@@ -1078,7 +1078,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 3506.651719612845,
-      "seconds": 2.211
+      "seconds": 1.861
     },
     {
       "task": "sklearn_diabetes",
@@ -1086,7 +1086,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 2638.8988225568746,
-      "seconds": 1.912
+      "seconds": 1.556
     },
     {
       "task": "sklearn_diabetes",
@@ -1094,15 +1094,15 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 2432.446656835667,
-      "seconds": 2.025
+      "seconds": 1.584
     },
     {
       "task": "sklearn_breast_cancer",
       "kind": "binary",
       "seed": 0,
       "arm": "mboostrs",
-      "loss": 0.04708628725047439,
-      "seconds": 9.908
+      "loss": 0.045691730555638806,
+      "seconds": 9.388
     },
     {
       "task": "sklearn_breast_cancer",
@@ -1110,7 +1110,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 0.07855710029178525,
-      "seconds": 10.699
+      "seconds": 12.556
     },
     {
       "task": "sklearn_breast_cancer",
@@ -1118,7 +1118,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 0.06509982030216474,
-      "seconds": 9.716
+      "seconds": 11.592
     },
     {
       "task": "friedman1_2500",
@@ -1126,7 +1126,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 1.0951109578861968,
-      "seconds": 11.392
+      "seconds": 13.04
     },
     {
       "task": "friedman1_2500",
@@ -1134,7 +1134,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 0.9798941783279452,
-      "seconds": 12.068
+      "seconds": 14.086
     },
     {
       "task": "friedman1_2500",
@@ -1142,7 +1142,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 1.093110038444112,
-      "seconds": 9.693
+      "seconds": 12.789
     },
     {
       "task": "friedman2_2500",
@@ -1150,7 +1150,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 2370.697937709577,
-      "seconds": 9.395
+      "seconds": 9.785
     },
     {
       "task": "friedman2_2500",
@@ -1158,7 +1158,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 2285.0286361849644,
-      "seconds": 9.393
+      "seconds": 12.173
     },
     {
       "task": "friedman2_2500",
@@ -1166,31 +1166,31 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 2696.7780041768915,
-      "seconds": 9.969
+      "seconds": 11.648
     },
     {
       "task": "friedman3_2500",
       "kind": "regression",
       "seed": 0,
       "arm": "mboostrs",
-      "loss": 0.010919122062802582,
-      "seconds": 8.765
+      "loss": 0.00998333573785813,
+      "seconds": 8.68
     },
     {
       "task": "friedman3_2500",
       "kind": "regression",
       "seed": 1,
       "arm": "mboostrs",
-      "loss": 0.013766388039151922,
-      "seconds": 9.259
+      "loss": 0.01261580863451616,
+      "seconds": 10.534
     },
     {
       "task": "friedman3_2500",
       "kind": "regression",
       "seed": 2,
       "arm": "mboostrs",
-      "loss": 0.013318603371157174,
-      "seconds": 9.674
+      "loss": 0.01156358726441078,
+      "seconds": 11.956
     },
     {
       "task": "ishigami_12d",
@@ -1198,7 +1198,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 0.4229284628498609,
-      "seconds": 14.466
+      "seconds": 15.956
     },
     {
       "task": "ishigami_12d",
@@ -1206,7 +1206,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 0.3401404250735811,
-      "seconds": 12.984
+      "seconds": 15.966
     },
     {
       "task": "ishigami_12d",
@@ -1214,7 +1214,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 0.37635419167097517,
-      "seconds": 10.353
+      "seconds": 13.565
     },
     {
       "task": "student_t3_hetero_inter",
@@ -1222,7 +1222,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 2.56758049236852,
-      "seconds": 12.171
+      "seconds": 13.34
     },
     {
       "task": "student_t3_hetero_inter",
@@ -1230,7 +1230,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 1.485350033836998,
-      "seconds": 12.257
+      "seconds": 14.619
     },
     {
       "task": "student_t3_hetero_inter",
@@ -1238,7 +1238,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 1.759187905896873,
-      "seconds": 10.463
+      "seconds": 13.446
     },
     {
       "task": "binary_xor_sin_15d",
@@ -1246,7 +1246,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 0.41119739012027773,
-      "seconds": 8.58
+      "seconds": 10.921
     },
     {
       "task": "binary_xor_sin_15d",
@@ -1254,7 +1254,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 0.4012024950946761,
-      "seconds": 8.782
+      "seconds": 11.37
     },
     {
       "task": "binary_xor_sin_15d",
@@ -1262,7 +1262,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 0.4146199124621465,
-      "seconds": 9.046
+      "seconds": 11.495
     },
     {
       "task": "binary_wide_40d",
@@ -1270,7 +1270,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 0.45836379973067864,
-      "seconds": 13.914
+      "seconds": 18.425
     },
     {
       "task": "binary_wide_40d",
@@ -1278,7 +1278,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 0.465893370993179,
-      "seconds": 12.15
+      "seconds": 17.999
     },
     {
       "task": "binary_wide_40d",
@@ -1286,7 +1286,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 0.4536174627667106,
-      "seconds": 4.719
+      "seconds": 7.286
     },
     {
       "task": "reg_10k_12d",
@@ -1294,7 +1294,7 @@
       "seed": 0,
       "arm": "mboostrs",
       "loss": 0.6346523266551002,
-      "seconds": 8.588
+      "seconds": 11.089
     },
     {
       "task": "reg_10k_12d",
@@ -1302,7 +1302,7 @@
       "seed": 1,
       "arm": "mboostrs",
       "loss": 0.6200407473313553,
-      "seconds": 2.645
+      "seconds": 4.942
     },
     {
       "task": "reg_10k_12d",
@@ -1310,7 +1310,7 @@
       "seed": 2,
       "arm": "mboostrs",
       "loss": 0.6461421730009581,
-      "seconds": 1.097
+      "seconds": 2.956
     }
   ]
 }

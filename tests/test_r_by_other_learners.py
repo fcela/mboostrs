@@ -44,7 +44,7 @@ def test_tree_by_fits_the_varying_coefficient_by_least_squares():
     n = 400
     t, z = rng.uniform(size=n), rng.normal(size=n)
     y = np.where(t > 0.5, 2.0, -1.0) * z + rng.normal(0, 0.1, n)
-    fit = mb.gamboost("y ~ btree(t, by=z, maxdepth=1)", data={"y": y, "t": t, "z": z},
+    fit = mb.gamboost("y ~ btree(t, by=z, maxdepth=1, preset='classic')", data={"y": y, "t": t, "z": z},
                       control=mb.boost_control(mstop=1, nu=1.0))
     u = y - fit.offset_
     contribution = fit.fitted_ - fit.offset_

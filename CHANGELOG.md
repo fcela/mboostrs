@@ -6,6 +6,95 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.11] - 2026-11-29
+
+### Added
+
+- **Three tree options in `btree` (Python and R, Rust core):**
+  - `subsample` (default 0.8): each boosting step grows its tree on a random
+    fraction of the rows (Friedman's stochastic gradient boosting); leaves are
+    estimated on the sampled rows and the step predicts every row.
+  - `random_strength` (default 0.5): each candidate split's gain over its
+    parent is multiplied by `exp(random_strength * z)`, `z` standard normal,
+    so near-tied splits are chosen at random from step to step.
+  - `grow` (default `"symmetric"`): `"symmetric"` gives every node of a level
+    the same column and cut, chosen by the gain summed over the level (an
+    oblivious tree); `"depthwise"` is the CART growth `btree` used before.
+    A symmetric tree uses histogram split points and squared-error selection;
+    an explicit `selection="ctree"` or `split_method="exact"` implies
+    `grow="depthwise"`.
+  - `random_seed` seeds the subsample and the noise; a fit is reproducible.
+  - `preset="classic"` restores the previous defaults (a greedy CART stump)
+    and `preset="mboost"` gives R mboost's `btree` (the same stump with
+    `ctree` selection); arguments passed explicitly override the preset.
+- **Evidence (95 development tables, one split, a single tree learner at
+  depth 6 with leaf ridge 3, test loss relative to CatBoost's):** the median
+  ratio was 1.058 for the depthwise tree, 1.040 with `subsample=0.8`, 1.023
+  with `random_strength=0.5`, 1.022 for the symmetric tree, and 1.018 for the
+  symmetric tree with both, which lowered loss against the depthwise tree by
+  4.3% at the median (Wilcoxon p = 2e-4). An ablation of CatBoost on the same
+  tables (depth, iterations, randomization, symmetric trees, L2 leaf
+  penalty, categorical encoding) located which of its published ideas carry
+  its accuracy; it is described in the book's tree-learner chapter.
+
+### Changed
+
+- **`btree` defaults** are the measured configuration: `maxdepth=6`,
+  `minbucket=5`, `selection="sse"`, `split_method="histogram"`,
+  `lambda_leaf=3`, `subsample=0.8`, `random_strength=0.5`,
+  `grow="symmetric"` (previously a depth-1 exact CART stump with no ridge;
+  R previously defaulted to `ctree` selection, so Python and R now agree).
+  Pass `preset="mboost"` for mboost's `btree`. With `subsample < 1` a tree has
+  no hat matrix, so `hatvalues()` and AIC refuse and say to pass
+  `subsample=1`.
+- **Internal search policies keep the tree they were validated with:** every
+  tree term `autospec`, `discover`, the causal estimators, the search session,
+  `quantile_boost(residual_tree=True)` and the scikit-learn wrappers write is
+  pinned with `preset='classic'`, so their decisions are unchanged.
+- **`mb.fit` scores two tree candidates on the same folds** and keeps the one
+  with lower CV risk: the new default tree (depth 6, symmetric, subsampled,
+  noisy, ridge 3, seeded from `mb.fit`'s seed, probed to 3,200 steps) and the
+  depthwise tree it used before (which represents branch-specific logic such
+  as Tic-Tac-Toe's win lines, where the symmetric tree alone raised held-out
+  log loss from 0.0006 to 0.016).
+- **Results.** On the 95 development tables (on which the tree settings were
+  chosen), against 0.2.10: regression held-out loss lower on 17 tables and
+  higher on 3 (geometric mean −8%, p = 1e-4), binary lower on 14 and higher
+  on 2; the median regression gap to the best library fell from 8.7% to 2.8%
+  and the analyst-session follow-up median from 0.75 s to 0.375 s. On the 55
+  held-out tables of `docs/benchmarks/fresh_heldout/` (inspected but not used
+  to choose settings) the change was smaller: geometric-mean loss −0.6% on
+  regression and −1.8% on binary tables, with median fit time 10.4 s → 6.1 s;
+  `mb.fit` still ranks third there, behind CatBoost and EBM. PhiUSIIL got
+  worse (log loss 0.00026 → 0.0034, from three confidently wrong test rows on
+  one split).
+
+### Fixed
+
+- **`mb.plot` axes no longer start at zero when the data do not:** partial
+  effect, confidence-band, prediction-profile, accumulated-local-effect,
+  residual, distributional and LSS panels drew the predictor axis (and the
+  prediction axis of profiles and fitted values) from zero, so a predictor
+  observed between 88 and 133 was plotted on 0–140 with most of the panel
+  empty. Those axes now span the data. Bars, counts, densities, selection
+  frequencies and iteration axes keep zero, where it is the baseline.
+- **Book:** the two FDIC bank-panel case studies are replaced by one,
+  `cases/fdic_deposit_passthrough`, which asks how much of the 2022–2023
+  policy-rate increases banks passed on to depositors and how that depended
+  on funding, size, branches and lending. It builds the model in seven
+  scored steps on folds grouped by bank, with each candidate's number of
+  steps tuned inside each fold, and evaluates it once on held-out banks. The
+  earlier pages compared candidates at one fixed step count, which favoured
+  the tree term. Six book charts that included zero on an axis far from the
+  data now span the data.
+- **Tree prediction with unseen categorical levels was slow:**
+  `unseen_levels="average"` averaged each tree over every training level row
+  by row, allocating a per-level vector per row and rebuilding it at every
+  level-set split. It now precomputes each split's level set as a bitset once
+  per tree. On OpenML PhiUSIIL (4,000-level URL-like columns, 500 trees of
+  depth 6), predicting 800 rows went from 14.6 s to 0.08 s; predictions are
+  unchanged.
+
 ## [0.2.10] - 2026-11-29
 
 ### Security

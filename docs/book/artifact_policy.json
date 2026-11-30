@@ -17,8 +17,6 @@
     "cases/bench_distributional.json": "A code cell of cases/distributional_comparison.ipynb loads it and reports its numbers; declared in metadata.mboostrs_artifacts of cases/distributional_comparison.ipynb. The 0.2.0 CHANGELOG entry also quotes its log-score differences.",
     "cases/bench_drivers.json": "Source of bench_drivers_preexploration.json: benches/refresh_autospec.py reruns only the autospec rows and copies every other row, including the non-autospec mboostrs rows, from this file, so the numbers cases/benchmark_drivers.ipynb shows for those rows come from it.",
     "cases/bench_drivers_preexploration.json": "A code cell of cases/benchmark_drivers.ipynb loads it and reports its numbers; declared in metadata.mboostrs_artifacts of cases/benchmark_drivers.ipynb.",
-    "cases/bench_fdic_distill_unfold.json": "A code cell of cases/fdic_distill_unfold.ipynb loads it and reports its numbers; declared in metadata.mboostrs_artifacts of cases/fdic_distill_unfold.ipynb.",
-    "cases/bench_fdic_preexplore_reason.json": "A code cell of cases/fdic_preexplore_reason.ipynb loads it and reports its numbers; declared in metadata.mboostrs_artifacts of cases/fdic_preexplore_reason.ipynb.",
     "cases/bench_gamma.json": "A code cell of cases/benchmark_gamma.ipynb loads it and reports its numbers.",
     "cases/bench_gamma_lss.json": "A code cell of cases/benchmark_gamma_lss.ipynb loads it and reports its numbers.",
     "cases/bench_insights.json": "A code cell of cases/benchmark_insight.ipynb loads it and reports its numbers; declared in metadata.mboostrs_artifacts of cases/benchmark_insight.ipynb.",

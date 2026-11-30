@@ -18,7 +18,7 @@ identity-link location minimizing the Weibull negative log-likelihood;
 its value can differ from the log-location initialization used by R's
 `gamboostLSS`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2959-2988](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2959-L2988)
+Source: [`python/mboostrs/gamlss.py` lines 2963-2992](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2963-L2992)
 
 ## Members
 
@@ -43,4 +43,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2972-2978](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2972-L2978)
+Source: [`python/mboostrs/gamlss.py` lines 2976-2982](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2976-L2982)

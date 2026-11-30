@@ -531,7 +531,7 @@ def _classify_one(column, df, smooth, response_values=None) -> ColumnKind:
                  "one slope: a constant rate of change over the whole period, "
                  "which is what to fit when the question is 'how fast', not "
                  "'what shape'"),
-                (f"btree({quote_name(name)})",
+                (f"btree({quote_name(name)}, preset='classic')",
                  "thresholds: a level shift at a date, for a policy change or "
                  "a regime break rather than a gradual drift"),
             ),
@@ -653,11 +653,12 @@ def _classify_one(column, df, smooth, response_values=None) -> ColumnKind:
                   "penalised toward a straight line, so it costs little when "
                   "the effect is in fact straight")
     elif smooth == "btree":
-        term = f"btree({quote_name(name)})"
+        term = f"btree({quote_name(name)}, preset='classic')"
         reason = ("a continuous measurement, fitted as thresholds: a stump "
                   "finds a cut point where a spline would smooth across it")
     else:
-        term = f"bols({quote_name(name)}) + bbs({quote_name(name)}, df={df}) + btree({quote_name(name)})"
+        term = (f"bols({quote_name(name)}) + bbs({quote_name(name)}, df={df}) + "
+                f"btree({quote_name(name)}, preset='classic')")
         reason = ("all three shapes offered at once, so boosting's selection "
                   "step picks per iteration rather than the specification "
                   "deciding in advance. Give them equal df or the comparison "
@@ -670,7 +671,7 @@ def _classify_one(column, df, smooth, response_values=None) -> ColumnKind:
              "cheapest thing to select and the easiest to report"),
             (f"bbs({quote_name(name)}, df={df})",
              "a curve that may bend, penalised toward a straight line"),
-            (f"btree({quote_name(name)})",
+            (f"btree({quote_name(name)}, preset='classic')",
              "axis-aligned thresholds: fits a jump, and cannot express a "
              "gradual change without many steps"),
         )
@@ -738,7 +739,7 @@ def pair_term(left, right, levels, df=DEFAULT_DF, marginal_df=TENSOR_MARGINAL_DF
                 f"{np.sqrt(TENSOR_MINIMUM_DF):g}.",
                 UserWarning, stacklevel=2)
     if kind == "tree":
-        return f"btree({quote_name(left)}, {quote_name(right)}, maxdepth={maxdepth})"
+        return f"btree({quote_name(left)}, {quote_name(right)}, maxdepth={maxdepth}, preset='classic')"
     if kind != "tensor":
         raise ValueError(f"kind must be 'tensor' or 'tree', got {kind!r}")
     left_continuous = levels[left] > 2

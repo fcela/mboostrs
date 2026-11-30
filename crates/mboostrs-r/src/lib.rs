@@ -1617,6 +1617,46 @@ fn apply_r_btree_options(blueprint: LearnerBlueprint, spec: &List) -> LearnerBlu
     let newton_leaf = list_optional_elt(spec, "newton_leaf")
         .and_then(|value| value.as_bool())
         .unwrap_or(false);
+    let subsample = list_optional_elt(spec, "subsample")
+        .and_then(|value| value.as_real())
+        .unwrap_or(1.0);
+    if !subsample.is_finite() || subsample <= 0.0 || subsample > 1.0 {
+        throw_r_error(format!(
+            "btree subsample must lie in (0, 1], got {subsample}"
+        ));
+    }
+    let random_strength = list_optional_elt(spec, "random_strength")
+        .and_then(|value| value.as_real())
+        .unwrap_or(0.0);
+    if !random_strength.is_finite() || random_strength < 0.0 {
+        throw_r_error(format!(
+            "btree random_strength must be finite and >= 0, got {random_strength}"
+        ));
+    }
+    let random_seed_raw = list_optional_elt(spec, "random_seed")
+        .and_then(|value| {
+            value
+                .as_integer()
+                .map(|i| i as i64)
+                .or_else(|| value.as_real().map(|r| r as i64))
+        })
+        .unwrap_or(0);
+    if random_seed_raw < 0 {
+        throw_r_error(format!(
+            "btree random_seed must be >= 0, got {random_seed_raw}"
+        ));
+    }
+    let grow = match list_optional_elt(spec, "grow")
+        .and_then(|value| value.as_str().map(str::to_string))
+        .unwrap_or_else(|| "depthwise".to_string())
+        .as_str()
+    {
+        "depthwise" => mboostrs_core::learners::TreeGrow::Depthwise,
+        "symmetric" => mboostrs_core::learners::TreeGrow::Symmetric,
+        other => throw_r_error(format!(
+            "btree grow must be 'depthwise' or 'symmetric', got {other:?}"
+        )),
+    };
     blueprint
         .with_categorical(categorical)
         .with_selection(selection)
@@ -1624,6 +1664,10 @@ fn apply_r_btree_options(blueprint: LearnerBlueprint, spec: &List) -> LearnerBlu
         .with_lambda_leaf(lambda_leaf)
         .with_colsample(colsample, colsample_seed_raw as u64)
         .with_newton_leaf(newton_leaf)
+        .with_subsample(subsample)
+        .with_random_strength(random_strength)
+        .with_random_seed(random_seed_raw as u64)
+        .with_grow(grow)
 }
 
 /// Builds the prepared learners of an R `gamboost` learner specification
@@ -2784,9 +2828,7 @@ fn r_tree_predict(
         // A level the fit never saw: the mean of the predictions over the
         // column's levels (`unseen_levels = "average"`).
         let levels: Vec<usize> = categorical.iter().map(|&l| l.max(0) as usize).collect();
-        return (0..view.nrows())
-            .map(|i| tree.predict_row_level_average(view.row(i), &levels))
-            .collect();
+        return tree.predict_level_average(view, &levels).to_vec();
     }
     tree.predict(view).to_vec()
 }

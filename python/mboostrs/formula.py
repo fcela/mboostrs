@@ -753,6 +753,7 @@ _LEARNER_PARAMETERS: dict[str, tuple[str, ...]] = {
     "btree": (
         "minbucket", "minsplit", "maxdepth", "by", "selection",
         "split_method", "lambda_leaf", "colsample", "colsample_seed", "newton_leaf",
+        "subsample", "random_strength", "random_seed", "grow", "preset",
     ),
     "hinge": ("df", "n_candidates", "lambda", "lambda_value", "center", "by"),
     "bmrf": ("K", "df", "lambda", "lambda_value", "center", "by"),
@@ -923,13 +924,13 @@ def _parse_btree_kwargs(kwargs_str: str) -> dict:
     for m in _kwarg_matches(kwargs_str, "btree"):
         key = m.group(1).strip()
         val = _kwarg_value(m)
-        if key in ("minbucket", "minsplit", "maxdepth", "colsample_seed"):
+        if key in ("minbucket", "minsplit", "maxdepth", "colsample_seed", "random_seed"):
             kwargs[key] = _kwarg_number(val, key, "btree", int)
-        elif key in ("lambda_leaf", "colsample"):
+        elif key in ("lambda_leaf", "colsample", "subsample", "random_strength"):
             kwargs[key] = _kwarg_number(val, key, "btree")
         elif key == "by":
             kwargs[key] = val
-        elif key in ("selection", "split_method"):
+        elif key in ("selection", "split_method", "grow", "preset"):
             kwargs[key] = val.strip().strip("'\"")
         elif key == "newton_leaf":
             kwargs[key] = _kwarg_bool(val, key, "btree")

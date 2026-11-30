@@ -12,7 +12,7 @@ import mboostrs.search_session as actions
 
 ADDITIVE = "bbs(x) + bols(z)"
 PAIR = "bbs(x) %X% bols(z)"
-TREE = "btree(x, z, maxdepth=5, selection=sse)"
+TREE = "btree(x, z, maxdepth=5, selection=sse, preset='classic')"
 
 
 def test_pair_stage_keeps_accepted_main_effects_and_deduplicates_pairs():
@@ -25,13 +25,13 @@ def test_pair_stage_keeps_accepted_main_effects_and_deduplicates_pairs():
 
 def test_tree_stage_keeps_accepted_pair_and_ignores_changed_shapes():
     current = f"{ADDITIVE} + {PAIR}"
-    discovered = SimpleNamespace(formula=f"y ~ btree(x) + {TREE}",
+    discovered = SimpleNamespace(formula=f"y ~ btree(x, preset='classic') + {TREE}",
                                  evidence={"adopted_tree": TREE})
     assert policy._rung_rhs("hybrid", current, discovered) == current + " + " + TREE
 
 
 def test_shape_tree_is_not_mislabeled_as_an_adopted_residual_tree():
-    discovered = SimpleNamespace(formula="y ~ btree(x) + bols(z)", evidence={})
+    discovered = SimpleNamespace(formula="y ~ btree(x, preset='classic') + bols(z)", evidence={})
     assert policy._rung_rhs("hybrid", ADDITIVE, discovered) == ADDITIVE
 
 
@@ -156,7 +156,7 @@ def test_pair_screen_reuses_the_actual_short_incumbent_path(monkeypatch):
     assert all((lead.left, lead.right) == ("x", "z") for lead in leads)
     assert "%X%" in next(lead.term for lead in leads if lead.kind == "tensor")
     assert next(lead.term for lead in leads if lead.kind == "joint_tree") == \
-        "btree(x, z, maxdepth=3, selection=sse)"
+        "btree(x, z, maxdepth=3, selection=sse, preset='classic')"
     assert len(observed) == 1, "both forms must reuse a single residual screen"
     np.testing.assert_array_equal(observed[0], y)
 

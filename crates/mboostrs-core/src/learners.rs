@@ -648,9 +648,7 @@ impl BasisInfo {
                 let tree = FittedTree::from_coef_vec(ArrayView1::from(coef));
                 let prediction =
                     if matches!(unseen, UnseenLevels::Average) && !categorical.is_empty() {
-                        Array1::from_shape_fn(n, |i| {
-                            tree.predict_row_level_average(design.row(i), categorical)
-                        })
+                        tree.predict_level_average(design, categorical)
                     } else {
                         tree.predict(design)
                     };
@@ -1198,6 +1196,14 @@ pub enum LearnerBlueprint {
         colsample_seed: u64,
         /// Use second-order Newton/Hessian leaf updates when supported by the family.
         newton_leaf: bool,
+        /// Fraction of rows each step's tree is grown on (`1.0` = all rows).
+        subsample: f64,
+        /// Spread of the multiplicative split-gain noise (`0.0` = none).
+        random_strength: f64,
+        /// Seed of the per-step row subsample and split noise.
+        random_seed: u64,
+        /// Depthwise (CART) or symmetric (oblivious) growth.
+        grow: TreeGrow,
         /// New-data replay recipe for this basis.
         basis_info: BasisInfo,
     },
@@ -3035,8 +3041,73 @@ impl LearnerBlueprint {
             colsample: 1.0,
             colsample_seed: 0,
             newton_leaf: false,
+            subsample: 1.0,
+            random_strength: 0.0,
+            random_seed: 0,
+            grow: TreeGrow::Depthwise,
             basis_info,
         })
+    }
+
+    /// Grow each step's tree on a random fraction of the rows (stochastic
+    /// gradient boosting; `ratio` clamped to `(0.0, 1.0]`). The leaves are
+    /// still evaluated on every row. Other blueprints are returned unchanged.
+    pub fn with_subsample(mut self, ratio: f64) -> Self {
+        if let Self::Btree { subsample, .. } = &mut self {
+            *subsample = if ratio.is_finite() && ratio > 0.0 {
+                ratio.min(1.0)
+            } else {
+                1.0
+            };
+        }
+        self
+    }
+
+    /// Multiply each candidate split's gain by `exp(strength * z)`, `z`
+    /// standard normal (`strength >= 0`; `0.0` = greedy). Other blueprints
+    /// are returned unchanged.
+    pub fn with_random_strength(mut self, strength: f64) -> Self {
+        if let Self::Btree {
+            random_strength, ..
+        } = &mut self
+        {
+            *random_strength = if strength.is_finite() {
+                strength.max(0.0)
+            } else {
+                0.0
+            };
+        }
+        self
+    }
+
+    /// Seed of the row subsample and split noise. Other blueprints are
+    /// returned unchanged.
+    pub fn with_random_seed(mut self, seed: u64) -> Self {
+        if let Self::Btree { random_seed, .. } = &mut self {
+            *random_seed = seed;
+        }
+        self
+    }
+
+    /// Choose depthwise or symmetric growth. A symmetric tree splits at the
+    /// histogram bins, so it switches the split method to histogram and the
+    /// split criterion to squared error. Other blueprints are returned
+    /// unchanged.
+    pub fn with_grow(mut self, rule: TreeGrow) -> Self {
+        if let Self::Btree {
+            grow,
+            split_method,
+            selection,
+            ..
+        } = &mut self
+        {
+            *grow = rule;
+            if rule == TreeGrow::Symmetric {
+                *split_method = SplitMethod::Histogram;
+                *selection = SplitSelection::Sse;
+            }
+        }
+        self
     }
 
     /// Enable or disable second-order Newton/Hessian leaf updates on a tree
@@ -4086,6 +4157,10 @@ impl LearnerBlueprint {
                 colsample,
                 colsample_seed,
                 newton_leaf,
+                subsample,
+                random_strength,
+                random_seed,
+                grow,
                 basis_info,
             } => {
                 let mut learner = prepare_btree_selected_with_method(
@@ -4105,6 +4180,10 @@ impl LearnerBlueprint {
                     colsample: cs,
                     colsample_seed: seed,
                     newton_leaf: nl,
+                    subsample: ss,
+                    random_strength: rs,
+                    random_seed: rseed,
+                    grow: gr,
                     ..
                 } = &mut learner
                 {
@@ -4112,6 +4191,10 @@ impl LearnerBlueprint {
                     *cs = *colsample;
                     *seed = *colsample_seed;
                     *nl = *newton_leaf;
+                    *ss = *subsample;
+                    *rs = *random_strength;
+                    *rseed = *random_seed;
+                    *gr = *grow;
                 }
                 Ok((learner, basis_info.clone()))
             }
@@ -4458,6 +4541,130 @@ impl FittedTree {
                         possible[*var] = Some(set);
                         value +=
                             count as f64 / total * self.level_average_from(next, row, possible);
+                    }
+                }
+                possible[*var] = Some(levels);
+                value
+            }
+        }
+    }
+
+    /// [`FittedTree::predict_row_level_average`] for every row of `design`,
+    /// with the work that does not depend on the row done once per tree.
+    ///
+    /// Each level-set split's left levels are held as a bitset, so passing a
+    /// split on a column whose code is unseen costs `levels / 64` word
+    /// operations instead of a binary search per level, and nothing is
+    /// allocated per row unless a row has an unseen code. A row with only
+    /// known codes descends as in [`FittedTree::predict_row`]. On a model with
+    /// 4,000-level columns (OpenML PhiUSIIL, URL-like codes, 500 trees of
+    /// depth 6), predicting 800 rows with unseen codes took 14.6 s row by row.
+    pub fn predict_level_average(
+        &self,
+        design: ArrayView2<f64>,
+        categorical: &[usize],
+    ) -> Array1<f64> {
+        let words_of = |n_levels: usize| n_levels.div_ceil(64);
+        // Left-level bitset of every level-set split on a categorical column.
+        let left_bits: Vec<Option<Vec<u64>>> = self
+            .nodes
+            .iter()
+            .map(|node| match node {
+                TreeNode::SplitSet {
+                    var, left_levels, ..
+                } => {
+                    let n_levels = categorical.get(*var).copied().unwrap_or(0);
+                    (n_levels > 0).then(|| {
+                        let mut bits = vec![0u64; words_of(n_levels)];
+                        for &code in left_levels {
+                            if code < n_levels {
+                                bits[code / 64] |= 1u64 << (code % 64);
+                            }
+                        }
+                        bits
+                    })
+                }
+                _ => None,
+            })
+            .collect();
+        let full = |n_levels: usize| {
+            let mut bits = vec![u64::MAX; words_of(n_levels)];
+            if n_levels % 64 != 0 {
+                if let Some(last) = bits.last_mut() {
+                    *last = (1u64 << (n_levels % 64)) - 1;
+                }
+            }
+            bits
+        };
+        let mut possible: Vec<Option<Vec<u64>>> = vec![None; design.ncols()];
+        Array1::from_shape_fn(design.nrows(), |i| {
+            let row = design.row(i);
+            let mut any_unseen = false;
+            for (var, slot) in possible.iter_mut().enumerate() {
+                let n_levels = categorical.get(var).copied().unwrap_or(0);
+                let val = row[var];
+                let known = val >= 0.0 && val.fract() == 0.0 && (val as usize) < n_levels;
+                *slot = if n_levels > 0 && !known {
+                    any_unseen = true;
+                    Some(full(n_levels))
+                } else {
+                    None
+                };
+            }
+            if any_unseen {
+                self.level_average_bits(0, row, &left_bits, &mut possible)
+            } else {
+                self.predict_row(row)
+            }
+        })
+    }
+
+    fn level_average_bits(
+        &self,
+        node_idx: usize,
+        row: ArrayView1<f64>,
+        left_bits: &[Option<Vec<u64>>],
+        possible: &mut [Option<Vec<u64>>],
+    ) -> f64 {
+        match &self.nodes[node_idx] {
+            TreeNode::Leaf { mean } => *mean,
+            TreeNode::Split {
+                var,
+                point,
+                left,
+                right,
+            } => {
+                let next = if row[*var] <= *point { *left } else { *right };
+                self.level_average_bits(next, row, left_bits, possible)
+            }
+            TreeNode::SplitSet {
+                var,
+                left_levels,
+                left,
+                right,
+            } => {
+                let (Some(levels), Some(mask)) =
+                    (possible[*var].take(), left_bits[node_idx].as_ref())
+                else {
+                    let val = row[*var];
+                    let goes_left = val >= 0.0
+                        && val.fract() == 0.0
+                        && left_levels.binary_search(&(val as usize)).is_ok();
+                    let next = if goes_left { *left } else { *right };
+                    return self.level_average_bits(next, row, left_bits, possible);
+                };
+                let left_set: Vec<u64> = levels.iter().zip(mask).map(|(p, m)| p & m).collect();
+                let right_set: Vec<u64> = levels.iter().zip(mask).map(|(p, m)| p & !m).collect();
+                let n_left: u32 = left_set.iter().map(|w| w.count_ones()).sum();
+                let n_right: u32 = right_set.iter().map(|w| w.count_ones()).sum();
+                let total = f64::from(n_left + n_right);
+                let mut value = 0.0;
+                for (count, set, next) in [(n_left, left_set, *left), (n_right, right_set, *right)]
+                {
+                    if count > 0 {
+                        possible[*var] = Some(set);
+                        value += f64::from(count) / total
+                            * self.level_average_bits(next, row, left_bits, possible);
                     }
                 }
                 possible[*var] = Some(levels);
@@ -5573,6 +5780,20 @@ pub enum PreparedLearner {
         step_counter: u64,
         /// Use second-order Newton/Hessian leaf updates when supported by the family.
         newton_leaf: bool,
+        /// Fraction of rows each step's tree is grown on (`1.0` = all rows).
+        subsample: f64,
+        /// Spread of the multiplicative split-gain noise (`0.0` = none).
+        random_strength: f64,
+        /// Seed of the per-step row subsample and split noise.
+        random_seed: u64,
+        /// Depthwise (CART) or symmetric (oblivious) growth.
+        grow: TreeGrow,
+        /// Steps fitted so far by the random options (separate from
+        /// `step_counter`, so column subsampling draws are unchanged).
+        random_step: u64,
+        /// The current step's row weights `w * mask` when `subsample < 1`,
+        /// reused by the Newton leaf update; empty otherwise.
+        step_weights: Vec<f64>,
     },
     /// Adaptive hinge base-learner (`bhinge`, mboostrs extension for kinked
     /// DGPs, issue #279). At each fit step, scans the candidate knots in both
@@ -6314,11 +6535,14 @@ impl PreparedLearner {
             lambda_leaf,
             newton_leaf: true,
             by: None,
+            step_weights,
             ..
         } = self
         else {
             return;
         };
+        // A subsampled step's leaves are estimated on the rows it was grown on.
+        let subsampled = step_weights.len() == weights.len() && !step_weights.is_empty();
         if beta_buf.is_empty() {
             return;
         }
@@ -6331,7 +6555,11 @@ impl PreparedLearner {
         for i in 0..n {
             let leaf = tree.leaf_index(design.row(i));
             row_leaf[i] = leaf;
-            let w = weights[i];
+            let w = if subsampled && step_weights[i] == 0.0 {
+                0.0
+            } else {
+                weights[i]
+            };
             if w > 0.0 {
                 sum_wu[leaf] += w * u[i];
                 sum_wh[leaf] += w * hessian[i];
@@ -6733,10 +6961,27 @@ impl PreparedLearner {
                 colsample,
                 colsample_seed,
                 step_counter,
+                subsample,
+                random_strength,
+                random_seed,
+                grow,
+                random_step,
+                step_weights,
                 ..
             } => {
                 let active_cols =
                     btree_active_cols(design.ncols(), *colsample, *colsample_seed, step_counter);
+                let (masked, noise) = btree_step_randomness(
+                    w.view(),
+                    *subsample,
+                    *random_strength,
+                    *random_seed,
+                    random_step,
+                );
+                step_weights.clear();
+                if let Some(m) = &masked {
+                    step_weights.extend(m.iter().copied());
+                }
                 let target = btree_target(u, by.as_ref());
                 let (coef, pred) = fit_tree_with_sorted(
                     design.view(),
@@ -6744,7 +6989,7 @@ impl PreparedLearner {
                         Some(target) => target.view(),
                         None => u.view(),
                     },
-                    w.view(),
+                    masked.as_ref().map_or_else(|| w.view(), |m| m.view()),
                     sorted_indices,
                     categorical,
                     *selection,
@@ -6755,6 +7000,8 @@ impl PreparedLearner {
                     *maxdepth,
                     *lambda_leaf,
                     active_cols.as_deref(),
+                    *grow,
+                    noise,
                 );
                 let pred_by = if let Some(by_vec) = by {
                     &pred * &*by_vec
@@ -6993,10 +7240,27 @@ impl PreparedLearner {
                 colsample,
                 colsample_seed,
                 step_counter,
+                subsample,
+                random_strength,
+                random_seed,
+                grow,
+                random_step,
+                step_weights,
                 ..
             } => {
                 let active_cols =
                     btree_active_cols(design.ncols(), *colsample, *colsample_seed, step_counter);
+                let (masked, noise) = btree_step_randomness(
+                    w.view(),
+                    *subsample,
+                    *random_strength,
+                    *random_seed,
+                    random_step,
+                );
+                step_weights.clear();
+                if let Some(m) = &masked {
+                    step_weights.extend(m.iter().copied());
+                }
                 let target = btree_target(u, by.as_ref());
                 let (coef, pred) = fit_tree_with_sorted(
                     design.view(),
@@ -7004,7 +7268,7 @@ impl PreparedLearner {
                         Some(target) => target.view(),
                         None => u.view(),
                     },
-                    w.view(),
+                    masked.as_ref().map_or_else(|| w.view(), |m| m.view()),
                     sorted_indices,
                     categorical,
                     *selection,
@@ -7015,6 +7279,8 @@ impl PreparedLearner {
                     *maxdepth,
                     *lambda_leaf,
                     active_cols.as_deref(),
+                    *grow,
+                    noise,
                 );
                 let pred_by = if let Some(by_vec) = by {
                     &pred * &*by_vec
@@ -7434,11 +7700,28 @@ impl PreparedLearner {
                 colsample,
                 colsample_seed,
                 step_counter,
+                subsample,
+                random_strength,
+                random_seed,
+                grow,
+                random_step,
+                step_weights,
                 ..
             } => {
                 let _w_slice = weights.as_slice().expect("weights must be contiguous");
                 let active_cols =
                     btree_active_cols(design.ncols(), *colsample, *colsample_seed, step_counter);
+                let (masked, noise) = btree_step_randomness(
+                    w.view(),
+                    *subsample,
+                    *random_strength,
+                    *random_seed,
+                    random_step,
+                );
+                step_weights.clear();
+                if let Some(m) = &masked {
+                    step_weights.extend(m.iter().copied());
+                }
                 let target = btree_target(u, by.as_ref());
                 let (coef, pred) = fit_tree_with_sorted(
                     design.view(),
@@ -7446,7 +7729,7 @@ impl PreparedLearner {
                         Some(target) => target.view(),
                         None => u.view(),
                     },
-                    w.view(),
+                    masked.as_ref().map_or_else(|| w.view(), |m| m.view()),
                     sorted_indices,
                     categorical,
                     *selection,
@@ -7457,6 +7740,8 @@ impl PreparedLearner {
                     *maxdepth,
                     *lambda_leaf,
                     active_cols.as_deref(),
+                    *grow,
+                    noise,
                 );
                 let pred_by = if let Some(by_vec) = by {
                     &pred * &*by_vec
@@ -8202,16 +8487,25 @@ impl PreparedLearner {
     /// fitted structure — here the partition, there the knot placement —
     /// and the search that chose the structure (split selection, like
     /// learner selection) is not counted in the degrees of freedom.
+    ///
+    /// `None` for a tree grown with `subsample < 1`: its leaves average only
+    /// that step's sampled rows, which the coefficient vector does not
+    /// record, so the averaging matrix is not known (AIC and the hat-based
+    /// degrees of freedom are then unavailable rather than approximated).
     pub fn btree_step_hat_matrix(&self, coef: &[f64]) -> Option<Array2<f64>> {
         let PreparedLearner::Btree {
             design,
             weights,
             by,
+            subsample,
             ..
         } = self
         else {
             return None;
         };
+        if *subsample < 1.0 {
+            return None;
+        }
         if !valid_tree_coef(coef, design.ncols()) {
             return None;
         }
@@ -13095,7 +13389,57 @@ pub fn prepare_btree_selected_with_method(
         colsample_seed: 0,
         step_counter: 0,
         newton_leaf: false,
+        subsample: 1.0,
+        random_strength: 0.0,
+        random_seed: 0,
+        grow: TreeGrow::Depthwise,
+        random_step: 0,
+        step_weights: Vec::new(),
     }
+}
+
+/// The per-step randomness of a tree: the row weights to grow it with
+/// (`w` times a 0/1 subsample mask, or `None` for all rows) and the split
+/// noise. Advances `random_step` only when an option is on, so fits without
+/// them draw nothing.
+fn btree_step_randomness(
+    w: ArrayView1<f64>,
+    subsample: f64,
+    random_strength: f64,
+    random_seed: u64,
+    random_step: &mut u64,
+) -> (Option<Array1<f64>>, Option<SplitNoise>) {
+    if subsample >= 1.0 && random_strength <= 0.0 {
+        return (None, None);
+    }
+    let step = *random_step;
+    *random_step = random_step.wrapping_add(1);
+    let step_seed =
+        random_seed.wrapping_mul(0x2545_F491_4F6C_DD1D) ^ step.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let masked = (subsample < 1.0).then(|| {
+        let mut state = step_seed ^ 0x5DEE_CE66_D1CE_4E5B;
+        let threshold = (subsample * u64::MAX as f64) as u64;
+        let mut out = w.to_owned();
+        let mut kept = 0usize;
+        for v in out.iter_mut() {
+            if splitmix64(&mut state) > threshold {
+                *v = 0.0;
+            } else if *v > 0.0 {
+                kept += 1;
+            }
+        }
+        // A step that kept no weighted row would fit nothing: use all rows.
+        if kept == 0 {
+            w.to_owned()
+        } else {
+            out
+        }
+    });
+    let noise = (random_strength > 0.0).then_some(SplitNoise {
+        sigma: random_strength,
+        seed: step_seed ^ 0x1B87_3593_9E37_79B9,
+    });
+    (masked, noise)
 }
 
 /// The weights a tree is grown with. A varying-coefficient tree fits
@@ -13739,6 +14083,8 @@ fn fit_tree(
         maxdepth,
         0.0,
         None,
+        TreeGrow::Depthwise,
+        None,
     )
 }
 
@@ -13794,6 +14140,8 @@ fn fit_tree_with_sorted(
     maxdepth: usize,
     lambda_leaf: f64,
     active_cols: Option<&[bool]>,
+    grow: TreeGrow,
+    noise: Option<SplitNoise>,
 ) -> (Array1<f64>, Array1<f64>) {
     let mut nodes: Vec<TreeNode> = Vec::new();
     let spec = TreeSpec {
@@ -13809,6 +14157,7 @@ fn fit_tree_with_sorted(
         maxdepth,
         lambda_leaf,
         active_cols,
+        noise,
     };
     let n = design.nrows();
     let p = design.ncols();
@@ -13876,7 +14225,10 @@ fn fit_tree_with_sorted(
         level_stats: vec![(0.0, 0.0, 0.0); max_levels],
         level_present: Vec::with_capacity(max_levels.max(hist_bins)),
     };
-    if use_hist_subtract {
+    let symmetric_ready = grow == TreeGrow::Symmetric && all_hist_ready && total_hist_slots > 0;
+    if symmetric_ready {
+        build_tree_symmetric(&spec, &mut work, &col_offsets, &mut nodes);
+    } else if use_hist_subtract {
         let mut root_hists = vec![(0.0f64, 0.0f64, 0usize); total_hist_slots];
         build_node_hists(
             &spec,
@@ -13913,7 +14265,7 @@ fn fit_tree_with_sorted(
 
 mod tree_split;
 use self::tree_split::*;
-pub use self::tree_split::{SplitMethod, SplitSelection};
+pub use self::tree_split::{SplitMethod, SplitSelection, TreeGrow};
 
 #[cfg(test)]
 mod test_suite;

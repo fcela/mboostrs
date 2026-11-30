@@ -36,4 +36,4 @@ Columns
 
 Returns a data frame (see `output`) sorted by `curve_r2`.
 
-Source: [`python/mboostrs/terms.py` lines 1563-1622](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1563-L1622)
+Source: [`python/mboostrs/terms.py` lines 1564-1623](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1564-L1623)

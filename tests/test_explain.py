@@ -266,7 +266,7 @@ def test_two_covariate_learner_reports_both_ranges():
     text = fit.llm_explain_prompt(include=("effects",), cells=3)
 
     assert "Learner: btree(x1, x2)" in text
-    assert "regression tree, maxdepth=1" in text
+    assert "regression tree, maxdepth=6" in text
     assert "Covariates: x1 in [" in text and "x2 in [" in text
 
 

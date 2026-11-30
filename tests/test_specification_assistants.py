@@ -263,9 +263,9 @@ def test_a_continuous_column_names_the_shapes_it_did_not_choose(mixed):
     kinds = {c.name: c for c in mb.classify_columns(mixed, response="y")}
     alternatives = dict(kinds["x"].alternatives)
     assert "bols(x)" in alternatives
-    assert "btree(x)" in alternatives
+    assert "btree(x, preset='classic')" in alternatives
     assert "straight" in alternatives["bols(x)"]
-    assert "threshold" in alternatives["btree(x)"]
+    assert "threshold" in alternatives["btree(x, preset='classic')"]
 
 
 def test_a_high_cardinality_factor_explains_fixed_against_random(mixed):

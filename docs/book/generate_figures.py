@@ -498,6 +498,109 @@ def fig_bspline_basis():
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# FDIC deposit pass-through case (cases/fdic_deposit_passthrough.ipynb)
+# ---------------------------------------------------------------------------
+def _boxes(boxes, arrows, width, height, xmax, ymax):
+    """Draw labelled boxes and arrows on a blank canvas.
+
+    `boxes`: rows with x, x2, y, y2, label (lines split on "\\n"), fill.
+    `arrows`: rows with x, y, x2, y2 (from, to).
+    """
+    blank = dict(axis=None, scale=alt.Scale(domain=[0, xmax]))
+    blank_y = dict(axis=None, scale=alt.Scale(domain=[0, ymax]))
+    bdf = pd.DataFrame(boxes)
+    rects = alt.Chart(bdf).mark_rect(stroke="#525252", strokeWidth=1, cornerRadius=4).encode(
+        x=alt.X("x:Q", **blank), x2="x2:Q", y=alt.Y("y:Q", **blank_y), y2="y2:Q",
+        color=alt.Color("fill:N", scale=None))
+    lines = []
+    for row in boxes:
+        parts = row["label"].split("\n")
+        mid = (row["y"] + row["y2"]) / 2
+        step = row.get("line_step", 0.32)
+        for i, text in enumerate(parts):
+            lines.append({"x": (row["x"] + row["x2"]) / 2,
+                          "y": mid + step * ((len(parts) - 1) / 2 - i),
+                          "text": text, "bold": i == 0 and row.get("bold_first", True)})
+    tdf = pd.DataFrame(lines)
+    def layer(bold):
+        return alt.Chart(tdf[tdf["bold"] == bold]).mark_text(
+            fontSize=11.5, color="#161616", fontWeight=700 if bold else 400).encode(
+            x=alt.X("x:Q", **blank), y=alt.Y("y:Q", **blank_y), text="text:N")
+    text = layer(True) + layer(False)
+    adf = pd.DataFrame(arrows)
+    shafts = alt.Chart(adf).mark_rule(color="#525252", strokeWidth=1.4).encode(
+        x=alt.X("x:Q", **blank), y=alt.Y("y:Q", **blank_y), x2="x2:Q", y2="y2:Q")
+    adf["angle"] = np.degrees(np.arctan2(adf["x2"] - adf["x"], adf["y2"] - adf["y"]))
+    heads = alt.Chart(adf).mark_point(shape="triangle", filled=True, size=70, color="#525252").encode(
+        x=alt.X("x2:Q", **blank), y=alt.Y("y2:Q", **blank_y), angle=alt.Angle("angle:Q", scale=None))
+    return finalize(rects + shafts + heads + text, width, height).configure_view(stroke=None)
+
+
+def fig_fdic_deposit_rate():
+    """How the deposit rate is built from one bank's report."""
+    blank = dict(axis=None)
+    canvas = dict(x=alt.Scale(domain=[-0.6, 13.6]), y=alt.Scale(domain=[0, 10.2]))
+    stocks = pd.DataFrame([
+        {"x": 0.0, "x2": 1.4, "y": 1.5, "y2": 5.5, "fill": "#a0cbe8"},
+        {"x": 11.6, "x2": 13.0, "y": 1.5, "y2": 6.8, "fill": "#a0cbe8"},
+    ])
+    flow = pd.DataFrame([{"x": 1.8, "x2": 11.2, "y": 3.0, "y2": 4.4, "fill": "#ffbe7d"}])
+    def rect(df):
+        return alt.Chart(df).mark_rect(stroke="#525252", strokeWidth=1).encode(
+            x=alt.X("x:Q", scale=canvas["x"], **blank), x2="x2:Q",
+            y=alt.Y("y:Q", scale=canvas["y"], **blank), y2="y2:Q", color=alt.Color("fill:N", scale=None))
+    labels = pd.DataFrame([
+        {"x": 0.7, "y": 0.9, "t": "31 Dec 2022", "w": 400},
+        {"x": 12.3, "y": 0.9, "t": "31 Dec 2023", "w": 400},
+        {"x": 0.7, "y": 6.5, "t": "interest-bearing", "w": 400},
+        {"x": 0.7, "y": 6.0, "t": "deposits (DEPI)", "w": 400},
+        {"x": 12.3, "y": 7.8, "t": "interest-bearing", "w": 400},
+        {"x": 12.3, "y": 7.3, "t": "deposits (DEPI)", "w": 400},
+        {"x": 6.5, "y": 3.7, "t": "interest paid on deposits during 2023 (EDEP)", "w": 700},
+        {"x": 6.5, "y": 2.3, "t": "a flow: it accrues day by day on the balance held that day", "w": 400},
+        {"x": 6.5, "y": 9.7, "t": "deposit rate for 2023 = 100 × EDEP ÷ ½ (DEPI 2022 + DEPI 2023)", "w": 700},
+        {"x": 6.5, "y": 8.9, "t": "the two balances are year-end stocks; their average stands in for the balance held during the year", "w": 400},
+    ])
+    def text(weight):
+        return alt.Chart(labels[labels["w"] == weight]).mark_text(
+            fontSize=11.5, color="#161616", fontWeight=weight).encode(
+            x=alt.X("x:Q", scale=canvas["x"], **blank), y=alt.Y("y:Q", scale=canvas["y"], **blank),
+            text="t:N")
+    chart = finalize(rect(stocks) + rect(flow) + text(400) + text(700), 660, 260).configure_view(stroke=None)
+    save(chart, "fig-fdic-deposit-rate")
+
+
+def fig_fdic_workflow():
+    """The order of the FDIC analysis: data, split, description, model sequence, evaluation."""
+    light, train, test = "#f0f0f0", "#d4e6f1", "#fde2c8"
+    w, h = 4.6, 1.45
+    left = [
+        (13.0, "FDIC year-end reports\none row per bank and year, 2017–2025", light),
+        (11.0, "Response and bank traits\ndeposit rate; six balance-sheet ratios", light),
+        (9.0, "Exclusions\nno prior-year report, or interest-bearing\nbalance changed more than twofold", light),
+        (7.0, "Split by bank\n80% of banks are used for steps below", light),
+        (5.0, "Descriptive analysis\nrates by year and bank type;\neach bank's change, 2021 to 2024", train),
+        (3.0, "Model sequence, steps 1–7\nfolds keep a bank's rows together", train),
+        (1.0, "Final model\npass-through by bank trait, with intervals", train),
+    ]
+    boxes = [{"x": 0.2, "x2": 0.2 + w, "y": y, "y2": y + h, "label": t, "fill": f, "line_step": 0.38}
+             for y, t, f in left]
+    boxes += [
+        {"x": 5.8, "x2": 5.8 + w, "y": 7.0, "y2": 7.0 + h, "fill": test, "line_step": 0.38,
+         "label": "Held-out banks (20%)\nset aside; not read until the end"},
+        {"x": 5.8, "x2": 5.8 + w, "y": 1.0, "y2": 1.0 + h, "fill": test, "line_step": 0.38,
+         "label": "Evaluation on held-out banks\nfinal model against simpler models"},
+    ]
+    arrows = [{"x": 2.5, "y": y, "x2": 2.5, "y2": y - 0.5} for y in (13.0, 11.0, 9.0, 7.0, 5.0, 3.0)]
+    arrows += [
+        {"x": 4.8, "y": 7.72, "x2": 5.75, "y2": 7.72},
+        {"x": 8.1, "y": 7.0, "x2": 8.1, "y2": 2.5},
+        {"x": 4.8, "y": 1.72, "x2": 5.75, "y2": 1.72},
+    ]
+    save(_boxes(boxes, arrows, 560, 470, 10.6, 14.6), "fig-fdic-workflow")
+
+
 FIGURES = [
     fig_shrinkage_spectrum, fig_gradient_descent, fig_glm_vs_gam,
     fig_bias_variance, fig_forward_stagewise, fig_selection_path,
@@ -506,7 +609,7 @@ FIGURES = [
     fig_oracle_hierarchy, fig_coef_paths, fig_joint_risk,
     fig_heteroscedastic, fig_gaussian_scores, fig_tuning_space,
     fig_qq_residuals, fig_worked_example, fig_worked_path,
-    fig_bspline_basis,
+    fig_bspline_basis, fig_fdic_deposit_rate, fig_fdic_workflow,
 ]
 
 if __name__ == "__main__":

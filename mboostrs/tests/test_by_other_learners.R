@@ -62,8 +62,8 @@ nd <- d[c(100:110, 280:290), ]; nd$b <- 1 - nd$b
 nd$fb <- factor(ifelse(nd$b == 1, "treated", "control"))
 tc <- partykit::ctree_control(maxdepth = 2, minbucket = 4, minsplit = 10,
                               mincriterion = 0, saveinfo = FALSE)
-for (case in list(list(ours = y4 ~ btree(x, by = b) + bbs(w), up = y4 ~ btree(x, by = b) + bbs(w)),
-                  list(ours = y4 ~ btree(x, w, by = fb, maxdepth = 2),
+for (case in list(list(ours = y4 ~ btree(x, by = b, preset = "mboost") + bbs(w), up = y4 ~ btree(x, by = b) + bbs(w)),
+                  list(ours = y4 ~ btree(x, w, by = fb, maxdepth = 2, preset = "mboost"),
                        up = y4 ~ btree(x, w, by = fb, tree_controls = tc)))) {
   ours <- mboostrs::gamboost(case$ours, data = d, control = mboostrs::boost_control(mstop = 60))
   up <- mboost::gamboost(case$up, data = d, control = mboost::boost_control(mstop = 60))

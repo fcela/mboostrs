@@ -6,7 +6,8 @@ set.seed(3); n <- 600
 g <- factor(sample(c("a", "b", "c", "d", "e"), n, TRUE)); x <- runif(n, -1, 1)
 y <- ifelse(g %in% c("a", "c"), 2 * x, -x) + rnorm(n, 0, 0.2)
 d <- data.frame(y = y, g = g, x = x)
-fit <- gamboost(y ~ btree(g, x, maxdepth = 3), data = d, control = boost_control(mstop = 150))
+# The depthwise level-set mechanics: mboost's tree, at depth 3.
+fit <- gamboost(y ~ btree(g, x, maxdepth = 3, preset = "mboost"), data = d, control = boost_control(mstop = 150))
 stopifnot(max(abs(predict(fit, newdata = d) - fitted(fit))) < 1e-10)
 nd <- data.frame(g = c("a", "b", "z"), x = c(0.8, 0.8, 0.8))
 # An unseen level is refused by default; "zero_effect" sends it down the

@@ -3693,8 +3693,8 @@ def _rhs_for(modifiers, values, terms):
         # columns by that association would never offer it as the first
         # split.
         return (f"btree({', '.join(quote_name(_c) for _c in modifiers)}, maxdepth={_JOINT_DEPTH:g}, "
-                "selection=sse)")
-    return " + ".join(f"btree({quote_name(name)})" for name in modifiers)
+                "selection=sse, preset='classic')")
+    return " + ".join(f"btree({quote_name(name)}, preset='classic')" for name in modifiers)
 
 
 #: How much lower the joint candidate's cross-validated R-loss must be, as a
@@ -3837,7 +3837,7 @@ def _propensity_candidates(learner, base, values, covariates):
     if learner in ("auto", "smooth"):
         candidates["smooth"] = base
     if learner in ("auto", "smooth+trees") and names:
-        trees = " + ".join(f"btree({quote_name(name)}, maxdepth=1)" for name in names)
+        trees = " + ".join(f"btree({quote_name(name)}, maxdepth=1, preset='classic')" for name in names)
         candidates["smooth+trees"] = f"{base} + {trees}"
     if not candidates:
         candidates["smooth"] = base

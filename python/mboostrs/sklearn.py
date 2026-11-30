@@ -1100,7 +1100,7 @@ class TreeBoostRegressor(RegressorMixin, BaseEstimator):
         if self.formula is None:
             rhs = " + ".join(
                 f"btree({quote_name(nm)}, maxdepth={self.maxdepth}, minsplit={self.minsplit}, "
-                f"minbucket={self.minbucket})"
+                f"minbucket={self.minbucket}, preset='classic')"
                 for nm in names_in
             )
             formula = f"{_RESPONSE_NAME} ~ {rhs}"
@@ -1195,7 +1195,7 @@ class TreeBoostClassifier(ClassifierMixin, BaseEstimator):
         if self.formula is None:
             rhs = " + ".join(
                 f"btree({quote_name(nm)}, maxdepth={self.maxdepth}, minsplit={self.minsplit}, "
-                f"minbucket={self.minbucket})"
+                f"minbucket={self.minbucket}, preset='classic')"
                 for nm in names_in
             )
             formula = f"{_RESPONSE_NAME} ~ {rhs}"
