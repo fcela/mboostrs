@@ -11,4 +11,4 @@ ScreenedPair(left: str, right: str, removed: float) -> None
 
 One candidate interaction and the mean squared error it removed.
 
-Source: [`python/mboostrs/terms.py` lines 836-845](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L836-L845)
+Source: [`python/mboostrs/terms.py` lines 870-879](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L870-L879)

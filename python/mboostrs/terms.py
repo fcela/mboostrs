@@ -259,26 +259,60 @@ def _order_p_value(means, counts):
     return (at_least + 1) / (LABEL_ORDER_PERMUTATIONS + 1)
 
 
+#: Below this ratio, a whole-number column's value frequencies change smoothly
+#: from one value to the next, as a count's do (see `count_reading`).
+COUNT_FREQUENCY_ADJACENCY = 0.5
+
+
+def frequency_adjacency(values):
+    """How alike the shares of adjacent values are, against their spread.
+
+    The share of rows at each integer from the smallest value to the largest
+    (zero where a value is absent), with multinomial sampling noise removed:
+    the mean squared difference between adjacent shares over twice their
+    variance. A count's histogram rises and falls smoothly, so adjacent
+    shares are close and the ratio is near 0 (Poisson counts give about 0.1).
+    Codes assigned to groups of unrelated sizes give about 1. NaN when the
+    shares vary no more than sampling noise explains, as for groups of equal
+    size.
+    """
+    present = np.asarray(values, dtype=float)
+    present = present[np.isfinite(present)].astype(np.int64)
+    if present.size == 0:
+        return float("nan")
+    shares = np.bincount(present - present.min()).astype(float) / present.size
+    noise = float(np.mean(shares * (1.0 - shares) / present.size))
+    signal = float(np.var(shares, ddof=1)) - noise if shares.size > 1 else 0.0
+    if signal <= 0:
+        return float("nan")
+    return float((np.mean(np.diff(shares) ** 2) - 2.0 * noise) / (2.0 * signal))
+
+
 def count_reading(column, levels, response_values=None):
-    """`count_like`, unless the response reads the values as labels.
+    """`count_like`, unless the values read as group codes.
 
     Structure alone cannot tell a count from 0 to 39 apart from group codes 0
-    to 39: both are whole numbers that fill their range. The response can. A
-    count's effect changes smoothly from one value to the next, while codes
-    assigned to groups have effects that vary as much between adjacent codes
-    as between any two (`label_evidence`). With more than
+    to 39: both are whole numbers that fill their range. Two readings of the
+    data can. The response: codes assigned to groups have effects that vary
+    as much between adjacent codes as between any two (`label_evidence`).
+    And the frequencies: a count's values occur with frequencies that change
+    smoothly from one value to the next, while codes' frequencies are flat or
+    unrelated to their neighbours' (`frequency_adjacency`). With more than
     `CATEGORICAL_MAX_LEVELS` values and the response given, a column that
-    `label_evidence` reads as labels is not a count. With fewer values the
-    response is not consulted, so a count such as children under five keeps
-    one effect that extends to a count the fit never saw (#313).
+    both readings call codes is not a count. A count stays a count even when
+    its effect looks like labels, so `bbs` extends it to a count the fit
+    never saw (#313); with fewer values the response is not consulted.
     """
     count = count_like(column, levels)
     if count is None or response_values is None or levels <= CATEGORICAL_MAX_LEVELS:
         return count
     evidence = label_evidence(column.name, column.values, response_values)
-    if evidence is not None and evidence.labels:
-        return None
-    return count
+    if evidence is None or not evidence.labels:
+        return count
+    smoothness = frequency_adjacency(column.values)
+    if np.isfinite(smoothness) and smoothness < COUNT_FREQUENCY_ADJACENCY:
+        return count
+    return None
 
 
 def label_evidence(name, values, response):

@@ -19,4 +19,4 @@ The main-effect right-hand side suggested for `data`.
 'bbs(age, df=4.0) + bols(sex)'
 ```
 
-Source: [`python/mboostrs/terms.py` lines 707-716](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L707-L716)
+Source: [`python/mboostrs/terms.py` lines 741-750](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L741-L750)
