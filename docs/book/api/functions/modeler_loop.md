@@ -58,4 +58,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `TypeError`
 - `ValueError`
 
-Source: [`python/mboostrs/modeler.py` lines 1237-1327](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L1237-L1327)
+Source: [`python/mboostrs/modeler.py` lines 1239-1329](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L1239-L1329)
