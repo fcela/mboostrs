@@ -44,6 +44,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   R's offsets, as the R-side test does: on their data R's log-shape search
   stops at the edge of its interval, which mboostrs widens (the "GammaLSS
   offset search" parity note). The full R comparison suite passes.
+- **Scores of a transformed response outside the training range.** For a
+  model of `log(y)` or `sqrt(y)`, `evaluate_distribution` held an observed
+  outcome below the smallest training value at that value before scoring it,
+  the guard meant for predictors, so such an outcome got the density and PIT
+  of the training minimum and scored better than it should have. Refit
+  cross-validation (`cvrisk(preprocessing="refit")`) did the same to the
+  held-out fold's response. Both now transform the observed response
+  exactly.
 
 ## [0.2.11] - 2026-11-29
 

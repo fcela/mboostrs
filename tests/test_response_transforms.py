@@ -229,3 +229,44 @@ def test_cross_validation_runs_on_a_transformed_response():
                          control=mb.boost_control(100, 0.1))
     risk = fit.cvrisk(B=3, seed=1)
     assert len(risk.optimal_mstop) == 2
+
+
+def test_held_out_outcomes_outside_the_training_range_are_scored_as_observed():
+    """A held-out rent below (or above) every training rent is scored at its
+    own value. `log` holds a *predictor* below its training minimum at that
+    minimum; applied to the outcome, the hold replaced a rent of 0.1 by the
+    training minimum and reported the density there."""
+    data, _ = _lognormal_frame()
+    fit = mb.gamboostLSS({"mu": "log(rent) ~ bbs(x, df=4)",
+                          "sigma": "log(rent) ~ 1"},
+                         data, family=mb.GaussianLSS(),
+                         control=mb.boost_control(200, 0.1))
+    smallest, largest = float(np.min(data["rent"])), float(np.max(data["rent"]))
+    held = {"x": np.zeros(3), "rent": np.array([0.1 * smallest, 0.5 * smallest, 3.0 * largest])}
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = mb.evaluate_distribution(fit, held, data_role="external")
+    parameters = fit.params(newdata=held, type="response")
+    mu, sigma = np.asarray(parameters["mu"]), np.asarray(parameters["sigma"])
+    np.testing.assert_allclose(
+        result.negative_log_score,
+        -scipy_stats.lognorm.logpdf(held["rent"], s=sigma, scale=np.exp(mu)), rtol=1e-10)
+    np.testing.assert_allclose(
+        result.pit, scipy_stats.lognorm.cdf(held["rent"], s=sigma, scale=np.exp(mu)), rtol=1e-8)
+
+
+def test_fold_scoring_transforms_the_held_out_response_exactly():
+    """The refit cross-validation path builds the held-out response with the
+    same exact transform, not the fold's training-range hold."""
+    from mboostrs.transforms import (TransformRecipe, apply_recipe, exact_response_step,
+                                     extract_transforms, fit_recipe)
+
+    training = {"rent": np.array([2.0, 3.0]), "x": np.zeros(2)}
+    recipe = fit_recipe(extract_transforms("log(rent) ~ x", training)[1], training)
+    (step,) = [s for s in recipe.steps if s.source == "rent"]
+    assert step.params == (2.0,)
+    held = {"rent": np.array([0.5, 4.0]), "x": np.zeros(2)}
+    out = apply_recipe(TransformRecipe((exact_response_step(step),)), held)
+    np.testing.assert_allclose(out[step.name], np.log([0.5, 4.0]))

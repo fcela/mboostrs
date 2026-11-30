@@ -37,7 +37,7 @@ def refitted_cv_path(model, folds_matrix, judge_mask, weights, cache=None):
         _is_binomial_cbind,
         _replay_transforms,
     )
-    from mboostrs.transforms import TransformRecipe, apply_recipe
+    from mboostrs.transforms import TransformRecipe, apply_recipe, exact_response_step
 
     spec = require_row_subsettable(model, "cvrisk(preprocessing='refit')",
                                   refit_preprocessing=True)
@@ -107,7 +107,10 @@ def refitted_cv_path(model, folds_matrix, judge_mask, weights, cache=None):
         response_recipe = getattr(fitted, "_response_transform", None)
         scoring_data = held_data
         if response_recipe is not None:
-            scoring_data = apply_recipe(TransformRecipe((response_recipe,)), held_data)
+            # The held-out outcome is transformed exactly, not held at the
+            # fold's smallest training value (see exact_response_step).
+            scoring_data = apply_recipe(TransformRecipe((exact_response_step(response_recipe),)),
+                                        held_data)
         observed = _extract_response(scoring_data, fitted._response_name, fitted.family)
         nuisance = (getattr(fitted, "_nuisance_vec_path", None)
                     if is_glmboost(fitted) else getattr(fitted, "_family_sigma_path", None))
