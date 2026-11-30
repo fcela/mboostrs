@@ -1,5 +1,5 @@
 {
- "artifacts": 46,
+ "artifacts": 44,
  "last_change": {
   "bench_agent_search.json": {
    "last_commit": "40229a489d1c",
@@ -56,14 +56,6 @@
   "bench_drivers_preexploration.json": {
    "last_commit": "80ea636c6943",
    "last_committed": "2026-09-28"
-  },
-  "bench_fdic_distill_unfold.json": {
-   "last_commit": "364881cef7b0",
-   "last_committed": "2026-09-30"
-  },
-  "bench_fdic_preexplore_reason.json": {
-   "last_commit": "5ee721526a99",
-   "last_committed": "2026-09-30"
   },
   "bench_gamma.json": {
    "last_commit": "13cd349a1abe",
@@ -229,12 +221,6 @@
   ],
   "bench_drivers.json": [],
   "bench_drivers_preexploration.json": [],
-  "bench_fdic_distill_unfold.json": [
-   "row_identity"
-  ],
-  "bench_fdic_preexplore_reason.json": [
-   "row_identity"
-  ],
   "bench_gamma.json": [],
   "bench_gamma_lss.json": [],
   "bench_insights.json": [
@@ -334,5 +320,5 @@
   ],
   "bench_zero_inflated.json": []
  },
- "missing_fields": 75
+ "missing_fields": 73
 }

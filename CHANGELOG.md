@@ -71,6 +71,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`mb.plot` axes no longer start at zero when the data do not:** partial
+  effect, confidence-band, prediction-profile, accumulated-local-effect,
+  residual, distributional and LSS panels drew the predictor axis (and the
+  prediction axis of profiles and fitted values) from zero, so a predictor
+  observed between 88 and 133 was plotted on 0–140 with most of the panel
+  empty. Those axes now span the data. Bars, counts, densities, selection
+  frequencies and iteration axes keep zero, where it is the baseline.
+- **Book:** the two FDIC bank-panel case studies are replaced by one,
+  `cases/fdic_deposit_passthrough`, which asks how much of the 2022–2023
+  policy-rate increases banks passed on to depositors and how that depended
+  on funding, size, branches and lending. It builds the model in seven
+  scored steps on folds grouped by bank, with each candidate's number of
+  steps tuned inside each fold, and evaluates it once on held-out banks. The
+  earlier pages compared candidates at one fixed step count, which favoured
+  the tree term. Six book charts that included zero on an axis far from the
+  data now span the data.
 - **Tree prediction with unseen categorical levels was slow:**
   `unseen_levels="average"` averaged each tree over every training level row
   by row, allocating a per-level vector per row and rebuilding it at every

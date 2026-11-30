@@ -143,8 +143,7 @@ project:
         - file: cases/shape_constraint_and_variable_selection.ipynb
         - file: cases/deposit_elasticity.ipynb
         - file: cases/deposit_saturation.ipynb
-        - file: cases/fdic_preexplore_reason.ipynb
-        - file: cases/fdic_distill_unfold.ipynb
+        - file: cases/fdic_deposit_passthrough.ipynb
         - file: cases/desk_ops_exceptions.ipynb
         - file: cases/cz_inequality.ipynb
         - file: cases/cz_known_variance.ipynb

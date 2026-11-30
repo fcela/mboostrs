@@ -37,8 +37,7 @@ This index lists every case in the book's case-study part under one task and one
 - [](stopping_rule.ipynb) — Introductory
 - [](learner_flexibility.ipynb) — Advanced
 - [](term_choice.ipynb) — Advanced
-- [](fdic_preexplore_reason.ipynb) — Advanced
-- [](fdic_distill_unfold.ipynb) — Advanced
+- [](fdic_deposit_passthrough.ipynb) — Advanced
 - [](autospec_bodyfat.ipynb) — Advanced
 - [](budgeted_interaction_search.ipynb) — Advanced
 - [](bodyfat_modeler.ipynb) — Advanced
@@ -160,8 +159,7 @@ This index lists every case in the book's case-study part under one task and one
 - [](shape_constraint_and_variable_selection.ipynb) — Shape constraints and causal checks
 - [](deposit_elasticity.ipynb) — Shape constraints and causal checks
 - [](deposit_saturation.ipynb) — Shape constraints and causal checks
-- [](fdic_preexplore_reason.ipynb) — Model selection and specification search
-- [](fdic_distill_unfold.ipynb) — Model selection and specification search
+- [](fdic_deposit_passthrough.ipynb) — Model selection and specification search
 - [](desk_ops_exceptions.ipynb) — Classification, counts and forecasting
 - [](cz_inequality.ipynb) — Spatial and grouped data
 - [](cz_known_variance.ipynb) — Spatial and grouped data
