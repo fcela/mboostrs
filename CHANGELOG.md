@@ -44,6 +44,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   R's offsets, as the R-side test does: on their data R's log-shape search
   stops at the edge of its interval, which mboostrs widens (the "GammaLSS
   offset search" parity note). The full R comparison suite passes.
+- **Scores of a transformed response outside the training range.** For a
+  model of `log(y)` or `sqrt(y)`, `evaluate_distribution` held an observed
+  outcome below the smallest training value at that value before scoring it,
+  the guard meant for predictors, so such an outcome got the density and PIT
+  of the training minimum and scored better than it should have. Refit
+  cross-validation (`cvrisk(preprocessing="refit")`) did the same to the
+  held-out fold's response. Both now transform the observed response
+  exactly.
+- **Book: Munich rents, the typical rent and its range.** The distributional
+  Munich page is rewritten around the rent index's question: the typical
+  rent and the range of normal rents for an apartment. It shows the data
+  (including the heaped construction years), finds from held-out residuals
+  that the spread of rents depends on construction year and not on floor
+  area, replaces the lognormal by the Box-Cox Cole-Green distribution for
+  the skewness the residuals show, tests central heating and district as
+  explanations, and reads the final model as multiplicative factors, a fan
+  of rent quantiles and a rent-index table. The data are cited to Fahrmeir
+  et al. (2013) and the R package `gamlss.data`.
 
 ## [0.2.11] - 2026-11-29
 

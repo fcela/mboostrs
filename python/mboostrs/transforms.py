@@ -503,11 +503,29 @@ def response_inverse(step, values):
     return _apply_kernel("transform_inverse", kind, step.params, values)
 
 
+def exact_response_step(step):
+    """The response step without the training-range hold of `log` and `sqrt`.
+
+    `fit_recipe` records the smallest training value of a `log` or `sqrt`
+    column, and a new value below it is held there so that a predictor never
+    reaches log(0). An observed outcome is not a predictor: holding a rent of
+    40 at a training minimum of 55 would score the model on a rent that was
+    not observed. Scores, residuals and fold risks therefore transform the
+    response exactly, and a value outside the transform's domain is refused
+    by the caller's finiteness check.
+    """
+    if step.kind in ("log", "sqrt") and step.params:
+        return _Step(step.name, step.kind, step.sources, step.expression, ())
+    return step
+
+
 def response_forward(step, values):
     """``g(y)``: the original response on the transformed scale the fit
     works on. A PIT or a residual needs the observed outcome on the scale
-    the family was fitted to, without changing the caller's data."""
-    return _evaluate(step, {step.source: np.asarray(values, dtype=np.float64)})
+    the family was fitted to, without changing the caller's data. The
+    transform is exact (see `exact_response_step`)."""
+    return _evaluate(exact_response_step(step),
+                     {step.source: np.asarray(values, dtype=np.float64)})
 
 
 def response_jacobian(step, original):
