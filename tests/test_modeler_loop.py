@@ -315,10 +315,11 @@ def test_a_distributional_proposal_searches_the_location_and_rechecks_the_scale(
     assert type(result.family).__name__ == "GaussianLSS"
     assert "w" in mb.formula.term_variables(result.spec)
     assert any("%X%" in term for term in mb.explore.split_terms(result.spec))
-    # The proposal's scale tree stood in for the missing interaction; with the
-    # mean complete, a constant scale scores better and replaces it.
+    # The proposal's scale tree stood in for the missing interaction; on the
+    # searched mean it scores worse than a constant scale and is not adopted.
     check = _steps(result, "scale-check")[0]
-    assert check["kept"] is False and check["delta"] < 0
+    assert check["proposed"]["sigma"].startswith("btree(")
+    assert check["adopted"] is False and check["delta"] > 0
     assert result.parameters == {"sigma": "1"}
     assert result.formula == {"mu": f"y ~ {result.spec}", "sigma": "y ~ 1"}
     assert type(result.model).__name__ == "LSSModel"
@@ -350,5 +351,17 @@ def test_a_shared_distributional_formula_gives_each_parameter_its_right_hand_sid
     proposal = _steps(result, "autospec")[0]
     assert proposal["family"] == "GammaLSS" and isinstance(proposal["formula"], str)
     check = _steps(result, "scale-check")[0]
-    assert check["parameters"]["sigma"] == proposal["formula"].split("~", 1)[1].strip()
+    assert check["proposed"]["sigma"] == proposal["formula"].split("~", 1)[1].strip()
     assert type(result.model).__name__ == "LSSModel"
+
+
+def test_a_real_scale_effect_is_adopted_after_the_mean_search():
+    rng = np.random.default_rng(5)
+    n = 400
+    x, z = rng.uniform(-1, 1, n), rng.uniform(-1, 1, n)
+    y = 2 * x + rng.normal(0, np.exp(0.9 * z), n)
+    result = modeler_loop({"x": x, "z": z, "y": y}, budget=60, max_rounds=2)
+    check = _steps(result, "scale-check")[0]
+    assert check["adopted"] is True and check["delta"] < -2 * check["se"]
+    assert "z" in mb.formula.term_variables(result.parameters["sigma"])
+    assert "z" not in mb.formula.term_variables(result.spec)

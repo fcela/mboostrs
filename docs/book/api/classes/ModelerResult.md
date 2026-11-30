@@ -30,7 +30,7 @@ ModelerResult(
 
 Model and specification selected by the loop, with the decision record.
 
-Source: [`python/mboostrs/modeler.py` lines 688-749](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L688-L749)
+Source: [`python/mboostrs/modeler.py` lines 690-751](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L690-L751)
 
 ## Members
 
@@ -51,7 +51,7 @@ ModelerResult.formula
 The selected formula: one string, or with a distributional family
 the mapping of parameter to formula that `gamboostLSS` takes.
 
-Source: [`python/mboostrs/modeler.py` lines 715-724](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L715-L724)
+Source: [`python/mboostrs/modeler.py` lines 717-726](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L717-L726)
 
 (modelerresult-to_dict)=
 ## `ModelerResult.to_dict`
@@ -64,4 +64,4 @@ ModelerResult.to_dict(*, include_arrays=False)
 
 Editable specification and audit trail, excluding model internals.
 
-Source: [`python/mboostrs/modeler.py` lines 726-744](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L726-L744)
+Source: [`python/mboostrs/modeler.py` lines 728-746](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L728-L746)
