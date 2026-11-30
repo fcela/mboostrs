@@ -32,7 +32,7 @@ Specification selected by the policy, with evidence for each step.
 `profile` is linear, additive, tensor, varying (interactions using
 `by=` without a tensor), or hybrid (an accepted residual tree).
 
-Source: [`python/mboostrs/policy.py` lines 901-963](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L901-L963)
+Source: [`python/mboostrs/policy.py` lines 903-965](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L903-L965)
 
 ## Members
 
@@ -53,7 +53,7 @@ PolicyResult.adopted
 
 The rungs the ladder climbed, in order.
 
-Source: [`python/mboostrs/policy.py` lines 927-930](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L927-L930)
+Source: [`python/mboostrs/policy.py` lines 929-932](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L929-L932)
 
 (policyresult-fits)=
 ## `PolicyResult.fits`
@@ -66,7 +66,7 @@ PolicyResult.fits
 
 Model fits the whole procedure spent.
 
-Source: [`python/mboostrs/policy.py` lines 932-935](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L932-L935)
+Source: [`python/mboostrs/policy.py` lines 934-937](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L934-L937)
 
 (policyresult-to_dict)=
 ## `PolicyResult.to_dict`
@@ -79,4 +79,4 @@ PolicyResult.to_dict(*, include_arrays=False)
 
 A JSON-safe record: the specification, the trail and the cost.
 
-Source: [`python/mboostrs/policy.py` lines 937-957](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L937-L957)
+Source: [`python/mboostrs/policy.py` lines 939-959](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L939-L959)

@@ -31,4 +31,4 @@ person's own additions are recorded as `modeler-stated`.
 - `judgment` (callable): `judgment(digest) -> dict`; see `LLMJudge`.
 - `domain_context` (str, optional): What the columns and the study mean, sent with the digest.
 
-Source: [`python/mboostrs/modeler.py` lines 574-657](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L574-L657)
+Source: [`python/mboostrs/modeler.py` lines 586-669](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L586-L669)

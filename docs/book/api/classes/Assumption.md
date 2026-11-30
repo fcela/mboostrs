@@ -16,4 +16,4 @@ Assumption(
 
 One causal statement with its provenance, never inferred from data.
 
-Source: [`python/mboostrs/modeler.py` lines 109-122](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L109-L122)
+Source: [`python/mboostrs/modeler.py` lines 121-134](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L121-L134)
