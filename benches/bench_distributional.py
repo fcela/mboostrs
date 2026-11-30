@@ -47,6 +47,30 @@ def sample(seed, n, scenario):
     return d, mu, sigma
 
 
+GRID_POINTS = np.linspace(-.97, .97, 49)
+# Each grid varies one predictor; the others are held at the stated values.
+GRIDS = {
+    "x1": {"vary": "x1", "fixed": {"x2": 0.0, "x3": 0.0}},
+    "x3": {"vary": "x3", "fixed": {"x1": 0.0, "x2": 0.0}},
+    "x1_at_x2_minus": {"vary": "x1", "fixed": {"x2": -.8, "x3": 0.0}},
+    "x1_at_x2_plus": {"vary": "x1", "fixed": {"x2": .8, "x3": 0.0}},
+}
+PIT_BINS = 20
+
+
+def grid_data():
+    """Rows for the curve grids; all other predictors are 0, the response is a placeholder."""
+    blocks = []
+    for spec in GRIDS.values():
+        block = {name: np.zeros(len(GRID_POINTS)) for name in FEATURES}
+        block[spec["vary"]] = GRID_POINTS.copy()
+        for name, value in spec["fixed"].items():
+            block[name] = np.full(len(GRID_POINTS), value)
+        block["y"] = np.zeros(len(GRID_POINTS))
+        blocks.append(block)
+    return blocks
+
+
 def subset(data, mask):
     return {key: value[mask] for key, value in data.items()}
 
@@ -181,8 +205,20 @@ def run(library, scenario, track, repeat):
         if not valid:
             raise RuntimeError(f"all configurations failed: {inner}")
         best = min(valid, key=lambda row: row["log_score"])["configuration"]
-        mu, sigma, size = fit_predict(library, training, test, best, track, seed)
+        # The curve grids are predicted by the same final fit, appended to the test rows.
+        blocks = grid_data()
+        stacked = {key: np.concatenate([test[key], *(b[key] for b in blocks)]) for key in test}
+        mu_all, sigma_all, size = fit_predict(library, training, stacked, best, track, seed)
+        n_test = len(test["y"])
+        mu, sigma = mu_all[:n_test], sigma_all[:n_test]
+        curves = {}
+        for index, name in enumerate(GRIDS):
+            part = slice(n_test + index * len(GRID_POINTS), n_test + (index + 1) * len(GRID_POINTS))
+            curves[name] = {"mu": np.round(mu_all[part], 5).tolist(),
+                            "sigma": np.round(sigma_all[part], 5).tolist()}
         scores = gaussian_scores(test["y"], mu, sigma)
+        pit = norm.cdf((test["y"] - mu) / sigma)
+        pit_counts = np.histogram(pit, bins=PIT_BINS, range=(0, 1))[0].tolist()
     # Independent scipy evaluation is an oracle for the shared scoring code.
     np.testing.assert_allclose(scores["log_score"], -norm.logpdf(test["y"], mu, sigma),
                                rtol=1e-12, atol=1e-12)
@@ -192,6 +228,7 @@ def run(library, scenario, track, repeat):
         "input_digest": data_digest({"training": training, "test": test, "folds": assignment}),
         "configuration": best, "inner": inner, "size": size,
         "metrics": {key: float(np.mean(value)) for key, value in scores.items()},
+        "pit_counts": pit_counts, "curves": curves,
         "mean_function_mse": float(np.mean((mu - true_mu)**2)),
         "log_scale_mse": float(np.mean((np.log(sigma) - np.log(true_sigma))**2)),
         "oracle_log_score": float(np.mean(gaussian_scores(test["y"], true_mu,
@@ -231,6 +268,8 @@ def main():
         "test_access": "after all configuration choices; no response clipping",
         "warmup": "dependency imports only; no repeated fixed-workload timing or speed ratio",
         "timed_boundary": "all inner fits, final refit, prediction and score calculation",
+        "curve_grid": {"points": [float(GRID_POINTS[0]), float(GRID_POINTS[-1]), len(GRID_POINTS)],
+                       "grids": GRIDS, "pit_bins": PIT_BINS},
     }
     doc = evidence_document(protocol, args.repeats, [__file__, "benches/study_evidence.py"])
     if "gamboostLSS" in args.libraries:

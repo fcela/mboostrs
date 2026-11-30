@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Book: distributional comparison rewritten around a question.** The page
+  asks which of mboostrs, gamboostLSS, mssm and NGBoost gives the better
+  predictive distribution when the mean and the spread both vary, and answers
+  it with the excess log score over the known true distribution, paired
+  differences with intervals, coverage with width, PIT histograms, fitted mean
+  and standard-deviation curves against the truth, and workflow time.
+  `benches/bench_distributional.py` also records the PIT histogram and the
+  fitted mean and standard deviation on four prediction grids for every run,
+  and `bench_distributional.json` is regenerated. The page explains the
+  difference between mboostrs and gamboostLSS at equal settings: mboostrs
+  standardizes the response by default (`response_scale="auto"`); with
+  `response_scale=None` the two agree to rounding error.
+
 ## [0.2.12] - 2026-11-30
 
 ### Changed
