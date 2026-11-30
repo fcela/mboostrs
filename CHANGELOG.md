@@ -6,8 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.12] - 2026-11-30
+
 ### Changed
 
+- **Dependencies.** The Rust crates use `ndarray` 0.17 and `rand` 0.10.4;
+  predictions from release builds before and after the `ndarray` update are
+  bit-identical. The book's build tooling uses Remix 2, mermaid-cli 12 and
+  KaTeX 0.18.
 - **Capability statuses are derived from the validation records.** Each
   record in `capability_manifest.json` now states its `kind` (a comparison
   with an outside reference, a behaviour test, or a documented deviation),
