@@ -69,7 +69,10 @@ def test_deterministic_loop_records_every_step():
     assert result.mstop >= 1
     mb.formula.parse_gamboost_formula(f"y ~ {result.spec}")
     assert {item.action for item in result.action_evidence} >= {
-        "set_spec", "fit", "term_report", "interaction_screen", "compare", "tune"}
+        "set_spec", "term_report", "interaction_screen", "compare", "tune"}
+    # Each round scores its terms at the incumbent's own tuned step count.
+    rounds = {s["round"] for s in result.transcript.steps if "round" in s}
+    assert {s["round"] for s in _steps(result, "tune")} == rounds
     assert result.to_dict()["action_evidence"]
 
 
@@ -281,3 +284,42 @@ def test_modeler_loop_records_advisory_traps_alongside_the_estimate():
     # A numeric frame carries no timestamp, so the timing claim stays
     # unverified: the estimate ships with that recorded.
     assert {f.name for f in result.trap_report.advisory} == {"timing_unverifiable"}
+
+
+def _interaction_draw(repeat):
+    """A training draw of the benchmark process whose mean is an interaction
+    of u and v plus a linear effect of w."""
+    from benches import bench_agent_search as search
+
+    seed = 31000 + repeat * 101
+    frame, _, _ = search.SCENARIOS["pure_interaction"].build(
+        np.random.default_rng(seed), 400, np.random.default_rng(seed + 1))
+    return frame
+
+
+def test_terms_are_scored_at_the_incumbents_tuned_step_count():
+    # autospec proposes one step at nu=1 here. Scored at that step count after
+    # the interaction is added, every other term earns exactly nothing, and the
+    # true effect of w used to be removed with them.
+    frame = _interaction_draw(4)
+    result = modeler_loop(frame, family=mb.Gaussian(), budget=80, max_rounds=3)
+    assert _steps(result, "autospec")[0]["mstop"] == 1
+    assert "w" in mb.formula.term_variables(result.spec)
+    assert any("%X%" in term for term in mb.explore.split_terms(result.spec))
+
+
+def test_a_distributional_proposal_searches_the_location_and_rechecks_the_scale():
+    frame = _interaction_draw(3)
+    result = modeler_loop(frame, budget=80, max_rounds=3)
+    assert _steps(result, "autospec")[0]["family"] == "GaussianLSS"
+    assert type(result.family).__name__ == "GaussianLSS"
+    assert "w" in mb.formula.term_variables(result.spec)
+    assert any("%X%" in term for term in mb.explore.split_terms(result.spec))
+    # The proposal's scale tree stood in for the missing interaction; with the
+    # mean complete, a constant scale scores better and replaces it.
+    check = _steps(result, "scale-check")[0]
+    assert check["kept"] is False and check["delta"] < 0
+    assert result.parameters == {"sigma": "1"}
+    assert result.formula == {"mu": f"y ~ {result.spec}", "sigma": "y ~ 1"}
+    assert type(result.model).__name__ == "LSSModel"
+    assert result.to_dict()["parameters"] == {"sigma": "1"}

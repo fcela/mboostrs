@@ -7,8 +7,20 @@ specification (:func:`~mboostrs.autospec`), report what each term earns
 (:func:`~mboostrs.suggest_specifications`), and let paired fold evidence
 decide adoption (:func:`~mboostrs.compare_specifications`, two paired
 standard errors; a removal the folds cannot distinguish from no change
-keeps the smaller specification), then set the final step count
-(:func:`~mboostrs.tune_mstop`). Run with ``judgment=None`` it is fully
+keeps the smaller specification). Each round starts by cross-validating the
+incumbent's step count (:func:`~mboostrs.tune_mstop`), so a term is scored at
+the step count of the formula it belongs to; the proposal's step count suits
+the proposal, and after an added interaction it can be so small that the
+other terms are never selected and their removal costs nothing.
+
+A distributional proposal (``GaussianLSS`` and the other LSS families) gives
+each parameter its own formula. The search edits the location formula
+(``mu``) and holds the others fixed. After the last round, the scale model is
+scored once more against a constant scale and replaced by it unless it is
+better by two paired standard errors: autospec chose it for the proposal's
+mean, and structure that mean lacked shows up as uneven spread. The result's
+``parameters`` holds the other parameters' right-hand sides and ``formula``
+the full mapping. Run with ``judgment=None`` it is fully
 deterministic and makes no network request; it is the documented search
 the agent benchmarks record.
 
@@ -693,13 +705,31 @@ class ModelerResult:
     locked_columns: tuple = ()
     budget_report: dict | None = None
     action_evidence: tuple = ()
+    #: With a distributional family, the right-hand side of every parameter
+    #: after the location; `spec` is the location's. None for a
+    #: single-parameter family.
+    parameters: dict | None = None
+    #: The response column the formulas model.
+    response: str | None = None
+
+    @property
+    def formula(self):
+        """The selected formula: one string, or with a distributional family
+        the mapping of parameter to formula that `gamboostLSS` takes."""
+        lhs = quote_response(self.response or "y")
+        if self.parameters is None:
+            return f"{lhs} ~ {self.spec}"
+        location = tuple(self.family.param_names)[0]
+        return {location: f"{lhs} ~ {self.spec}",
+                **{name: f"{lhs} ~ {part}" for name, part in self.parameters.items()}}
 
     def to_dict(self, *, include_arrays=False):
         """Editable specification and audit trail, excluding model internals."""
         from mboostrs._output import json_safe
 
         return json_safe({
-            "spec": self.spec, "family": type(self.family).__name__,
+            "spec": self.spec, "parameters": self.parameters,
+            "family": type(self.family).__name__,
             "mstop": self.mstop, "groups": self.groups, "fits": self.fits,
             "stop_reason": self.stop_reason, "locked_columns": self.locked_columns,
             "judgment_calls": self.judgment_calls,
@@ -918,7 +948,17 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
 
     family, mstop = rec.family, int(rec.mstop)
     nu = rec.control.nu if rec.control is not None else 0.1
-    spec = partition_tilde(rec.formula)[2].strip()
+    # A distributional proposal gives each parameter its own formula. The
+    # search edits the location's (the first parameter's) and holds the
+    # others fixed until the scale check after the last round.
+    parameters = None
+    if isinstance(rec.formula, Mapping):
+        location, *others = tuple(family.param_names)
+        spec = partition_tilde(rec.formula[location])[2].strip()
+        parameters = {name: partition_tilde(rec.formula[name])[2].strip()
+                      if name in rec.formula else "1" for name in others}
+    else:
+        spec = partition_tilde(rec.formula)[2].strip()
     if base_locks:
         absent = [c for c in base_locks if c not in _columns_of(spec)]
         if absent:
@@ -936,7 +976,7 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
     active_workflow = _CURRENT.get()
     action_session = open_search(
         data, response, family=family, score="family", folds=folds, seed=seed,
-        groups=groups, nu=nu, mstop=mstop, locks=base_locks,
+        groups=groups, nu=nu, mstop=mstop, locks=base_locks, parameters=parameters,
         budget=None if active_workflow is None else active_workflow.budget)
     action_session.run("set_spec", rhs=spec)
     from mboostrs.build import build_info
@@ -944,19 +984,38 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
 
     search_id = hashlib.sha256(json.dumps({
         "data": data_fingerprint(data), "spec": spec, "seed": seed,
+        **({} if parameters is None else {"parameters": parameters}),
         "family": type(family).__name__, "build": build_info()["build_id"],
     }, sort_keys=True).encode()).hexdigest()
     candidates = {f"add {lead.term}": f"{spec} + {lead.term}"
                   for lead in rec.evidence.get("interactions", ())[:2]}
 
+    def tune():
+        """Cross-validate the step count of the incumbent and fit it.
+
+        Terms are scored at the incumbent's own step count: a removal measured
+        at the step count of an earlier formula can cost nothing only because
+        that count is too small for the formula now being searched.
+        """
+        nonlocal fits, mstop
+        tuning = action_session.run(
+            "tune", start=tune_start if tune_start is not None
+            else max(mstop, 200), fold_local=False).value
+        fits += tuning.fits + 2  # tuning's skeleton and final full-data fit
+        mstop = tuning.mstop
+        if checkpoint is not None:
+            checkpoint(spec=spec, family=family, mstop=mstop, model=tuning.model,
+                       parameters=parameters, groups=groups,
+                       judgment_calls=judgment_calls, locked_columns=base_locks)
+        return tuning, (spec, parameters)
+
     judgment_calls = 0
     stop_reason = "round_limit"
+    tuning, tuned_for = None, None
     for round_index in range(max_rounds):
-        fit = action_session.run("fit").value
-        fits += 1
-        if checkpoint is not None:
-            checkpoint(spec=spec, family=family, mstop=mstop, model=fit, groups=groups,
-                       judgment_calls=judgment_calls, locked_columns=base_locks)
+        tuning, tuned_for = tune()
+        t.log("tune", round=round_index, spec=spec, mstop=mstop)
+        fit = tuning.model
         report = action_session.run("term_report", shapes=(round_index == 0)).value
         fits += report.fits
         screened = action_session.run(
@@ -1087,16 +1146,30 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
               spec=spec, comparison_id=comparison_id)
         candidates = {}
 
-    tuning = action_session.run(
-        "tune", start=tune_start if tune_start is not None
-        else max(mstop, 200), fold_local=False).value
-    fits += tuning.fits + 2  # tuning's skeleton and final full-data fit
-    if checkpoint is not None:
-        checkpoint(spec=spec, family=family, mstop=tuning.mstop, model=tuning.model,
-                   groups=groups, judgment_calls=judgment_calls, locked_columns=base_locks)
+    if parameters is not None and any(part != "1" for part in parameters.values()):
+        # The proposal's scale model was chosen for the proposal's mean. Once
+        # the mean is searched, structure the proposal lacked no longer shows
+        # as uneven spread, so the scale model is scored again against a
+        # constant scale and kept only if it still earns its terms.
+        if tuned_for != (spec, parameters):
+            tuning, tuned_for = tune()
+        constant = {location: spec, **{name: "1" for name in parameters}}
+        compared = action_session.run("compare", candidates={"constant scale": constant})
+        row = compared.value[1]
+        fits += compared.value[-1]["cumulative fit count"]
+        keep_scale = not (row["change"] <= 0 or row["change"] < 2 * row["change se"])
+        t.log("scale-check", parameters=parameters, delta=round(row["change"], 5),
+              se=round(row["change se"], 5), kept=keep_scale,
+              rule="the constant scale is adopted unless it is worse by two paired SE")
+        if not keep_scale:
+            action_session.run("adopt", comparison_id=compared.evidence_id,
+                               candidate="constant scale", simplification_se=2.0)
+            parameters = dict(action_session.parameters)
+    if tuned_for != (spec, parameters):
+        tuning, tuned_for = tune()
     t.log("final", spec=spec, mstop=tuning.mstop, sentence=tuning.sentence,
           fits=fits, stop_reason=stop_reason, search_id=search_id,
-          nu=nu, seed=seed)
+          nu=nu, seed=seed, **({} if parameters is None else {"parameters": parameters}))
 
     causal_result = None
     trap_report = None
@@ -1128,6 +1201,7 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
                             if isinstance(v, (int, float, str, bool))},
                   assumptions=ledger.to_list())
     return ModelerResult(spec=spec, family=family, mstop=tuning.mstop,
+                         parameters=parameters, response=response,
                          groups=groups, transcript=t, ledger=ledger,
                          refusals=refusals, fits=fits,
                          causal_result=causal_result, trap_report=trap_report,
@@ -1200,6 +1274,7 @@ def modeler_loop(frame, response="y", *, family=None, transcript=None, judgment=
         fit = gamboost(f"{quote_response(response)} ~ {rhs}", initial_data, family=initial.family,
                        control=initial.control, na_action="omit")
         best = ModelerResult(spec=rhs, family=initial.family, mstop=mstop, groups=(),
+                             response=response,
                              transcript=transcript, ledger=AssumptionLedger(), refusals=[],
                              fits=tracker.charges, model=fit, locked_columns=required)
         transcript.log("budget-fallback", spec=rhs, mstop=mstop,

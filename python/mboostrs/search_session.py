@@ -140,13 +140,30 @@ class SearchSession:
     fixed when the session opens. Test rows are accepted only by the one-time
     ``final_evaluate`` action after ``freeze``. The Python caller must keep its
     own test data out of training and domain-context arguments.
+
+    With a distributional family (``GaussianLSS`` and the other LSS families),
+    ``parameters`` holds the right-hand sides of every parameter after the
+    first, for example ``{"sigma": "bbs(x)"}``. The specification the session
+    edits is then the first parameter's (the location, ``mu``), and every fit
+    and score uses the location right-hand side together with the fixed ones.
+    A `compare` candidate may also be a mapping that names every parameter, so
+    that a change to the fixed parameters is scored and adopted the same way.
+    The actions that read a single-parameter fit are not offered in this mode.
+    Without ``parameters``, a distributional family shares the one right-hand
+    side across its parameters, as a single-formula `gamboostLSS` call does.
     """
+
+    #: Actions offered when `parameters` holds the non-location parameters fixed.
+    _DISTRIBUTIONAL_ACTIONS = frozenset({
+        "classify", "column_screen", "hypothesis", "set_spec", "lock", "compare",
+        "evaluate", "term_report", "tune", "fit", "interaction_screen", "adopt",
+        "freeze"})
 
     def __init__(self, data, response, *, family=None, score="mse", folds=5,
                  seed=0, weights=None, groups=(), budget=None,
                  na_action="error", unseen_levels="average", score_parameter=None,
                  nu=0.1, mstop=100, locks=(), causal=None, forbidden_pairs=(),
-                 mandatory_terms=(), heredity="none"):
+                 mandatory_terms=(), heredity="none", parameters=None):
         if response not in column_names(data):
             raise ValueError(f"response {response!r} is absent from the training data")
         if budget is not None and not isinstance(budget, CostBudget):
@@ -214,6 +231,27 @@ class SearchSession:
         self._fold_count = (folds if isinstance(folds, int) and not isinstance(folds, bool)
                             else None)
         self.spec = None
+        self.parameters, self._location = None, None
+        if parameters is not None:
+            names = tuple(getattr(family, "param_names", ()))
+            if len(names) < 2:
+                raise ValueError(
+                    "parameters= holds the other parameters of a distributional "
+                    f"family fixed; {type(family).__name__} has no other parameter")
+            if score != "family":
+                raise ValueError("a distributional session is scored by the family's "
+                                 "joint proper score (score='family')")
+            if not isinstance(parameters, Mapping):
+                raise TypeError("parameters must map parameter names to right-hand sides")
+            unknown = sorted(set(parameters) - set(names[1:]))
+            if unknown:
+                raise ValueError(f"parameters names {unknown}; {type(family).__name__} "
+                                 f"takes {list(names[1:])} besides {names[0]!r}")
+            self._location = names[0]
+            self.parameters = {name: self._validate_rhs(parameters.get(name, "1"),
+                                                        location=False)
+                               for name in names[1:]}
+        self._opening_parameters = self.parameters
         self.model = None
         self._fitted_by_spec = {}
         self.frozen = False
@@ -236,6 +274,8 @@ class SearchSession:
         # constraints existed, so earlier checkpoints still replay.
         if self.constraints != DEFAULT_RULE:
             opening["constraints"] = self.constraints
+        if self.parameters is not None:
+            opening["parameters"] = self.parameters
         self._state_id = self._hash(opening)
 
     @staticmethod
@@ -314,6 +354,43 @@ class SearchSession:
         keep = np.ones(n, dtype=bool)
         keep[np.asarray(dropped, dtype=int)] = False
         return take_rows(data, keep)
+
+    def _scored(self, rhs):
+        """What a fit or score reads for `rhs`: the right-hand side itself, or
+        with fixed parameters the mapping of every parameter to its own."""
+        if self.parameters is None or isinstance(rhs, Mapping):
+            return rhs
+        return {self._location: rhs, **self.parameters}
+
+    def _formula(self, rhs):
+        """`_scored(rhs)` written as a formula, or one formula per parameter."""
+        scored = self._scored(rhs)
+        if isinstance(scored, Mapping):
+            return {name: f"{quote_response(self.response)} ~ {part}"
+                    for name, part in scored.items()}
+        return f"{quote_response(self.response)} ~ {scored}"
+
+    def _term_set(self, rhs):
+        """The terms `rhs` fits, keyed by parameter, for nesting comparisons."""
+        scored = self._scored(rhs)
+        if not isinstance(scored, Mapping):
+            return {(None, term) for term in split_terms(scored)}
+        return {(name, term) for name, part in scored.items()
+                for term in split_terms(part) if term.strip() != "1"}
+
+    def _validate_candidate(self, rhs):
+        """Check a compare candidate: a location right-hand side, or with fixed
+        parameters a mapping that names every parameter."""
+        if not isinstance(rhs, Mapping):
+            return self._validate_rhs(rhs)
+        if self.parameters is None:
+            raise ValueError("a mapping candidate names distribution parameters; open "
+                             "the session with parameters= for a distributional family")
+        names = (self._location, *self.parameters)
+        if set(rhs) != set(names):
+            raise ValueError(f"a mapping candidate names every parameter: {list(names)}")
+        return {name: self._validate_rhs(rhs[name], location=name == self._location)
+                for name in names}
 
     def _dispersion_attribution(self):
         """Mean-versus-dispersion attribution for a fitted count model.
@@ -541,6 +618,9 @@ class SearchSession:
         if any(row.action == "compare" and row.status == "measured"
                for row in self.evidence):
             actions["adopt"] = "adopt a candidate that clears the recorded search rule"
+        if self.parameters is not None:
+            actions = {name: purpose for name, purpose in actions.items()
+                       if name in self._DISTRIBUTIONAL_ACTIONS}
         if self.frozen and not self.evaluated:
             actions = {"final_evaluate": "score one untouched test sample once"}
         if self.evaluated:
@@ -609,6 +689,7 @@ class SearchSession:
             "score": self.score, "score_parameter": self.score_parameter,
             "fold_scheme": self.folds.scheme, "groups": self.groups,
             "locks": self.locks, "spec": self.spec, "mstop": self.mstop,
+            "parameters": self.parameters,
             "constraints": self.constraints,
             "forbidden_columns": sorted({self.response, *self._forbidden}),
             "causal_design": None if self.causal is None else self.causal.describe(),
@@ -653,6 +734,8 @@ class SearchSession:
             "input_weights": self.weights,
             "nu": self.nu, "mstop": self.mstop,
             "initial_mstop": self._opening_mstop, "spec": self.spec,
+            "initial_parameters": self._opening_parameters,
+            "parameters": self.parameters,
             "na_action": self.na_action, "unseen_levels": self.unseen_levels,
             "state_id": self._state_id, "hypotheses": self.hypotheses,
             "evidence": rows, "budget_report": self._tracker.report(),
@@ -677,6 +760,7 @@ class SearchSession:
                                                   else type(self.family).__name__),
             "score": self.score, "score_parameter": self.score_parameter,
             "spec": self.spec, "mstop": self.mstop, "locks": self.locks,
+            "parameters": self.parameters,
             "groups": self.groups, "data_id": self.data_id, "fold_id": self.fold_id,
             "fold_count": self._fold_count, "seed": self.seed,
             "nu": self.nu, "na_action": self.na_action,
@@ -745,11 +829,13 @@ class SearchSession:
             causal=causal, heredity=rule["heredity"],
             forbidden_pairs=[tuple(pair) for pair in rule["forbidden_pairs"]],
             mandatory_terms=tuple(rule["mandatory_terms"]),
+            parameters=record.get("initial_parameters"),
         )
         if session.fold_id != record["fold_id"]:
             raise ValueError("restored fold design differs after validation")
         initial_state = session._state_id
         session.spec = record["spec"]
+        session.parameters = record.get("parameters")
         session.locks = tuple(record["locks"])
         session.mstop = record["mstop"]
         session.hypotheses = list(record["hypotheses"])
@@ -873,7 +959,10 @@ class SearchSession:
                 return result.status
         return "action_limit"
 
-    def _validate_rhs(self, rhs):
+    def _validate_rhs(self, rhs, *, location=True):
+        """Check a right-hand side. Locks, mandatory terms and heredity are rules
+        about the mean, so a fixed non-location parameter (`location=False`)
+        is checked only for its columns and learners."""
         from mboostrs.modeler import _candidate_problem
         from mboostrs.transforms import extract_transforms
 
@@ -886,8 +975,19 @@ class SearchSession:
             raise ValueError(f"names forbidden column(s) {sorted(source_columns & forbidden)}")
         if source_columns - available:
             raise ValueError(f"names unknown column(s) {sorted(source_columns - available)}")
-        if set(self.locks) - source_columns:
+        if location and set(self.locks) - source_columns:
             raise ValueError(f"would drop locked column(s) {sorted(set(self.locks) - source_columns)}")
+        if not location:
+            if rhs.strip() == "1":
+                return "1"
+            rewritten, recipe = extract_transforms(
+                f"{quote_response(self.response)} ~ {rhs}", self._data)
+            problem = _candidate_problem(
+                partition_tilde(rewritten)[2], response=self.response, locks=(),
+                forbidden=set(), columns=available | {step.name for step in recipe.steps})
+            if problem:
+                raise ValueError(problem)
+            return rhs.strip()
         terms = rhs_terms(rhs)
         hits = forbidden_hits(terms, self.forbidden_pairs)
         if hits:
@@ -1355,19 +1455,27 @@ class SearchSession:
             candidates = options.get("candidates", {})
             if not isinstance(candidates, dict) or not candidates or "current" in candidates:
                 raise ValueError("compare needs named candidates other than 'current'")
-            candidates = {name: self._validate_rhs(rhs) for name, rhs in candidates.items()}
+            candidates = {name: self._scored(self._validate_candidate(rhs))
+                          for name, rhs in candidates.items()}
             rows = compare_specifications(
-                {"current": self.spec, **candidates}, self._data, self.response,
+                {"current": self._scored(self.spec), **candidates}, self._data, self.response,
                 family=self.family, folds=self.folds,
                 mstop=options.get("mstop", self.mstop), nu=self.nu, seed=self.seed,
                 weights=self.weights, score=self.score,
                 score_parameter=self.score_parameter, na_action=self.na_action,
                 unseen_levels=self.unseen_levels, include_evaluations=True)
-            baseline_terms = set(split_terms(self.spec))
+            if self.parameters is not None:
+                # A row that keeps the fixed parameters is reported, and
+                # adopted, as its location right-hand side.
+                for row in rows:
+                    rhs = row["rhs"]
+                    if {k: v for k, v in rhs.items() if k != self._location} == self.parameters:
+                        row["rhs"] = rhs[self._location]
+            baseline_terms = self._term_set(self.spec)
             contenders = []
             soft_removals = []
             for row in rows[1:]:
-                terms = set(split_terms(row["rhs"]))
+                terms = self._term_set(row["rhs"])
                 candidate = {"candidate": row["specification"], "rhs": row["rhs"],
                              "change": row["change"], "change_se": row["change se"]}
                 if row["change"] < -2 * row["change se"]:
@@ -1375,7 +1483,7 @@ class SearchSession:
                 elif terms < baseline_terms and row["change"] <= 2 * row["change se"]:
                     soft_removals.append(candidate)
             def order(row):
-                return row["change"], len(split_terms(row["rhs"])), row["candidate"]
+                return row["change"], len(self._term_set(row["rhs"])), row["candidate"]
             contenders.sort(key=order)
             soft_removals.sort(key=order)
             # The prefer-interpretable decision needs one more number than the
@@ -1402,6 +1510,8 @@ class SearchSession:
             rows = [{key: value for key, value in row.items()
                      if key != "evaluation"} for row in rows]
             summary = {"baseline": self.spec,
+                       **({} if self.parameters is None else
+                          {"parameters": self.parameters}),
                        "family": type(self.family).__name__,
                        "score": self.score, "fold_id": self.fold_id,
                        "two_se_candidates": contenders,
@@ -1455,7 +1565,7 @@ class SearchSession:
             if "weights" in fit_options or "nu" in fit_options:
                 raise ValueError("weights and nu belong to the session, not fit_options")
             evaluated = cv_risk(
-                self.spec, self._data, self.response, family=self.family,
+                self._scored(self.spec), self._data, self.response, family=self.family,
                 folds=self.folds, mstop=options.get("mstop", self.mstop),
                 nu=self.nu, seed=self.seed, weights=self.weights,
                 score=self.score, score_parameter=self.score_parameter,
@@ -1472,6 +1582,7 @@ class SearchSession:
             if evidence is None:
                 raise ValueError("adopt requires a measured comparison_id from this session")
             if (evidence.summary["baseline"] != self.spec
+                    or evidence.summary.get("parameters") != self.parameters
                     or evidence.summary["family"] != type(self.family).__name__
                     or evidence.summary["score"] != self.score
                     or evidence.summary["fold_id"] != self.fold_id):
@@ -1481,7 +1592,7 @@ class SearchSession:
                         if item["specification"] == name), None)
             if row is None or name == "current":
                 raise ValueError("candidate is absent from the cited comparison")
-            smaller = set(split_terms(row["rhs"])) < set(split_terms(self.spec))
+            smaller = self._term_set(row["rhs"]) < self._term_set(self.spec)
             tolerance = float(options.get("simplification_se", 0.0))
             if not np.isfinite(tolerance) or tolerance < 0:
                 raise ValueError("simplification_se must be finite and non-negative")
@@ -1489,9 +1600,15 @@ class SearchSession:
                       (smaller and row["change"] <= tolerance * row["change se"]))
             if not passed:
                 raise ValueError("candidate does not clear the stated adoption rule")
-            self.spec = row["rhs"]
+            if isinstance(row["rhs"], Mapping):
+                self.spec = row["rhs"][self._location]
+                self.parameters = {name: part for name, part in row["rhs"].items()
+                                   if name != self._location}
+            else:
+                self.spec = row["rhs"]
             self.model = None
-            return self.spec, {"spec": self.spec, "comparison_id": evidence_id,
+            return self.spec, {"spec": self.spec, "parameters": self.parameters,
+                               "comparison_id": evidence_id,
                                "candidate": name, "change": row["change"],
                                "change_se": row["change se"],
                                "simplification_se": tolerance}
@@ -1512,12 +1629,22 @@ class SearchSession:
         if action == "term_report":
             if self.score not in ("family", "mse"):
                 raise ValueError("term_report currently supports family risk or MSE")
-            report = term_report(f"{quote_response(self.response)} ~ {self.spec}", self._data,
+            if self.parameters is not None and (options.get("proxy_hygiene")
+                                                or options.get("concurvity")):
+                raise ValueError("proxy_hygiene and concurvity read a single-parameter "
+                                 "fit; they are not available with fixed parameters")
+            # A mapping specification is read as right-hand sides of `response`.
+            report = term_report(self._formula(self.spec) if self.parameters is None
+                                 else self._scored(self.spec), self._data,
+                                 response=None if self.parameters is None else self.response,
                                  family=self.family, folds=self.folds,
                                  mstop=options.get("mstop", self.mstop), nu=self.nu,
                                  seed=self.seed, score=self.score,
                                  na_action=self.na_action,
                                  shapes=options.get("shapes", False))
+            if self.parameters is not None:
+                report = _location_report(report, self._location,
+                                          f"{quote_response(self.response)} ~ {self.spec}")
             notes = (self._proxy_notes(report.contributions)
                      if options.get("proxy_hygiene", False) else [])
             concurvity, concurvity_pairs = (self._concurvity_notes()
@@ -1533,7 +1660,7 @@ class SearchSession:
             fit_options = dict(options.get("fit_options") or {})
             if "weights" in fit_options or "nu" in fit_options:
                 raise ValueError("weights and nu belong to the session, not fit_options")
-            tuning = tune_mstop(f"{quote_response(self.response)} ~ {self.spec}", self._data,
+            tuning = tune_mstop(self._formula(self.spec), self._data,
                                 self.family, folds=self.folds, seed=self.seed,
                                 start=options.get("start", self.mstop), nu=self.nu,
                                 weights=self.weights,
@@ -1554,14 +1681,24 @@ class SearchSession:
             if "weights" in fit_options or "nu" in fit_options:
                 raise ValueError("weights and nu belong to the session, not fit_options")
             step = fit_options.pop("step", "fixed")
-            self.model = gamboost(f"{quote_response(self.response)} ~ {self.spec}", self._data,
-                                  family=self.family, na_action=self.na_action,
-                                  control=boost_control(self.mstop, self.nu, step=step),
-                                  weights=self.weights, **fit_options)
+            if self.parameters is not None:
+                from mboostrs.gamlss import gamboostLSS
+
+                self.model = gamboostLSS(self._formula(self.spec), data=self._data,
+                                         families=self.family, na_action=self.na_action,
+                                         control=boost_control(self.mstop, self.nu, step=step),
+                                         weights=self.weights, **fit_options)
+            else:
+                self.model = gamboost(f"{quote_response(self.response)} ~ {self.spec}",
+                                      self._data, family=self.family,
+                                      na_action=self.na_action,
+                                      control=boost_control(self.mstop, self.nu, step=step),
+                                      weights=self.weights, **fit_options)
             self._fitted_by_spec[self.spec] = self.model
             return self.model, {"spec": self.spec, "mstop": self.mstop}
         if action == "interaction_screen":
-            residual = self.model.residuals(type="response")
+            residual = (self.model.residuals(type="response") if self.parameters is None
+                        else self.model.residuals(parameter=self._location, type="response"))
             screen_data = self._model_frame(self.model)
             screen_groups = tuple(dict.fromkeys((*self.groups, *options.get("groups", ()))))
             leads = screen_interactions(screen_data, residual, response=self.response,
@@ -1706,6 +1843,23 @@ class SearchSession:
             return self._data
         return {name: self._data[name] for name in column_names(self._data)
                 if name not in self._forbidden}
+
+
+def _location_report(report, location, formula):
+    """The rows of a distributional `term_report` that concern `location`,
+    read as the report of a single right-hand side `formula`.
+
+    The other parameters are held fixed by the session, so their removal and
+    shape rows are not candidates; the baseline is still the joint score.
+    """
+    from dataclasses import replace
+
+    def keep(rows):
+        return [{key: value for key, value in row.items() if key != "parameter"}
+                for row in rows if row.get("parameter") == location]
+
+    return replace(report, formula=formula, contributions=keep(report.contributions),
+                   shapes=keep(report.shapes))
 
 
 def open_search(data, response, **kwargs):
