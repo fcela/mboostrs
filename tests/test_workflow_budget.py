@@ -217,21 +217,23 @@ def test_policy_progress_reports_actual_fit_charges():
 
 def test_judge_sees_bounded_actual_resource_evidence():
     seen = []
+    # Term reports and comparisons tune each candidate inside every fold, so
+    # one round on this frame spends a few hundred fits.
     result = mb.modeler_loop(data(), budget=0, mstop=10, max_rounds=1,
-                             workflow_budget=mb.CostBudget(fits=200),
+                             workflow_budget=mb.CostBudget(fits=1000),
                              judgment=lambda digest: seen.append(digest) or {})
     assert seen
     resources = seen[0]["workflow_budget"]
     assert resources["fit_charges"] == seen[0]["cumulative_fits"]
-    assert resources["remaining_fit_charges"] == 200 - resources["fit_charges"]
+    assert resources["remaining_fit_charges"] == 1000 - resources["fit_charges"]
     assert "operations" not in resources
-    assert result.fits <= 200
+    assert result.fits <= 1000
 
 
 def test_judge_is_skipped_when_remaining_fits_cannot_price_a_proposal():
     seen = []
     options = dict(budget=0, mstop=10, max_rounds=1, tune_start=10)
-    mb.modeler_loop(data(), **options, workflow_budget=mb.CostBudget(fits=200),
+    mb.modeler_loop(data(), **options, workflow_budget=mb.CostBudget(fits=1000),
                     judgment=lambda digest: seen.append(digest) or {})
     limit = seen[0]["workflow_budget"]["fit_charges"] + 1
     result = mb.modeler_loop(
