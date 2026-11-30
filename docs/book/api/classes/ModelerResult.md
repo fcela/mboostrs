@@ -22,19 +22,36 @@ ModelerResult(
     stop_reason: str = 'round_limit',
     locked_columns: tuple = (),
     budget_report: dict | None = None,
-    action_evidence: tuple = ()
+    action_evidence: tuple = (),
+    parameters: dict | None = None,
+    response: str | None = None
 ) -> None
 ```
 
 Model and specification selected by the loop, with the decision record.
 
-Source: [`python/mboostrs/modeler.py` lines 676-719](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L676-L719)
+Source: [`python/mboostrs/modeler.py` lines 688-749](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L688-L749)
 
 ## Members
 
 | Member | Kind | Summary |
 |---|---|---|
+| `formula` | Property | The selected formula: one string, or with a distributional family |
 | `to_dict` | Method | Editable specification and audit trail, excluding model internals. |
+
+(modelerresult-formula)=
+## `ModelerResult.formula`
+
+*Property* of `ModelerResult`
+
+```python
+ModelerResult.formula
+```
+
+The selected formula: one string, or with a distributional family
+the mapping of parameter to formula that `gamboostLSS` takes.
+
+Source: [`python/mboostrs/modeler.py` lines 715-724](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L715-L724)
 
 (modelerresult-to_dict)=
 ## `ModelerResult.to_dict`
@@ -47,4 +64,4 @@ ModelerResult.to_dict(*, include_arrays=False)
 
 Editable specification and audit trail, excluding model internals.
 
-Source: [`python/mboostrs/modeler.py` lines 697-714](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L697-L714)
+Source: [`python/mboostrs/modeler.py` lines 726-744](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L726-L744)

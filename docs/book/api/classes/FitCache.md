@@ -19,7 +19,7 @@ returns the value the same computation produced. Opaque configuration
 (such as a callable whose closure cannot be fingerprinted) bypasses the
 cache. Prepared learners are not shared between distinct specifications.
 
-Source: [`python/mboostrs/policy.py` lines 217-277](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L217-L277)
+Source: [`python/mboostrs/policy.py` lines 219-279](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L219-L279)
 
 ## Members
 
@@ -56,7 +56,7 @@ FitCache.key(
 
 Key the full computation, or return `None` to bypass caching.
 
-Source: [`python/mboostrs/policy.py` lines 238-253](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L238-L253)
+Source: [`python/mboostrs/policy.py` lines 240-255](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L240-L255)
 
 (fitcache-get_or_run)=
 ## `FitCache.get_or_run`
@@ -69,7 +69,7 @@ FitCache.get_or_run(key, compute)
 
 Return the cached value for `key`, computing it on a miss.
 
-Source: [`python/mboostrs/policy.py` lines 255-266](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L255-L266)
+Source: [`python/mboostrs/policy.py` lines 257-268](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L257-L268)
 
 (fitcache-clear)=
 ## `FitCache.clear`
@@ -82,7 +82,7 @@ FitCache.clear()
 
 Drop every entry and reset the counters.
 
-Source: [`python/mboostrs/policy.py` lines 268-272](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L268-L272)
+Source: [`python/mboostrs/policy.py` lines 270-274](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L270-L274)
 
 (fitcache-to_dict)=
 ## `FitCache.to_dict`
@@ -95,4 +95,4 @@ FitCache.to_dict(*, include_arrays=False)
 
 Cache size and hit/miss counts, as a JSON-safe record.
 
-Source: [`python/mboostrs/policy.py` lines 274-277](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L274-L277)
+Source: [`python/mboostrs/policy.py` lines 276-279](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L276-L279)

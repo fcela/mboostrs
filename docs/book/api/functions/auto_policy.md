@@ -66,4 +66,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `TypeError`
 
-Source: [`python/mboostrs/policy.py` lines 749-869](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L749-L869)
+Source: [`python/mboostrs/policy.py` lines 751-871](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L751-L871)

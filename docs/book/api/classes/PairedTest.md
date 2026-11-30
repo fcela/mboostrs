@@ -26,7 +26,7 @@ PairedTest(
 
 One rung's decision: the paired fold comparison behind an adoption.
 
-Source: [`python/mboostrs/policy.py` lines 280-320](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L280-L320)
+Source: [`python/mboostrs/policy.py` lines 282-322](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L282-L322)
 
 ## Members
 
@@ -45,4 +45,4 @@ PairedTest.to_dict(*, include_arrays=False)
 
 A JSON-safe record of the decision.
 
-Source: [`python/mboostrs/policy.py` lines 299-315](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L299-L315)
+Source: [`python/mboostrs/policy.py` lines 301-317](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/policy.py#L301-L317)
