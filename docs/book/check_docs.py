@@ -482,6 +482,9 @@ def orphan_notebook_errors(toc_pages: list[Path]) -> list[str]:
 
 #: Source trees whose changes can make a saved benchmark stale.
 ARTIFACT_CODE_PATHS = ("python/mboostrs", "crates/mboostrs-core")
+#: Files inside those trees that only draw results, so a change to them cannot
+#: change a benchmark's numbers: the chart module and the fonts it embeds.
+ARTIFACT_PRESENTATION_ONLY = ("python/mboostrs/plot.py", "python/mboostrs/fonts")
 ARTIFACT_GLOB = "docs/book/**/bench_*.json"
 #: Which artifacts a release needs current (`read_by_page`) and which may be stale (`historical`).
 ARTIFACT_POLICY_NAME = "artifact_policy.json"
@@ -583,7 +586,8 @@ def artifact_status(sha: str | None, uses_mboostrs: bool = True) -> tuple[str, s
     if not uses_mboostrs:
         return None
     log = subprocess.run(
-        ["git", "log", "--oneline", f"{sha}..HEAD", "--", *ARTIFACT_CODE_PATHS],
+        ["git", "log", "--oneline", f"{sha}..HEAD", "--", *ARTIFACT_CODE_PATHS,
+         *(f":(exclude){path}" for path in ARTIFACT_PRESENTATION_ONLY)],
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
     changes = [line for line in log.stdout.splitlines() if line.strip()]
