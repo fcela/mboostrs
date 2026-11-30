@@ -1,22 +1,23 @@
 {
- "created_at": "2026-09-25T06:59:12+00:00",
- "commit": "3f8d272d4b323ec1b6c67a4e46b32602c8eb1b8e",
+ "created_at": "2026-11-30T18:16:24+00:00",
+ "commit": "b4bd1878d1439d6436d3b0054f1767661e19987a",
  "working_tree": {
-  "dirty": true,
-  "status_digest": "sha256:0bbb2523eae3d6d646c9cedeeddf29fd1726a2273ad3aeecca660fcc9e7b0a3c"
+  "dirty": false,
+  "status_digest": null,
+  "commit_source": "working directory"
  },
  "platform": {
   "system": "Darwin",
-  "release": "25.3.0",
+  "release": "27.2.0",
   "machine": "arm64",
   "cpu": "arm",
   "python": "3.12.11"
  },
  "versions": {
-  "mboostrs": "0.1.3",
+  "mboostrs": "0.2.12",
   "numpy": "2.4.6",
-  "rpy2": "3.6.7",
-  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "rpy2": "3.6.9",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
   "R": "4.5.1",
   "mboost": "2.9.11"
  },
@@ -46,10 +47,11 @@
    "description": "sine, threshold and a product interaction, 40 group intercepts",
    "notes": "",
    "rows": 1200,
-   "final": "bbs(x1, df=4.0) + btree(x2) + brandom(g, df=4.0) + bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)",
+   "final": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 2152,
+   "mstop": 768,
    "signal": [
     "x1",
     "x2"
@@ -80,40 +82,152 @@
    "noise": 5,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 1.827030668045002,
+   "test_mse": 1.8296522105007673,
    "floor_mse": 1.7892383439997215,
-   "excess": 0.021122017741246335,
-   "seconds": 9.4,
+   "excess": 0.022587190039032645,
+   "seconds": 14.2,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(x1, df=4.0) + btree(x2) + brandom(g, df=4.0)",
+     "formula": "y ~ bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0)",
      "family": "Gaussian",
-     "mstop": 724,
+     "mstop": 232,
      "groups": [
       "g"
      ],
+     "nu": 0.3,
      "folds": "5 grouped folds holding whole groups of g out (declare folds= for another design)",
      "priority": [
-      "structure: x1 x x4 removes 0.408 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5) to test it held out",
-      "shape: x2: btree over bbs: btree 3.1153, bbs 3.1578, bols 3.3187 \u2014 1.3% less held-out risk, 2.1 paired fold standard errors"
+      "structure: x1 x x4 removes 0.429 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5) to test it held out",
+      "shape: x2: btree over bbs: btree 3.1170, bbs 3.1602 \u2014 1.4% less held-out risk, 2.0 paired fold standard errors"
      ],
-     "fits": 49
+     "fits": 154
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0)",
+     "mstop": 232
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "cd9097257e82003a8c38aa0daf7607a08f388e078a82adcef8729d7032ea3004",
+     "baseline": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)",
+       "delta": -0.829918064169255,
+       "se": 0.12033443447561837,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(x1, x4, maxdepth=3, selection=sse, preset='classic')",
+       "delta": -0.6435849594083756,
+       "se": 0.07781272966446588,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + btree(x1, x4, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)",
+       "delta": -0.829918064169255,
+       "se": 0.12033443447561837,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x1, by=x4)",
+       "delta": -0.8343051373800279,
+       "se": 0.11612904772224823,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x1, by=x4)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+       "delta": -0.8381561937163386,
+       "se": 0.11522764892430601,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bbs(x6, df=2.5, knots=5) %X% bbs(x7, df=2.5, knots=5)",
+       "delta": 0.015285552877495334,
+       "se": 0.0061253105606026825,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bbs(x6, df=2.5, knots=5) %X% bbs(x7, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x6, by=x7)",
+       "delta": 0.00812203210879181,
+       "se": 0.004919740703214614,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x6, by=x7)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x7, by=x6)",
+       "delta": 0.005726287874185054,
+       "se": 0.00347034593294002,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x7, by=x6)"
+      }
+     ],
+     "fits": 601,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 0,
-     "change": "add bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)",
-     "delta": -0.79885,
-     "se": 0.11246,
-     "fits": 130
+     "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+     "delta": -0.83816,
+     "se": 0.11523,
+     "fits": 601,
+     "spec": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+     "comparison_id": "cd9097257e82003a8c38aa0daf7607a08f388e078a82adcef8729d7032ea3004"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+     "mstop": 768
+    },
+    {
+     "step": "comparison",
+     "round": 1,
+     "comparison_id": "fea43543c1697733eca3c7d84bf78bf396a3c0868fa52e7a033bd5f912aa090e",
+     "baseline": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+     "candidates": [
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1) + bbs(x6, df=2.5, knots=5) %X% bbs(x7, df=2.5, knots=5)",
+       "delta": 0.012872078833013667,
+       "se": 0.007065084909088176,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1) + bbs(x6, df=2.5, knots=5) %X% bbs(x7, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1) + bols(x6, by=x7)",
+       "delta": 0.003408494106250881,
+       "se": 0.002310382807060015,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1) + bols(x6, by=x7)"
+      },
+      {
+       "change": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1) + bols(x7, by=x6)",
+       "delta": -0.0004208437570807355,
+       "se": 0.0029035458302461205,
+       "rhs": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1) + bols(x7, by=x6)"
+      }
+     ],
+     "fits": 788,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 1,
+     "reason": "no_supported_change",
+     "comparison_id": "fea43543c1697733eca3c7d84bf78bf396a3c0868fa52e7a033bd5f912aa090e"
     },
     {
      "step": "final",
-     "spec": "bbs(x1, df=4.0) + btree(x2) + brandom(g, df=4.0) + bbs(x1, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)",
-     "mstop": 2152,
-     "sentence": "the risk was still falling at 724, so the grid was extended to 2896; the cross-validated risk turns at 2152 of 2896 iterations tried",
-     "fits": 186
+     "spec": "bbs(x1, df=4.0) + btree(x2, preset='classic') + brandom(g, df=4.0) + bols(x4, by=x1)",
+     "mstop": 768,
+     "sentence": "the risk was still falling at 232, so the grid was extended to 928; the cross-validated risk turns at 768 of 928 iterations tried",
+     "fits": 788,
+     "stop_reason": "no_supported_change",
+     "search_id": "f5171b2aac9bd8213c4645b35e82ec0703f421602d1c56e087b5461aeb4bc5d3",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -122,10 +236,11 @@
    "description": "overdispersed counts across 25 sites",
    "notes": "",
    "rows": 1500,
-   "final": "bbs(a, df=4.0) + bbs(b, df=4.0)",
+   "final": "bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic')",
+   "parameters": null,
    "family": "NBinomial",
    "family_ok": true,
-   "mstop": 115,
+   "mstop": 382,
    "signal": [
     "a",
     "b"
@@ -144,40 +259,71 @@
    "noise": 3,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 26.31177243863991,
+   "test_mse": 27.04156163575742,
    "floor_mse": 26.88000038395339,
-   "excess": -0.021139432187385565,
-   "seconds": 10.7,
+   "excess": 0.0060104631509037,
+   "seconds": 131.1,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(a, df=4.0) + bbs(b, df=4.0) + brandom(site, df=4.0)",
+     "formula": "y ~ bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic')",
      "family": "NBinomial",
-     "mstop": 106,
-     "groups": [
-      "site"
-     ],
-     "folds": "5 grouped folds holding whole groups of site out (declare folds= for another design)",
+     "mstop": 507,
+     "groups": [],
+     "nu": 1.0,
+     "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "family: held-out Pearson dispersion 4.73: the counts are more spread than a Poisson mean allows, so NBinomial carries the extra variance",
-      "structure: a x e removes 0.508 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(a, df=2.5, knots=5) %X% bbs(e, df=2.5, knots=5) to test it held out"
+      "family: held-out Pearson dispersion 79.48: the counts are more spread than a Poisson mean allows, so NBinomial carries the extra variance; boosted, NBinomial predicts as well as Gaussian within sampling noise (held-out squared error 28.4 against 30.9, standard error of the difference 1.4)",
+      "structure: a x b removes 4.714 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(a, df=2.5, knots=5) %X% bbs(b, df=2.5, knots=5) to test it held out",
+      "shape: site: btree over bbs: btree 2.0713, bbs 2.1057, bols 2.1367 \u2014 7.5% less held-out risk, 13.2 paired fold standard errors"
      ],
-     "fits": 38
+     "fits": 177
     },
     {
-     "step": "accept",
+     "step": "tune",
      "round": 0,
-     "change": "drop brandom(site, df=4.0)",
-     "delta": -0.01087,
-     "se": 0.00478,
-     "fits": 139
+     "spec": "bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic')",
+     "mstop": 382
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "426d5e9fe30b05e6bb5fbf47d2d87354442ce53c1a4875b73c5e9457171ab86a",
+     "baseline": "bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic')",
+     "candidates": [
+      {
+       "change": "add bbs(a, df=2.5, knots=5) %X% bbs(b, df=2.5, knots=5)",
+       "delta": 0.006281568879600741,
+       "se": 0.001493863572504835,
+       "rhs": "bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic') + bbs(a, df=2.5, knots=5) %X% bbs(b, df=2.5, knots=5)"
+      },
+      {
+       "change": "add bbs(a, df=2.5, knots=5) %X% bbs(site, df=2.5, knots=5)",
+       "delta": 0.007575471358270747,
+       "se": 0.0024364229986141204,
+       "rhs": "bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic') + bbs(a, df=2.5, knots=5) %X% bbs(site, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 664,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "426d5e9fe30b05e6bb5fbf47d2d87354442ce53c1a4875b73c5e9457171ab86a"
     },
     {
      "step": "final",
-     "spec": "bbs(a, df=4.0) + bbs(b, df=4.0)",
-     "mstop": 115,
-     "sentence": "the cross-validated risk turns at 115 of 200 iterations tried",
-     "fits": 180
+     "spec": "bbs(a, df=4.0) + bbs(b, df=4.0) + btree(site, preset='classic')",
+     "mstop": 382,
+     "sentence": "the cross-validated risk turns at 382 of 507 iterations tried",
+     "fits": 664,
+     "stop_reason": "no_supported_change",
+     "search_id": "9f71441f602a7664d34df3434ee349ab6cba5826e93765157bcc522779ecc705",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -187,9 +333,10 @@
    "notes": "",
    "rows": 1200,
    "final": "bbs(x, df=4.0) + bbs(w, df=4.0) + bbs(x, by=grp)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 200,
+   "mstop": 63,
    "signal": [
     "x",
     "w"
@@ -216,45 +363,136 @@
    "noise": 2,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 2.619235721611969,
+   "test_mse": 2.6183802419505193,
    "floor_mse": 2.586289101001577,
-   "excess": 0.012738955052485457,
-   "seconds": 0.5,
+   "excess": 0.012408180097311705,
+   "seconds": 6.2,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(x, df=4.0) + bbs(w, df=4.0)",
+     "formula": "y ~ bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic')",
      "family": "Gaussian",
-     "mstop": 77,
+     "mstop": 19,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "structure: x x grp removes 0.734 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x, by=grp) to test it held out"
+      "structure: x x grp removes 0.789 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x, by=grp) to test it held out",
+      "shape: z2: btree over bbs: btree 3.6440, bbs 3.6511, bols 3.6519 \u2014 0.2% less held-out risk, 7.2 paired fold standard errors"
      ],
-     "fits": 30
+     "fits": 94
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic')",
+     "mstop": 22
     },
     {
      "step": "distributional-flag",
      "round": 0
     },
     {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "91879018ceac670f71cdae19a25050826ec801be4c9fdb6251af38875ec3f005",
+     "baseline": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic')",
+     "candidates": [
+      {
+       "change": "add bbs(x, by=grp)",
+       "delta": -0.988615377205285,
+       "se": 0.042718647546795475,
+       "rhs": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, by=grp)"
+      },
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(w, df=2.5, knots=5)",
+       "delta": 0.013210240503270132,
+       "se": 0.01044254414634863,
+       "rhs": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, df=2.5, knots=5) %X% bbs(w, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop btree(z2, preset='classic')",
+       "delta": -0.008925121298548166,
+       "se": 0.009556651151090544,
+       "rhs": "bbs(x, df=4.0) + bbs(w, df=4.0)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, by=grp)",
+       "delta": -0.988615377205285,
+       "se": 0.042718647546795475,
+       "rhs": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, by=grp)"
+      }
+     ],
+     "fits": 641,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
      "step": "accept",
      "round": 0,
      "change": "add bbs(x, by=grp)",
-     "delta": -0.94284,
-     "se": 0.05011,
-     "fits": 91
+     "delta": -0.98862,
+     "se": 0.04272,
+     "fits": 641,
+     "spec": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, by=grp)",
+     "comparison_id": "91879018ceac670f71cdae19a25050826ec801be4c9fdb6251af38875ec3f005"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, by=grp)",
+     "mstop": 115
     },
     {
      "step": "distributional-flag",
      "round": 1
     },
     {
+     "step": "comparison",
+     "round": 1,
+     "comparison_id": "b6e92376db2c2100a2f9d97c51aea7ad1e046baf983cb957a89830eaa91c2204",
+     "baseline": "bbs(x, df=4.0) + bbs(w, df=4.0) + btree(z2, preset='classic') + bbs(x, by=grp)",
+     "candidates": [
+      {
+       "change": "drop btree(z2, preset='classic')",
+       "delta": -0.007660428472571201,
+       "se": 0.018314779875813914,
+       "rhs": "bbs(x, df=4.0) + bbs(w, df=4.0) + bbs(x, by=grp)"
+      }
+     ],
+     "fits": 858,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "accept",
+     "round": 1,
+     "change": "drop btree(z2, preset='classic')",
+     "delta": -0.00766,
+     "se": 0.01831,
+     "fits": 858,
+     "spec": "bbs(x, df=4.0) + bbs(w, df=4.0) + bbs(x, by=grp)",
+     "comparison_id": "b6e92376db2c2100a2f9d97c51aea7ad1e046baf983cb957a89830eaa91c2204"
+    },
+    {
+     "step": "tune",
+     "round": 2,
+     "spec": "bbs(x, df=4.0) + bbs(w, df=4.0) + bbs(x, by=grp)",
+     "mstop": 63
+    },
+    {
+     "step": "distributional-flag",
+     "round": 2
+    },
+    {
      "step": "final",
      "spec": "bbs(x, df=4.0) + bbs(w, df=4.0) + bbs(x, by=grp)",
-     "mstop": 200,
-     "sentence": "the risk was still falling at 200, so the grid was extended to 400; the cross-validated risk turns at 200 of 400 iterations tried",
-     "fits": 122
+     "mstop": 63,
+     "sentence": "the cross-validated risk turns at 63 of 200 iterations tried",
+     "fits": 985,
+     "stop_reason": "no_candidates",
+     "search_id": "925ddeb1840cc102614fb25057f5bd6dfd88676c44ef0a92460c1ec71c6a994c",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -263,10 +501,11 @@
    "description": "30 clinics with random intercepts and random slopes",
    "notes": "a new clinic's slope cannot be predicted, so grouped folds cannot credit the slope term",
    "rows": 1500,
-   "final": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+   "final": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 301,
+   "mstop": 55,
    "signal": [
     "x",
     "z"
@@ -292,35 +531,159 @@
    "noise": 2,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 1.8388321571301056,
+   "test_mse": 1.8312255360842542,
    "floor_mse": 1.8419866155799187,
-   "excess": -0.0017125306031715581,
-   "seconds": 1.6,
+   "excess": -0.005842105151386501,
+   "seconds": 6.3,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
      "family": "Gaussian",
-     "mstop": 301,
+     "mstop": 35,
      "groups": [
       "clinic"
      ],
+     "nu": 0.7,
      "folds": "5 grouped folds holding whole groups of clinic out (declare folds= for another design)",
      "priority": [
-      "structure: x x clinic removes 0.837 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add brandom(clinic, by=x) to test it held out"
+      "structure: x x clinic removes 0.850 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add brandom(clinic, by=x) to test it held out"
      ],
-     "fits": 37
+     "fits": 174
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+     "mstop": 35
     },
     {
      "step": "distributional-flag",
      "round": 0
     },
     {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "29392133f5d67bee8353f5b9c548c1440597befd7b50f1e09c64fd040ca49cba",
+     "baseline": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+     "candidates": [
+      {
+       "change": "add brandom(clinic, by=x)",
+       "delta": -0.044442980332461524,
+       "se": 0.036838804357855776,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + brandom(clinic, by=x)"
+      },
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(noise2, df=2.5, knots=5)",
+       "delta": -0.0075664555065566574,
+       "se": 0.00954904035435937,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise2, df=2.5, knots=5)"
+      },
+      {
+       "change": "refit bbs(x, df=4.0)",
+       "delta": -0.018307892682653648,
+       "se": 0.008717128589101059,
+       "rhs": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + brandom(clinic, by=x)",
+       "delta": -0.044442980332461524,
+       "se": 0.036838804357855776,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + brandom(clinic, by=x)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise2, df=2.5, knots=5)",
+       "delta": -0.0075664555065566574,
+       "se": 0.00954904035435937,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise2, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(x, by=noise2)",
+       "delta": -0.01026239758147618,
+       "se": 0.01029378716850464,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(x, by=noise2)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(noise2, by=x)",
+       "delta": 6.325927592953917e-05,
+       "se": 6.325927592953917e-05,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(noise2, by=x)"
+      }
+     ],
+     "fits": 601,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "accept",
+     "round": 0,
+     "change": "refit bbs(x, df=4.0)",
+     "delta": -0.01831,
+     "se": 0.00872,
+     "fits": 601,
+     "spec": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+     "comparison_id": "29392133f5d67bee8353f5b9c548c1440597befd7b50f1e09c64fd040ca49cba"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+     "mstop": 55
+    },
+    {
+     "step": "distributional-flag",
+     "round": 1
+    },
+    {
+     "step": "comparison",
+     "round": 1,
+     "comparison_id": "009946438cf70a777e0351473585e391beef9675879fe21aaf79a50fbb975e91",
+     "baseline": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+     "candidates": [
+      {
+       "change": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + brandom(clinic, by=x)",
+       "delta": -0.027806494131401127,
+       "se": 0.03242854273860849,
+       "rhs": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + brandom(clinic, by=x)"
+      },
+      {
+       "change": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise2, df=2.5, knots=5)",
+       "delta": 0.008080713983010579,
+       "se": 0.015243853740627216,
+       "rhs": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise2, df=2.5, knots=5)"
+      },
+      {
+       "change": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(x, by=noise2)",
+       "delta": -0.009648498321193077,
+       "se": 0.01158492306590848,
+       "rhs": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(x, by=noise2)"
+      },
+      {
+       "change": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(noise2, by=x)",
+       "delta": 0.005768609569888117,
+       "se": 0.0030546222790592513,
+       "rhs": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0) + bols(noise2, by=x)"
+      }
+     ],
+     "fits": 788,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 1,
+     "reason": "no_supported_change",
+     "comparison_id": "009946438cf70a777e0351473585e391beef9675879fe21aaf79a50fbb975e91"
+    },
+    {
      "step": "final",
-     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
-     "mstop": 301,
-     "sentence": "the risk was still falling at 301, so the grid was extended to 602; the cross-validated risk turns at 301 of 602 iterations tried",
-     "fits": 128
+     "spec": "bols(x) + bbs(z, df=4.0) + brandom(clinic, df=4.0)",
+     "mstop": 55,
+     "sentence": "the cross-validated risk turns at 55 of 200 iterations tried",
+     "fits": 788,
+     "stop_reason": "no_supported_change",
+     "search_id": "2b318c393a72930be3f73edbac6f0398832ec1638b94c26c985e39c407f54d96",
+     "nu": 0.7,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -330,9 +693,10 @@
    "notes": "",
    "rows": 600,
    "final": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 607,
+   "mstop": 55,
    "signal": [
     "v00",
     "v01",
@@ -351,29 +715,106 @@
    "noise": 27,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 1.0218828796496413,
+   "test_mse": 1.0211002964885079,
    "floor_mse": 0.9953021702601927,
-   "excess": 0.02670617043113621,
-   "seconds": 2.1,
+   "excess": 0.025919893474733335,
+   "seconds": 6.2,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0)",
      "family": "Gaussian",
-     "mstop": 607,
+     "mstop": 57,
      "groups": [],
+     "nu": 1.0,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "shape: v00: bols over bbs: bols 1.0071, bbs 1.0115, btree 1.0496 \u2014 0.4% less held-out risk, 2.8 paired fold standard errors"
+      "structure: v01 x v19 removes 0.010 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(v01, df=2.5, knots=5) %X% bbs(v19, df=2.5, knots=5) to test it held out",
+      "shape: v00: bols over bbs: bols 1.0099, bbs 1.0138 \u2014 0.4% less held-out risk, 2.2 paired fold standard errors"
      ],
-     "fits": 46
+     "fits": 77
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0)",
+     "mstop": 55
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "9c1c37cf2a7fb2f9481b24c4b94720a9a3fe7054654c93de50cb9be39e02b175",
+     "baseline": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(v01, df=2.5, knots=5) %X% bbs(v19, df=2.5, knots=5)",
+       "delta": 0.01446540740996538,
+       "se": 0.017532784893364087,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bbs(v01, df=2.5, knots=5) %X% bbs(v19, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(v01, v19, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.16225668789749026,
+       "se": 0.07515312976542414,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + btree(v01, v19, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bbs(v11, df=2.5, knots=5) %X% bbs(v16, df=2.5, knots=5)",
+       "delta": 0.010239320562206666,
+       "se": 0.013752164495084991,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bbs(v11, df=2.5, knots=5) %X% bbs(v16, df=2.5, knots=5)"
+      },
+      {
+       "change": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v11, by=v16)",
+       "delta": -0.0077272428928244485,
+       "se": 0.007395963484252923,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v11, by=v16)"
+      },
+      {
+       "change": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v16, by=v11)",
+       "delta": 0.0006379145653915286,
+       "se": 0.006227391812218517,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v16, by=v11)"
+      },
+      {
+       "change": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bbs(v11, df=2.5, knots=5) %X% bbs(v29, df=2.5, knots=5)",
+       "delta": 0.01560878383776032,
+       "se": 0.012558314528963633,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bbs(v11, df=2.5, knots=5) %X% bbs(v29, df=2.5, knots=5)"
+      },
+      {
+       "change": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v11, by=v29)",
+       "delta": -0.005715670995470545,
+       "se": 0.005864516032951841,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v11, by=v29)"
+      },
+      {
+       "change": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v29, by=v11)",
+       "delta": 0.0028672304195445086,
+       "se": 0.005243032168146676,
+       "rhs": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0) + bols(v29, by=v11)"
+      }
+     ],
+     "fits": 744,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "9c1c37cf2a7fb2f9481b24c4b94720a9a3fe7054654c93de50cb9be39e02b175"
     },
     {
      "step": "final",
      "spec": "bols(v00) + bbs(v01, df=4.0) + bbs(v02, df=4.0)",
-     "mstop": 607,
-     "sentence": "the risk was still falling at 607, so the grid was extended to 1214; the cross-validated risk turns at 607 of 1214 iterations tried",
-     "fits": 137
+     "mstop": 55,
+     "sentence": "the cross-validated risk turns at 55 of 200 iterations tried",
+     "fits": 744,
+     "stop_reason": "no_supported_change",
+     "search_id": "d4bfd978d2f4755fabcc27df5299ee7252fce433b1fffe4767f13d5739cf68c3",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -382,10 +823,11 @@
    "description": "a signal and its near-copy",
    "notes": "x1_proxy is neither signal nor pure noise",
    "rows": 800,
-   "final": "bbs(x1, df=4.0) + bols(x3)",
+   "final": "bbs(x1, df=4.0) + bbs(x3, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 66,
+   "mstop": 3,
    "signal": [
     "x1",
     "x3"
@@ -402,37 +844,69 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.500147171671377,
+   "test_mse": 0.4993512161459587,
    "floor_mse": 0.4924593184556831,
-   "excess": 0.01561114375864081,
-   "seconds": 0.3,
+   "excess": 0.013994856898815744,
+   "seconds": 1.7,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x1, df=4.0) + bbs(x3, df=4.0)",
      "family": "Gaussian",
-     "mstop": 69,
+     "mstop": 3,
      "groups": [],
+     "nu": 1.0,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "nothing measured contradicts the dtype-driven specification"
+      "structure: x3 x x4 removes 0.026 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x3, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5) to test it held out"
      ],
-     "fits": 30
+     "fits": 85
     },
     {
-     "step": "accept",
+     "step": "tune",
      "round": 0,
-     "change": "refit bbs(x3, df=4.0)",
-     "delta": -0.00251,
-     "se": 0.00081,
-     "fits": 86
+     "spec": "bbs(x1, df=4.0) + bbs(x3, df=4.0)",
+     "mstop": 3
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "2471bd96a51978ff3226885030249e092fc3aef8ea0be3a1d6f8138ddf772197",
+     "baseline": "bbs(x1, df=4.0) + bbs(x3, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(x3, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)",
+       "delta": -0.0023655536613866324,
+       "se": 0.0029042684877059657,
+       "rhs": "bbs(x1, df=4.0) + bbs(x3, df=4.0) + bbs(x3, df=2.5, knots=5) %X% bbs(x4, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(x3, x4, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.013882679890547311,
+       "se": 0.008385307692163693,
+       "rhs": "bbs(x1, df=4.0) + bbs(x3, df=4.0) + btree(x3, x4, maxdepth=3, selection=sse, preset='classic')"
+      }
+     ],
+     "fits": 452,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "2471bd96a51978ff3226885030249e092fc3aef8ea0be3a1d6f8138ddf772197"
     },
     {
      "step": "final",
-     "spec": "bbs(x1, df=4.0) + bols(x3)",
-     "mstop": 66,
-     "sentence": "the cross-validated risk turns at 66 of 200 iterations tried",
-     "fits": 107
+     "spec": "bbs(x1, df=4.0) + bbs(x3, df=4.0)",
+     "mstop": 3,
+     "sentence": "the cross-validated risk turns at 3 of 200 iterations tried",
+     "fits": 452,
+     "stop_reason": "no_supported_change",
+     "search_id": "5b8062d247f8dcd9c418bf293f8a856ae94027192e118022d425a821455b0fba",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -442,9 +916,10 @@
    "notes": "",
    "rows": 2000,
    "final": "bbs(dose, df=4.0) + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+   "parameters": null,
    "family": "Binomial",
    "family_ok": true,
-   "mstop": 90,
+   "mstop": 12,
    "signal": [
     "dose"
    ],
@@ -469,46 +944,160 @@
    "noise": 2,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.19641167006553423,
+   "test_mse": 0.19667637518345368,
    "floor_mse": 0.19602472199596674,
-   "excess": 0.001973975861960131,
-   "seconds": 3.0,
+   "excess": 0.003324341852658508,
+   "seconds": 22.6,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(age, df=4.0) + bbs(dose, df=4.0) + bbs(junk1, df=4.0) + btree(junk2)",
+     "formula": "y ~ bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic')",
      "family": "Binomial",
-     "mstop": 46,
+     "mstop": 5,
      "groups": [],
+     "nu": 1.0,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "structure: age x bmi removes 0.018 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5) to test it held out",
-      "shape: junk2: btree over bbs: btree 0.6259, bbs 0.6263, bols 0.6264 \u2014 0.1% less held-out risk, 2.5 paired fold standard errors"
+      "structure: age x bmi removes 0.063 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5) to test it held out",
+      "shape: junk2: btree over bbs: btree 0.6256, bbs 0.6265, bols 0.6266 \u2014 0.1% less held-out risk, 4.7 paired fold standard errors"
      ],
-     "fits": 35
+     "fits": 76
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic')",
+     "mstop": 3
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "75bf1130347ed94d312d9866e870c06f51f857f0e43f1065d2c794b84ff6bdad",
+     "baseline": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic')",
+     "candidates": [
+      {
+       "change": "add bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+       "delta": -0.05352885248558603,
+       "se": 0.007196927695094109,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(age, bmi, maxdepth=3, selection=sse, preset='classic')",
+       "delta": -0.027082644683664614,
+       "se": 0.00486812167405095,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + btree(age, bmi, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "drop 2 terms that earn nothing",
+       "delta": 0.0004564965867929205,
+       "se": 0.0009005010229568782,
+       "rhs": "bbs(dose, df=4.0)"
+      },
+      {
+       "change": "refit btree(junk2, preset='classic')",
+       "delta": -0.0024421768852977976,
+       "se": 0.0011780345253621168,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0) + bols(junk2)"
+      },
+      {
+       "change": "drop btree(junk2, preset='classic')",
+       "delta": -0.0022884299546680476,
+       "se": 0.001099445437301674,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0)"
+      },
+      {
+       "change": "drop bbs(age, df=4.0)",
+       "delta": 5.644526155768048e-05,
+       "se": 0.0010090870958122395,
+       "rhs": "bbs(dose, df=4.0) + btree(junk2, preset='classic')"
+      },
+      {
+       "change": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+       "delta": -0.05352885248558603,
+       "se": 0.007196927695094109,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bols(age, by=bmi)",
+       "delta": -0.052858975799940366,
+       "se": 0.00666627182305277,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bols(age, by=bmi)"
+      }
+     ],
+     "fits": 743,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 0,
      "change": "add bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
-     "delta": -0.05265,
-     "se": 0.00591,
-     "fits": 151
+     "delta": -0.05353,
+     "se": 0.0072,
+     "fits": 743,
+     "spec": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+     "comparison_id": "75bf1130347ed94d312d9866e870c06f51f857f0e43f1065d2c794b84ff6bdad"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+     "mstop": 3
+    },
+    {
+     "step": "comparison",
+     "round": 1,
+     "comparison_id": "99c622e917dce66ec1da17afd700a05c697441d5b4aba830e8af595967cb6290",
+     "baseline": "bbs(age, df=4.0) + bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+     "candidates": [
+      {
+       "change": "drop 2 terms that earn nothing",
+       "delta": -0.0025011046454463948,
+       "se": 0.0011969260803921793,
+       "rhs": "bbs(dose, df=4.0) + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop btree(junk2, preset='classic')",
+       "delta": -0.0015192988499241888,
+       "se": 0.0011726753013403938,
+       "rhs": "bbs(age, df=4.0) + bbs(dose, df=4.0) + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(age, df=4.0)",
+       "delta": -0.000757553867422045,
+       "se": 0.0007575538674221116,
+       "rhs": "bbs(dose, df=4.0) + btree(junk2, preset='classic') + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 1020,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 1,
-     "change": "drop 3 terms that earn nothing",
-     "delta": -0.00067,
-     "se": 0.0002,
-     "fits": 207
+     "change": "drop 2 terms that earn nothing",
+     "delta": -0.0025,
+     "se": 0.0012,
+     "fits": 1020,
+     "spec": "bbs(dose, df=4.0) + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+     "comparison_id": "99c622e917dce66ec1da17afd700a05c697441d5b4aba830e8af595967cb6290"
+    },
+    {
+     "step": "tune",
+     "round": 2,
+     "spec": "bbs(dose, df=4.0) + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
+     "mstop": 12
     },
     {
      "step": "final",
      "spec": "bbs(dose, df=4.0) + bbs(age, df=2.5, knots=5) %X% bbs(bmi, df=2.5, knots=5)",
-     "mstop": 90,
-     "sentence": "the cross-validated risk turns at 90 of 200 iterations tried",
-     "fits": 228
+     "mstop": 12,
+     "sentence": "the cross-validated risk turns at 12 of 200 iterations tried",
+     "fits": 1117,
+     "stop_reason": "no_candidates",
+     "search_id": "f0a170bf905f5fda76eea98673f440e4f366ff991a4fe3d936b44bd89effbdcd",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -518,9 +1107,10 @@
    "notes": "",
    "rows": 600,
    "final": "bbs(dose, df=4.0) + bbs(weight, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 94,
+   "mstop": 154,
    "signal": [
     "dose",
     "weight"
@@ -537,29 +1127,87 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.3654666703568498,
+   "test_mse": 0.3680116327454618,
    "floor_mse": 0.3545497169663603,
-   "excess": 0.03079103682241935,
-   "seconds": 0.2,
+   "excess": 0.03796904957162539,
+   "seconds": 2.0,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(dose, df=4.0) + bbs(weight, df=4.0)",
      "family": "Gaussian",
-     "mstop": 94,
+     "mstop": 5,
      "groups": [],
+     "nu": 1.0,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "nothing measured contradicts the dtype-driven specification"
+      "structure: weight x noise removes 0.020 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(weight, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5) to test it held out"
      ],
-     "fits": 30
+     "fits": 86
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(dose, df=4.0) + bbs(weight, df=4.0)",
+     "mstop": 154
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "39f74b2ddc5f4c0fe0e8a884cf695b01b0efcf61fc63cb6222da127b4f55e99f",
+     "baseline": "bbs(dose, df=4.0) + bbs(weight, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(weight, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": -0.0017336908213091973,
+       "se": 0.006140354887513122,
+       "rhs": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bbs(weight, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(weight, noise, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.03858697530951943,
+       "se": 0.01172160856295356,
+       "rhs": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + btree(weight, noise, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bbs(dose, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": -0.0042984521497083095,
+       "se": 0.005400821974341685,
+       "rhs": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bbs(dose, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bols(dose, by=noise)",
+       "delta": -0.0006629172307701103,
+       "se": 0.0004442769123919084,
+       "rhs": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bols(dose, by=noise)"
+      },
+      {
+       "change": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bols(noise, by=dose)",
+       "delta": -0.00026365138428524615,
+       "se": 0.0007202850914677937,
+       "rhs": "bbs(dose, df=4.0) + bbs(weight, df=4.0) + bols(noise, by=dose)"
+      }
+     ],
+     "fits": 543,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "39f74b2ddc5f4c0fe0e8a884cf695b01b0efcf61fc63cb6222da127b4f55e99f"
     },
     {
      "step": "final",
      "spec": "bbs(dose, df=4.0) + bbs(weight, df=4.0)",
-     "mstop": 94,
-     "sentence": "the cross-validated risk turns at 94 of 200 iterations tried",
-     "fits": 81
+     "mstop": 154,
+     "sentence": "the cross-validated risk turns at 154 of 200 iterations tried",
+     "fits": 543,
+     "stop_reason": "no_supported_change",
+     "search_id": "9b0b5ef6607077d8deb6a79b76c144665e26540804b0dd8384458285df515932",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -568,10 +1216,11 @@
    "description": "20 stores as text labels, a trend and a season",
    "notes": "",
    "rows": 1200,
-   "final": "bbs(x, df=4.0) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+   "final": "bols(x) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 400,
+   "mstop": 35,
    "signal": [
     "x",
     "day"
@@ -592,31 +1241,75 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.7826474631014357,
+   "test_mse": 0.7827635184880334,
    "floor_mse": 0.7602752562163162,
-   "excess": 0.029426456671048262,
-   "seconds": 1.1,
+   "excess": 0.02957910584073864,
+   "seconds": 4.4,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + bbs(day, df=4.0) + brandom(store, df=4.0)",
      "family": "Gaussian",
-     "mstop": 400,
+     "mstop": 249,
      "groups": [
       "store"
      ],
+     "nu": 1.0,
      "folds": "5 grouped folds holding whole groups of store out (declare folds= for another design)",
      "priority": [
       "nothing measured contradicts the dtype-driven specification"
      ],
-     "fits": 37
+     "fits": 155
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+     "mstop": 249
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "f06a7be5158c9bf2ab10e867e54f10f5cbbe7ada852fb09006519185ac636b11",
+     "baseline": "bbs(x, df=4.0) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+     "candidates": [
+      {
+       "change": "refit bbs(x, df=4.0)",
+       "delta": -0.005996293605603942,
+       "se": 0.0025764776753465957,
+       "rhs": "bols(x) + bbs(day, df=4.0) + brandom(store, df=4.0)"
+      }
+     ],
+     "fits": 402,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "accept",
+     "round": 0,
+     "change": "refit bbs(x, df=4.0)",
+     "delta": -0.006,
+     "se": 0.00258,
+     "fits": 402,
+     "spec": "bols(x) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+     "comparison_id": "f06a7be5158c9bf2ab10e867e54f10f5cbbe7ada852fb09006519185ac636b11"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bols(x) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+     "mstop": 35
     },
     {
      "step": "final",
-     "spec": "bbs(x, df=4.0) + bbs(day, df=4.0) + brandom(store, df=4.0)",
-     "mstop": 400,
-     "sentence": "the risk was still falling at 400, so the grid was extended to 800; the cross-validated risk turns at 400 of 800 iterations tried",
-     "fits": 98
+     "spec": "bols(x) + bbs(day, df=4.0) + brandom(store, df=4.0)",
+     "mstop": 35,
+     "sentence": "the cross-validated risk turns at 35 of 249 iterations tried",
+     "fits": 489,
+     "stop_reason": "no_candidates",
+     "search_id": "34d9090837ec869eb682061a652227f085c9049d0d21e866bd327c727dde85e1",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -626,9 +1319,10 @@
    "notes": "",
    "rows": 800,
    "final": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 435,
+   "mstop": 132,
    "signal": [
     "x",
     "z"
@@ -645,29 +1339,69 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 3.243183317552757,
+   "test_mse": 3.241980807781925,
    "floor_mse": 3.1965569480402816,
-   "excess": 0.014586434801689085,
-   "seconds": 0.7,
+   "excess": 0.014210245736273164,
+   "seconds": 1.9,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0)",
      "family": "Gaussian",
-     "mstop": 435,
+     "mstop": 142,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "nothing measured contradicts the dtype-driven specification"
+      "structure: x x noise removes 0.145 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5) to test it held out"
      ],
-     "fits": 35
+     "fits": 80
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "mstop": 132
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "fd908c073100f18aa3fe868e38464d9cfe13614e92f4a6277adc7a3c42b18824",
+     "baseline": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": 0.04268437049429652,
+       "se": 0.023932177124148024,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      },
+      {
+       "change": "add bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": 0.04563868348789324,
+       "se": 0.019677139887543427,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 447,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "fd908c073100f18aa3fe868e38464d9cfe13614e92f4a6277adc7a3c42b18824"
     },
     {
      "step": "final",
      "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
-     "mstop": 435,
-     "sentence": "the risk was still falling at 435, so the grid was extended to 870; the cross-validated risk turns at 435 of 870 iterations tried",
-     "fits": 91
+     "mstop": 132,
+     "sentence": "the cross-validated risk turns at 132 of 200 iterations tried",
+     "fits": 447,
+     "stop_reason": "no_supported_change",
+     "search_id": "91c86be38d7dfb92d219eee59407fe27fb0fcbf2bcdf2f2c208fad5852b60240",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -677,9 +1411,10 @@
    "notes": "",
    "rows": 150,
    "final": "bols(a) + bbs(b, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 108,
+   "mstop": 111,
    "signal": [
     "a",
     "b"
@@ -696,10 +1431,10 @@
    "noise": 5,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.7137449882527124,
+   "test_mse": 0.7144918745284581,
    "floor_mse": 0.6271093205209711,
-   "excess": 0.13815082139070856,
-   "seconds": 0.3,
+   "excess": 0.13934181991569483,
+   "seconds": 3.8,
    "steps": [
     {
      "step": "autospec",
@@ -707,26 +1442,75 @@
      "family": "Gaussian",
      "mstop": 133,
      "groups": [],
+     "nu": 0.1,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "shape: a: bols over bbs: bols 0.6637, bbs 0.6788, btree 0.7416 \u2014 2.2% less held-out risk, 1.2 paired fold standard errors"
+      "structure: g x c removes 0.009 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(g, df=2.5, knots=5) %X% bbs(c, df=2.5, knots=5) to test it held out",
+      "shape: a: bols over bbs: bols 0.6781, bbs 0.6930 \u2014 2.1% less held-out risk, 1.3 paired fold standard errors"
      ],
-     "fits": 35
+     "fits": 90
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bols(a) + bbs(b, df=4.0) + bbs(d, df=4.0)",
+     "mstop": 130
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "fee56ea7aef314e9baa93f5e60dcc96475c953a9b33c628f949f9b3f007d805a",
+     "baseline": "bols(a) + bbs(b, df=4.0) + bbs(d, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(g, df=2.5, knots=5) %X% bbs(c, df=2.5, knots=5)",
+       "delta": 0.002895932386506095,
+       "se": 0.02363163180790215,
+       "rhs": "bols(a) + bbs(b, df=4.0) + bbs(d, df=4.0) + bbs(g, df=2.5, knots=5) %X% bbs(c, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(g, c, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.21297362665328257,
+       "se": 0.06825732539812944,
+       "rhs": "bols(a) + bbs(b, df=4.0) + bbs(d, df=4.0) + btree(g, c, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "drop bbs(d, df=4.0)",
+       "delta": 0.026455623930435213,
+       "se": 0.01571244685713462,
+       "rhs": "bols(a) + bbs(b, df=4.0)"
+      }
+     ],
+     "fits": 607,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 0,
      "change": "drop bbs(d, df=4.0)",
-     "delta": 0.02347,
-     "se": 0.01525,
-     "fits": 111
+     "delta": 0.02646,
+     "se": 0.01571,
+     "fits": 607,
+     "spec": "bols(a) + bbs(b, df=4.0)",
+     "comparison_id": "fee56ea7aef314e9baa93f5e60dcc96475c953a9b33c628f949f9b3f007d805a"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bols(a) + bbs(b, df=4.0)",
+     "mstop": 111
     },
     {
      "step": "final",
      "spec": "bols(a) + bbs(b, df=4.0)",
-     "mstop": 108,
-     "sentence": "the cross-validated risk turns at 108 of 200 iterations tried",
-     "fits": 132
+     "mstop": 111,
+     "sentence": "the cross-validated risk turns at 111 of 200 iterations tried",
+     "fits": 704,
+     "stop_reason": "no_candidates",
+     "search_id": "8dec6d862c9bc982021f1acaf6b6bcf318a78e773c5c0972d126de80dbd1c63f",
+     "nu": 0.1,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -735,10 +1519,11 @@
    "description": "three straight lines, two noise columns",
    "notes": "",
    "rows": 800,
-   "final": "bols(p) + bbs(q, df=4.0) + bols(r)",
+   "final": "bols(p) + bols(q) + bols(r)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 129,
+   "mstop": 15,
    "signal": [
     "p",
     "q",
@@ -757,37 +1542,98 @@
    "noise": 2,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 1.0168078603035453,
+   "test_mse": 1.014622297582396,
    "floor_mse": 1.0128099678505629,
-   "excess": 0.003947327316956573,
-   "seconds": 0.8,
+   "excess": 0.0017894074795485881,
+   "seconds": 3.9,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bols(p) + bbs(q, df=4.0) + bbs(r, df=4.0)",
+     "formula": "y ~ bols(p) + bols(q) + bols(r) + bols(s) + bols(t)",
      "family": "Gaussian",
-     "mstop": 104,
+     "mstop": 12,
      "groups": [],
+     "nu": 0.7,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "shape: p: bols over bbs: bols 0.9896, bbs 0.9924, btree 0.9993 \u2014 0.3% less held-out risk, 2.1 paired fold standard errors"
+      "structure: t x s removes 0.020 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(t, df=2.5, knots=5) %X% bbs(s, df=2.5, knots=5) to test it held out",
+      "shape: p: bols over bbs: bols 0.9930, bbs 0.9955 \u2014 0.3% less held-out risk, 2.0 paired fold standard errors"
      ],
-     "fits": 35
+     "fits": 89
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bols(p) + bols(q) + bols(r) + bols(s) + bols(t)",
+     "mstop": 12
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "a40367227834d75de46de0bfd7f659f60b00d6e580d5ab42c3a27aa96638ec67",
+     "baseline": "bols(p) + bols(q) + bols(r) + bols(s) + bols(t)",
+     "candidates": [
+      {
+       "change": "add bbs(t, df=2.5, knots=5) %X% bbs(s, df=2.5, knots=5)",
+       "delta": 0.003812250910971371,
+       "se": 0.002082742353026436,
+       "rhs": "bols(p) + bols(q) + bols(r) + bols(s) + bols(t) + bbs(t, df=2.5, knots=5) %X% bbs(s, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(t, s, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.05448271805689042,
+       "se": 0.02044248758045137,
+       "rhs": "bols(p) + bols(q) + bols(r) + bols(s) + bols(t) + btree(t, s, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "drop 2 terms that earn nothing",
+       "delta": -0.0016100345795558857,
+       "se": 0.0023547412290285067,
+       "rhs": "bols(p) + bols(q) + bols(r)"
+      },
+      {
+       "change": "drop bols(t)",
+       "delta": -0.00206504488058068,
+       "se": 0.0015035620088554701,
+       "rhs": "bols(p) + bols(q) + bols(r) + bols(s)"
+      },
+      {
+       "change": "drop bols(s)",
+       "delta": 0.0010657998798647705,
+       "se": 0.0014721903715808544,
+       "rhs": "bols(p) + bols(q) + bols(r) + bols(t)"
+      }
+     ],
+     "fits": 906,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 0,
-     "change": "refit bbs(r, df=4.0)",
-     "delta": -0.0062,
-     "se": 0.00224,
-     "fits": 111
+     "change": "drop 2 terms that earn nothing",
+     "delta": -0.00161,
+     "se": 0.00235,
+     "fits": 906,
+     "spec": "bols(p) + bols(q) + bols(r)",
+     "comparison_id": "a40367227834d75de46de0bfd7f659f60b00d6e580d5ab42c3a27aa96638ec67"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bols(p) + bols(q) + bols(r)",
+     "mstop": 15
     },
     {
      "step": "final",
-     "spec": "bols(p) + bbs(q, df=4.0) + bols(r)",
-     "mstop": 129,
-     "sentence": "the cross-validated risk turns at 129 of 200 iterations tried",
-     "fits": 137
+     "spec": "bols(p) + bols(q) + bols(r)",
+     "mstop": 15,
+     "sentence": "the cross-validated risk turns at 15 of 200 iterations tried",
+     "fits": 1033,
+     "stop_reason": "no_candidates",
+     "search_id": "b92a9041161ad7d1f2f7de652ed5d34a559ed5d356387edbd68b04a0d3eb09a5",
+     "nu": 0.7,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -796,10 +1642,13 @@
    "description": "a product of two saturating curves with no main effects",
    "notes": "",
    "rows": 1000,
-   "final": "bols(w) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
-   "family": "Gaussian",
-   "family_ok": true,
-   "mstop": 5188,
+   "final": "bbs(w, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+   "parameters": {
+    "sigma": "1"
+   },
+   "family": "GaussianLSS",
+   "family_ok": false,
+   "mstop": 695,
    "signal": [
     "w"
    ],
@@ -824,46 +1673,245 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.26680439975260434,
+   "test_mse": 0.26756166054018604,
    "floor_mse": 0.25261274213007373,
-   "excess": 0.05617950030099084,
-   "seconds": 2.3,
+   "excess": 0.05917721443526758,
+   "seconds": 61.9,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(u, df=4.0) + bbs(v, df=4.0) + bols(w) + bbs(k, df=4.0)",
-     "family": "Gaussian",
-     "mstop": 56,
+     "formula": {
+      "mu": "y ~ bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')",
+      "sigma": "y ~ btree(u, v, w, k, maxdepth=3, preset='classic') + btree(u, v, w, k, maxdepth=6, preset='classic')"
+     },
+     "family": "GaussianLSS",
+     "mstop": 4,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "structure: u x v removes 1.158 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5) to test it held out",
-      "shape: w: bols over bbs: bols 1.5241, bbs 1.5301, btree 1.5442 \u2014 0.4% less held-out risk, 3.5 paired fold standard errors"
+      "family: spread against the covariates: log(residual^2) on 4 design columns over 1000 rows has R^2 0.00; no covariate's |t| clears the 3.0 bar, so the spread is constant in them; a joint tree of depth 3 over the numeric covariates is offered to the scale equation instead; boosted with L2 stabilization, GaussianLSS's held-out log score is 1.568 nats/row against 1.632 for Gaussian (standard error of the difference 0.005); the squared error of its mean is 1.55 against 1.53 for Gaussian at its tuned 15 steps (standard error of the difference 0.013), not worse by more than 2% and two standard errors, so GaussianLSS carries both parameters; after the shape, pair and residual-tree probes ran on both routes, GaussianLSS scores 1.129 nats/row against 1.631 for Gaussian (standard error of the difference 0.051), and the squared error of its mean is 0.529 against 1.52 (standard error 0.024); log-score check passed, mean check passed, so GaussianLSS",
+      "spread: spread against the covariates: log(residual^2) on 4 design columns over 1000 rows has R^2 0.00; no covariate's |t| clears the 3.0 bar, so the spread is constant in them; a joint tree of depth 3 over the numeric covariates is offered to the scale equation instead; boosted with L2 stabilization, GaussianLSS's held-out log score is 1.568 nats/row against 1.632 for Gaussian (standard error of the difference 0.005); the squared error of its mean is 1.55 against 1.53 for Gaussian at its tuned 15 steps (standard error of the difference 0.013), not worse by more than 2% and two standard errors, so GaussianLSS carries both parameters; GaussianLSS models the scale as a function of the covariate, which the mean-only Gaussian cannot",
+      "structure: u x v removes 1.136 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5) to test it held out"
      ],
-     "fits": 30
+     "fits": 152
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')",
+     "mstop": 4
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "9580601f414376b4d2b6704e3922a14d6fbf35af397b0acb03a969db8681df92",
+     "baseline": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')",
+     "candidates": [
+      {
+       "change": "add bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+       "delta": -0.07191600871880266,
+       "se": 0.029475534539202257,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(u, v, maxdepth=3, selection=sse, preset='classic')",
+       "delta": -0.04911548376848063,
+       "se": 0.030185053867997733,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + btree(u, v, maxdepth=3, selection=sse, preset='classic')"
+      },
+      {
+       "change": "drop 4 terms that earn nothing",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "btree(u, v, w, k, maxdepth=6, preset='classic')"
+      },
+      {
+       "change": "drop bbs(u, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')"
+      },
+      {
+       "change": "drop bbs(v, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(u, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')"
+      },
+      {
+       "change": "drop bbs(w, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')"
+      },
+      {
+       "change": "drop bbs(k, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic')"
+      },
+      {
+       "change": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+       "delta": -0.07191600871880266,
+       "se": 0.029475534539202257,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 1059,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 0,
      "change": "add bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
-     "delta": -1.0954,
-     "se": 0.02815,
-     "fits": 151
+     "delta": -0.07192,
+     "se": 0.02948,
+     "fits": 1059,
+     "spec": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "comparison_id": "9580601f414376b4d2b6704e3922a14d6fbf35af397b0acb03a969db8681df92"
+    },
+    {
+     "step": "tune",
+     "round": 1,
+     "spec": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "mstop": 4
+    },
+    {
+     "step": "comparison",
+     "round": 1,
+     "comparison_id": "923ae1426e3d7a755d851a0f1652f855fb18b2dba01b122a45feb215fd9879dd",
+     "baseline": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "candidates": [
+      {
+       "change": "drop 5 terms that earn nothing",
+       "delta": 0.060538509186603084,
+       "se": 0.051255333457356195,
+       "rhs": "bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop btree(u, v, w, k, maxdepth=6, preset='classic')",
+       "delta": -0.29743396239323716,
+       "se": 0.04887304198665146,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(u, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(v, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(u, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(w, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(k, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(k, df=4.0)",
+       "delta": 0.0,
+       "se": 0.0,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + btree(u, v, w, k, maxdepth=6, preset='classic') + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 1486,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 1,
+     "change": "drop btree(u, v, w, k, maxdepth=6, preset='classic')",
+     "delta": -0.29743,
+     "se": 0.04887,
+     "fits": 1486,
+     "spec": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "comparison_id": "923ae1426e3d7a755d851a0f1652f855fb18b2dba01b122a45feb215fd9879dd"
+    },
+    {
+     "step": "tune",
+     "round": 2,
+     "spec": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "mstop": 587
+    },
+    {
+     "step": "comparison",
+     "round": 2,
+     "comparison_id": "035b65a4fc810067fd274a10dd25d63ad671b1768f225b2575c4ecdc6849839b",
+     "baseline": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "candidates": [
+      {
+       "change": "drop 3 terms that earn nothing",
+       "delta": -0.0036824174947183153,
+       "se": 0.0035477066630982264,
+       "rhs": "bbs(w, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(k, df=4.0)",
+       "delta": -0.0029098972921808297,
+       "se": 0.001846292750396008,
+       "rhs": "bbs(u, df=4.0) + bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(v, df=4.0)",
+       "delta": -0.0006355350720453901,
+       "se": 0.00038826194185058747,
+       "rhs": "bbs(u, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      },
+      {
+       "change": "drop bbs(u, df=4.0)",
+       "delta": 0.0007699553260391845,
+       "se": 0.001262783991677645,
+       "rhs": "bbs(v, df=4.0) + bbs(w, df=4.0) + bbs(k, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 1823,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "accept",
+     "round": 2,
      "change": "drop 3 terms that earn nothing",
-     "delta": 0.0,
-     "se": 0.0,
-     "fits": 212
+     "delta": -0.00368,
+     "se": 0.00355,
+     "fits": 1823,
+     "spec": "bbs(w, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "comparison_id": "035b65a4fc810067fd274a10dd25d63ad671b1768f225b2575c4ecdc6849839b"
+    },
+    {
+     "step": "tune",
+     "round": 3,
+     "spec": "bbs(w, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "mstop": 695
+    },
+    {
+     "step": "scale-check",
+     "proposed": {
+      "sigma": "btree(u, v, w, k, maxdepth=3, preset='classic') + btree(u, v, w, k, maxdepth=6, preset='classic')"
+     },
+     "delta": 0.44766,
+     "se": 0.03929,
+     "adopted": false,
+     "rule": "the proposed scale model is adopted if it beats the constant scale by two paired SE"
     },
     {
      "step": "final",
-     "spec": "bols(w) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
-     "mstop": 5188,
-     "sentence": "the risk was still falling at 200, so the grid was extended to 6400; the cross-validated risk turns at 5188 of 6400 iterations tried",
-     "fits": 268
+     "spec": "bbs(w, df=4.0) + bbs(u, df=2.5, knots=5) %X% bbs(v, df=2.5, knots=5)",
+     "mstop": 695,
+     "sentence": "the risk was still falling at 587, so the grid was extended to 1174; the cross-validated risk turns at 695 of 1174 iterations tried",
+     "fits": 1980,
+     "stop_reason": "no_candidates",
+     "search_id": "fceea20b70db6e8055d34f9103fcaa392a5b7da1c75a42337ec57b91f5159b0e",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0,
+     "parameters": {
+      "sigma": "1"
+     }
     }
    ]
   },
@@ -873,9 +1921,10 @@
    "notes": "",
    "rows": 1400,
    "final": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 399,
+   "mstop": 42,
    "signal": [
     "x",
     "income"
@@ -896,31 +1945,89 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.5677739152546578,
+   "test_mse": 0.5648288211776721,
    "floor_mse": 0.570779891497623,
-   "excess": -0.005266436830978827,
-   "seconds": 1.7,
+   "excess": -0.010426208786606606,
+   "seconds": 5.8,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0)",
      "family": "Gaussian",
-     "mstop": 399,
+     "mstop": 42,
      "groups": [
       "region"
      ],
+     "nu": 0.7,
      "folds": "5 grouped folds holding whole groups of region out (declare folds= for another design)",
      "priority": [
-      "nothing measured contradicts the dtype-driven specification"
+      "structure: region x income removes 0.008 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add brandom(region, by=income) to test it held out"
      ],
-     "fits": 32
+     "fits": 150
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0)",
+     "mstop": 42
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "d24689592254e2fa4eec709ed84535ae567417de6aad8a8d815a05a8a9e9fa81",
+     "baseline": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0)",
+     "candidates": [
+      {
+       "change": "add brandom(region, by=income)",
+       "delta": 0.0004905581203934473,
+       "se": 0.0009663414890544904,
+       "rhs": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + brandom(region, by=income)"
+      },
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(income, df=2.5, knots=5)",
+       "delta": 0.0025532133666656964,
+       "se": 0.011102384752551224,
+       "rhs": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(income, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(income, df=2.5, knots=5)",
+       "delta": 0.0025532133666656964,
+       "se": 0.011102384752551224,
+       "rhs": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(income, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bols(x, by=income)",
+       "delta": 0.0018942576208617057,
+       "se": 0.001241426978026989,
+       "rhs": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bols(x, by=income)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bols(income, by=x)",
+       "delta": 0.0015317737671279863,
+       "se": 0.0013081442415363064,
+       "rhs": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0) + bols(income, by=x)"
+      }
+     ],
+     "fits": 537,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "d24689592254e2fa4eec709ed84535ae567417de6aad8a8d815a05a8a9e9fa81"
     },
     {
      "step": "final",
      "spec": "bbs(x, df=4.0) + brandom(region, df=4.0) + bbs(income, df=4.0)",
-     "mstop": 399,
-     "sentence": "the risk was still falling at 399, so the grid was extended to 798; the cross-validated risk turns at 399 of 798 iterations tried",
-     "fits": 108
+     "mstop": 42,
+     "sentence": "the cross-validated risk turns at 42 of 200 iterations tried",
+     "fits": 537,
+     "stop_reason": "no_supported_change",
+     "search_id": "887f801bb9bea7c335a87433b5cc47187dffc69d7e1368f2d79dbc7337e2c2c5",
+     "nu": 0.7,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -930,9 +2037,10 @@
    "notes": "",
    "rows": 800,
    "final": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 5878,
+   "mstop": 1455,
    "signal": [
     "x",
     "z"
@@ -949,29 +2057,41 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.256536698059793,
+   "test_mse": 0.25581732208988495,
    "floor_mse": 0.2456463599015789,
-   "excess": 0.04433339929228941,
-   "seconds": 4.7,
+   "excess": 0.04140489682965853,
+   "seconds": 4.3,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0)",
      "family": "Gaussian",
-     "mstop": 5878,
+     "mstop": 1964,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
       "data: 88 of 800 rows (11%) are left out because a modelled column is missing there, mostly z (88); decide whether the complete rows are the population you mean, or leave the worst columns out"
      ],
-     "fits": 55
+     "fits": 83
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "mstop": 1455
     },
     {
      "step": "final",
      "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
-     "mstop": 5878,
-     "sentence": "the risk was still falling at 5878, so the grid was extended to 10000; the cross-validated risk turns at 5878 of 10000 iterations tried",
-     "fits": 111
+     "mstop": 1455,
+     "sentence": "the cross-validated risk turns at 1455 of 1964 iterations tried",
+     "fits": 360,
+     "stop_reason": "no_candidates",
+     "search_id": "32bde389212a7ace8cfb667fff3f9a83c5ceb16bb3bf94d5913bb9aca3ae85e5",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -980,10 +2100,11 @@
    "description": "Poisson counts over unequal exposure hours",
    "notes": "the process is an offset log(hours), which mboostrs cannot fit as an offset",
    "rows": 1000,
-   "final": "bbs(x, df=4.0) + bbs(hours, df=4.0)",
+   "final": "bols(x) + bbs(hours, df=4.0)",
+   "parameters": null,
    "family": "Poisson",
    "family_ok": true,
-   "mstop": 79,
+   "mstop": 55,
    "signal": [
     "x",
     "hours"
@@ -1000,29 +2121,71 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 8.925998862477773,
+   "test_mse": 8.910746091057787,
    "floor_mse": 8.836262474833893,
-   "excess": 0.01015546877420781,
-   "seconds": 0.9,
+   "excess": 0.008429312329282457,
+   "seconds": 34.4,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(x, df=4.0) + bbs(hours, df=4.0)",
+     "formula": "y ~ bols(x) + bbs(hours, df=4.0)",
      "family": "Poisson",
-     "mstop": 79,
+     "mstop": 82,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "family: held-out Pearson dispersion 1.06: consistent with Poisson, whose variance equals its mean"
+      "family: held-out Pearson dispersion 0.97: consistent with Poisson, whose variance equals its mean; boosted, Poisson predicts as well as Gaussian within sampling noise (held-out squared error 8.65 against 18.2, standard error of the difference 1.2)",
+      "structure: x x hours removes 7.635 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x, df=2.5, knots=5) %X% bbs(hours, df=2.5, knots=5) to test it held out",
+      "shape: x: bols over bbs: bols 2.2684, bbs 2.2701, btree 2.2978 \u2014 0.3% less held-out risk, 3.3 paired fold standard errors"
      ],
-     "fits": 35
+     "fits": 71
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bols(x) + bbs(hours, df=4.0)",
+     "mstop": 55
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "da464c5eb569ca6a529ac757f4fa18f77d7a7e5af9d889b49c1781d27ff45b9e",
+     "baseline": "bols(x) + bbs(hours, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(hours, df=2.5, knots=5)",
+       "delta": 0.004957386692922672,
+       "se": 0.00230638941586501,
+       "rhs": "bols(x) + bbs(hours, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(hours, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(x, hours, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.12256596093002692,
+       "se": 0.024016877930171078,
+       "rhs": "bols(x) + bbs(hours, df=4.0) + btree(x, hours, maxdepth=3, selection=sse, preset='classic')"
+      }
+     ],
+     "fits": 438,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "da464c5eb569ca6a529ac757f4fa18f77d7a7e5af9d889b49c1781d27ff45b9e"
     },
     {
      "step": "final",
-     "spec": "bbs(x, df=4.0) + bbs(hours, df=4.0)",
-     "mstop": 79,
-     "sentence": "the cross-validated risk turns at 79 of 200 iterations tried",
-     "fits": 86
+     "spec": "bols(x) + bbs(hours, df=4.0)",
+     "mstop": 55,
+     "sentence": "the cross-validated risk turns at 55 of 200 iterations tried",
+     "fits": 438,
+     "stop_reason": "no_supported_change",
+     "search_id": "7935a73c28d448c85066795b1bdd0a54bc221ec28333510eef93bae84a3d11a1",
+     "nu": 0.3,
+     "step_rule": "line_search",
+     "seed": 0
     }
    ]
   },
@@ -1032,9 +2195,10 @@
    "notes": "",
    "rows": 1200,
    "final": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+   "parameters": null,
    "family": "NBinomial",
    "family_ok": true,
-   "mstop": 155,
+   "mstop": 13,
    "signal": [
     "x",
     "z"
@@ -1051,37 +2215,70 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 4.263847924995147,
+   "test_mse": 4.254546999838714,
    "floor_mse": 4.016883713192755,
-   "excess": 0.061481543762713864,
-   "seconds": 6.1,
+   "excess": 0.05916608585540972,
+   "seconds": 35.1,
    "steps": [
     {
      "step": "autospec",
-     "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0)",
+     "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0)",
      "family": "NBinomial",
-     "mstop": 189,
+     "mstop": 13,
      "groups": [],
+     "nu": 1.0,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "family: held-out Pearson dispersion 2.07: the counts are more spread than a Poisson mean allows, so NBinomial carries the extra variance"
+      "family: held-out Pearson dispersion 2.17: the counts are more spread than a Poisson mean allows, so NBinomial carries the extra variance; boosted, NBinomial predicts as well as Gaussian within sampling noise (held-out squared error 3.81 against 3.96, standard error of the difference 0.075)",
+      "structure: x x z removes 0.285 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(x, df=2.5, knots=5) %X% bbs(z, df=2.5, knots=5) to test it held out"
      ],
-     "fits": 35
+     "fits": 167
     },
     {
-     "step": "accept",
+     "step": "tune",
      "round": 0,
-     "change": "drop bbs(noise, df=4.0)",
-     "delta": 0.00049,
-     "se": 0.00118,
-     "fits": 111
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "mstop": 13
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "51629d3ac1670014c085a771582f9b633566adb16736e6231fa003a9ab616845",
+     "baseline": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(z, df=2.5, knots=5)",
+       "delta": -0.002923356734605642,
+       "se": 0.0020794823714501095,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(z, df=2.5, knots=5)"
+      },
+      {
+       "change": "add bbs(x, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": -0.004820080332146093,
+       "se": 0.0031790662484482797,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(x, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      }
+     ],
+     "fits": 534,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "51629d3ac1670014c085a771582f9b633566adb16736e6231fa003a9ab616845"
     },
     {
      "step": "final",
      "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
-     "mstop": 155,
-     "sentence": "the cross-validated risk turns at 155 of 200 iterations tried",
-     "fits": 132
+     "mstop": 13,
+     "sentence": "the cross-validated risk turns at 13 of 200 iterations tried",
+     "fits": 534,
+     "stop_reason": "no_supported_change",
+     "search_id": "3bc0166da612429831d0ef51f235561171698c961db4b617a801146b4ca1816c",
+     "nu": 1.0,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -1090,10 +2287,13 @@
    "description": "a positive skewed response with a log-linear mean",
    "notes": "",
    "rows": 900,
-   "final": "bols(x) + bbs(z, df=4.0)",
-   "family": "GammaReg",
-   "family_ok": true,
-   "mstop": 232,
+   "final": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+   "parameters": {
+    "sigma": "1"
+   },
+   "family": "GammaLSS",
+   "family_ok": false,
+   "mstop": 73,
    "signal": [
     "x",
     "z"
@@ -1110,45 +2310,138 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 4.0842905756211,
+   "test_mse": 4.101179869890575,
    "floor_mse": 4.065103680967299,
-   "excess": 0.0047199029002960025,
-   "seconds": 2.4,
+   "excess": 0.008874604869780756,
+   "seconds": 21.8,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0)",
-     "family": "GammaReg",
-     "mstop": 200,
+     "family": "GammaLSS",
+     "mstop": 23,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
-      "family: spread against level: correlation +0.44 between the absolute residual and the fitted mean \u2014 the spread grows with the level, which is what a Gamma models and a Gaussian does not; boosted, GammaReg predicts as well as Gaussian (held-out squared error 4.98 against 5.15, standard error of the difference 0.054)"
+      "family: spread against level: correlation +0.45 between the absolute residual and the fitted mean \u2014 the spread grows with the level, which is what a Gamma models and a Gaussian does not; boosted, GammaReg predicts as well as Gaussian within sampling noise (held-out squared error 4.98 against 5.15, standard error of the difference 0.054); boosted with L2 stabilization, GammaLSS's held-out log score is 1.796 nats/row against 5.142 for GammaReg (standard error of the difference 0.14); the squared error of its mean is 5.1 against 4.98 for GammaReg at its tuned 62 steps (standard error of the difference 0.08), not worse by more than 2% and two standard errors, so GammaLSS carries both parameters; after the shape, pair and residual-tree probes ran on both routes, GammaLSS scores 1.796 nats/row against 5.142 for GammaReg (standard error of the difference 0.14), and the squared error of its mean is 5.1 against 4.98 (standard error 0.08); log-score check passed, mean check passed, so GammaLSS"
      ],
-     "fits": 60
+     "fits": 142
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0)",
+     "mstop": 86
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "6bae15715e5bdd3aebdd42dd92f24a1c8ecee2abd175608c7066bdff65efd65d",
+     "baseline": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0)",
+     "candidates": [
+      {
+       "change": "drop bbs(noise, df=4.0)",
+       "delta": 0.0012772708622121876,
+       "se": 0.0009325735068120448,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0) + bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": 0.0013275627598499096,
+       "se": 0.003458219856034995,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0) + bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0) + bols(z, by=noise)",
+       "delta": -0.00335839975490404,
+       "se": 0.0020918282710138112,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0) + bols(z, by=noise)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0) + bols(noise, by=z)",
+       "delta": -0.0033473874402403236,
+       "se": 0.002055308195753646,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0) + bols(noise, by=z)"
+      }
+     ],
+     "fits": 689,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
     },
     {
      "step": "accept",
      "round": 0,
-     "change": "refit bbs(x, df=4.0)",
-     "delta": -0.00115,
-     "se": 0.00055,
-     "fits": 141
+     "change": "drop bbs(noise, df=4.0)",
+     "delta": 0.00128,
+     "se": 0.00093,
+     "fits": 689,
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "comparison_id": "6bae15715e5bdd3aebdd42dd92f24a1c8ecee2abd175608c7066bdff65efd65d"
     },
     {
-     "step": "accept",
+     "step": "tune",
      "round": 1,
-     "change": "drop bbs(noise, df=4.0)",
-     "delta": 0.0005,
-     "se": 0.00057,
-     "fits": 172
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "mstop": 73
+    },
+    {
+     "step": "comparison",
+     "round": 1,
+     "comparison_id": "0fdeb679607c6fcd36334a754cf651777783a457b852cfd110f2efe1c909208c",
+     "baseline": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "candidates": [
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": -0.0007504995783984558,
+       "se": 0.0033914444443366824,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + bols(z, by=noise)",
+       "delta": -0.0034965263046358164,
+       "se": 0.0017976638103135503,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bols(z, by=noise)"
+      },
+      {
+       "change": "bbs(x, df=4.0) + bbs(z, df=4.0) + bols(noise, by=z)",
+       "delta": -0.0029004425035212833,
+       "se": 0.0017153350721990986,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bols(noise, by=z)"
+      }
+     ],
+     "fits": 906,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 1,
+     "reason": "no_supported_change",
+     "comparison_id": "0fdeb679607c6fcd36334a754cf651777783a457b852cfd110f2efe1c909208c"
+    },
+    {
+     "step": "scale-check",
+     "proposed": {
+      "sigma": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(noise, df=4.0)"
+     },
+     "delta": 0.01299,
+     "se": 0.0022,
+     "adopted": false,
+     "rule": "the proposed scale model is adopted if it beats the constant scale by two paired SE"
     },
     {
      "step": "final",
-     "spec": "bols(x) + bbs(z, df=4.0)",
-     "mstop": 232,
-     "sentence": "the risk was still falling at 200, so the grid was extended to 400; the cross-validated risk turns at 232 of 400 iterations tried",
-     "fits": 198
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "mstop": 73,
+     "sentence": "the cross-validated risk turns at 73 of 200 iterations tried",
+     "fits": 966,
+     "stop_reason": "no_supported_change",
+     "search_id": "8219c2c5bcc73926a7626233db72c4557e78acd85591e3b50448414042cb4650",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0,
+     "parameters": {
+      "sigma": "1"
+     }
     }
    ]
   },
@@ -1158,9 +2451,10 @@
    "notes": "",
    "rows": 1200,
    "final": "bbs(age, df=4.0) + bbs(x, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 287,
+   "mstop": 37,
    "signal": [
     "age",
     "x"
@@ -1177,29 +2471,41 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.24590649528328168,
+   "test_mse": 0.24553831725084324,
    "floor_mse": 0.24352495339374367,
-   "excess": 0.009779457326031915,
-   "seconds": 0.4,
+   "excess": 0.008267587485559558,
+   "seconds": 1.6,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(age, df=4.0) + bbs(x, df=4.0)",
      "family": "Gaussian",
-     "mstop": 287,
+     "mstop": 88,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
       "nothing measured contradicts the dtype-driven specification"
      ],
-     "fits": 30
+     "fits": 83
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(age, df=4.0) + bbs(x, df=4.0)",
+     "mstop": 37
     },
     {
      "step": "final",
      "spec": "bbs(age, df=4.0) + bbs(x, df=4.0)",
-     "mstop": 287,
-     "sentence": "the risk was still falling at 287, so the grid was extended to 574; the cross-validated risk turns at 287 of 574 iterations tried",
-     "fits": 86
+     "mstop": 37,
+     "sentence": "the cross-validated risk turns at 37 of 200 iterations tried",
+     "fits": 360,
+     "stop_reason": "no_candidates",
+     "search_id": "0d66c23bdbc469cea22f4d57b635cd3c4d551f882d72332a56989a95ecd2b165",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   },
@@ -1209,9 +2515,10 @@
    "notes": "",
    "rows": 800,
    "final": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+   "parameters": null,
    "family": "Gaussian",
    "family_ok": true,
-   "mstop": 2405,
+   "mstop": 1404,
    "signal": [
     "x",
     "z"
@@ -1228,30 +2535,70 @@
    "noise": 1,
    "noise_in_formula": [],
    "noise_selected": [],
-   "test_mse": 0.6522285878058675,
+   "test_mse": 0.6554141137912854,
    "floor_mse": 0.6320057488724204,
-   "excess": 0.03199787180658897,
-   "seconds": 2.8,
+   "excess": 0.03703821517546091,
+   "seconds": 3.0,
    "steps": [
     {
      "step": "autospec",
      "formula": "y ~ bbs(x, df=4.0) + bbs(z, df=4.0)",
      "family": "Gaussian",
-     "mstop": 2405,
+     "mstop": 819,
      "groups": [],
+     "nu": 0.3,
      "folds": "5 random folds (rows, not groups, are held out)",
      "priority": [
       "family: the response's standard deviation is 1.8% of its mean, below 10%: a Gamma's spread would change by as little across the range of means, which the data cannot tell from constant variance, and boosting a Gamma that narrow diverges, so Gaussian",
-      "structure: z x noise removes 0.010 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5) to test it held out"
+      "structure: z x noise removes 0.024 of the residual the additive terms leave \u2014 additive terms cannot recover it at any mstop; add bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5) to test it held out"
      ],
-     "fits": 60
+     "fits": 88
+    },
+    {
+     "step": "tune",
+     "round": 0,
+     "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "mstop": 1404
+    },
+    {
+     "step": "comparison",
+     "round": 0,
+     "comparison_id": "34099bcaafe0fadfe7990afbbf4d8fecf4992fa283bed306fa76dccd8a196900",
+     "baseline": "bbs(x, df=4.0) + bbs(z, df=4.0)",
+     "candidates": [
+      {
+       "change": "add bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)",
+       "delta": 0.012146903486541905,
+       "se": 0.006452563473832189,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + bbs(z, df=2.5, knots=5) %X% bbs(noise, df=2.5, knots=5)"
+      },
+      {
+       "change": "add btree(z, noise, maxdepth=3, selection=sse, preset='classic')",
+       "delta": 0.02427764833226498,
+       "se": 0.011823382617366974,
+       "rhs": "bbs(x, df=4.0) + bbs(z, df=4.0) + btree(z, noise, maxdepth=3, selection=sse, preset='classic')"
+      }
+     ],
+     "fits": 455,
+     "rule": "two paired SE search heuristic; not a hypothesis test"
+    },
+    {
+     "step": "stop",
+     "round": 0,
+     "reason": "no_supported_change",
+     "comparison_id": "34099bcaafe0fadfe7990afbbf4d8fecf4992fa283bed306fa76dccd8a196900"
     },
     {
      "step": "final",
      "spec": "bbs(x, df=4.0) + bbs(z, df=4.0)",
-     "mstop": 2405,
-     "sentence": "the risk was still falling at 2405, so the grid was extended to 4810; the cross-validated risk turns at 2405 of 4810 iterations tried",
-     "fits": 131
+     "mstop": 1404,
+     "sentence": "the risk was still falling at 819, so the grid was extended to 1638; the cross-validated risk turns at 1404 of 1638 iterations tried",
+     "fits": 455,
+     "stop_reason": "no_supported_change",
+     "search_id": "f16a9ed064846ed9ce7534ddbcca313245ddd80a1161eacc44ed76458f97b64d",
+     "nu": 0.3,
+     "step_rule": "fixed",
+     "seed": 0
     }
    ]
   }
