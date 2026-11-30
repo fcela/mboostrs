@@ -891,3 +891,18 @@ def test_distributional_session_adopts_a_scale_change_and_refuses_bad_parameters
                        parameters={"nu": "1"})
     with pytest.raises(ValueError, match="no other parameter"):
         mb.open_search(train, "y", family=mb.Gaussian(), parameters={"sigma": "1"})
+
+
+def test_session_step_rule_reaches_every_fit_and_survives_resume():
+    train = sample()
+    search = mb.open_search(train, "y", family=mb.Gaussian(), folds=3, mstop=30,
+                            step="line_search")
+    search.run("set_spec", rhs="bbs(x) + bols(z)")
+    fitted = search.run("fit").value
+    assert fitted.control.step == "line_search"
+    saved = json.loads(json.dumps(search.checkpoint(), allow_nan=False))
+    resumed = mb.SearchSession.resume(train, saved, family=mb.Gaussian())
+    assert resumed.step == "line_search"
+    assert resumed.state()["state_id"] == search.state()["state_id"]
+    with pytest.raises(ValueError, match="step must be"):
+        mb.open_search(train, "y", family=mb.Gaussian(), step="newton")

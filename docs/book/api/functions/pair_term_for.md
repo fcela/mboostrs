@@ -45,4 +45,4 @@ and boolean columns as labels. Columns with more than two levels are
 also classified as groups. With `data=None`, the supplied descriptions
 determine the term.
 
-Source: [`python/mboostrs/explore.py` lines 2504-2591](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2504-L2591)
+Source: [`python/mboostrs/explore.py` lines 2508-2595](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2508-L2595)

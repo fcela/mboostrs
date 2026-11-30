@@ -26,7 +26,8 @@ SearchSession(
     forbidden_pairs=(),
     mandatory_terms=(),
     heredity='none',
-    parameters=None
+    parameters=None,
+    step='fixed'
 )
 ```
 
@@ -49,7 +50,7 @@ The actions that read a single-parameter fit are not offered in this mode.
 Without `parameters`, a distributional family shares the one right-hand
 side across its parameters, as a single-formula `gamboostLSS` call does.
 
-Source: [`python/mboostrs/search_session.py` lines 135-1845](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L135-L1845)
+Source: [`python/mboostrs/search_session.py` lines 135-1857](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L135-L1857)
 
 ## Members
 
@@ -75,7 +76,7 @@ SearchSession.constraints
 
 The search-wide rule in force: heredity, forbidden pairs, mandatory terms.
 
-Source: [`python/mboostrs/search_session.py` lines 285-288](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L285-L288)
+Source: [`python/mboostrs/search_session.py` lines 291-294](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L291-L294)
 
 (searchsession-available_actions)=
 ## `SearchSession.available_actions`
@@ -88,7 +89,7 @@ SearchSession.available_actions()
 
 Operations available now, with a short statement of their purpose.
 
-Source: [`python/mboostrs/search_session.py` lines 581-646](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L581-L646)
+Source: [`python/mboostrs/search_session.py` lines 588-653](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L588-L653)
 
 (searchsession-state)=
 ## `SearchSession.state`
@@ -101,7 +102,7 @@ SearchSession.state()
 
 Bounded, JSON-safe view for an analyst or an external agent.
 
-Source: [`python/mboostrs/search_session.py` lines 679-704](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L679-L704)
+Source: [`python/mboostrs/search_session.py` lines 686-711](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L686-L711)
 
 (searchsession-checkpoint)=
 ## `SearchSession.checkpoint`
@@ -126,7 +127,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 706-745](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L706-L745)
+Source: [`python/mboostrs/search_session.py` lines 713-752](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L713-L752)
 
 (searchsession-export_transcript)=
 ## `SearchSession.export_transcript`
@@ -144,7 +145,7 @@ documents what was measured and the final test score, if available;
 it cannot be resumed for fitting. Use `checkpoint` before freeze
 when a resumable training session is needed.
 
-Source: [`python/mboostrs/search_session.py` lines 747-778](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L747-L778)
+Source: [`python/mboostrs/search_session.py` lines 754-785](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L754-L785)
 
 (searchsession-resume)=
 ## `SearchSession.resume`
@@ -163,7 +164,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 780-879](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L780-L879)
+Source: [`python/mboostrs/search_session.py` lines 787-887](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L787-L887)
 
 (searchsession-drive)=
 ## `SearchSession.drive`
@@ -188,7 +189,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 902-960](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L902-L960)
+Source: [`python/mboostrs/search_session.py` lines 910-968](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L910-L968)
 
 (searchsession-run)=
 ## `SearchSession.run`
@@ -207,4 +208,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 1015-1064](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L1015-L1064)
+Source: [`python/mboostrs/search_session.py` lines 1023-1072](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L1023-L1072)
