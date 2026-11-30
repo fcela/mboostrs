@@ -21,6 +21,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   standardizes the response by default (`response_scale="auto"`); with
   `response_scale=None` the two agree to rounding error.
 
+### Fixed
+
+- **`modeler_loop` scores terms at the step count of the formula being
+  searched.** The loop used the step count of `autospec`'s proposal for every
+  round and tuned it only at the end. When the proposal stopped after one step
+  at `nu=1`, adding an interaction left every other term unselected, so
+  removing them cost exactly nothing and a true effect was removed with them
+  (17 of 40 draws of the interaction process in the repeated-validation
+  study). Each round now tunes the incumbent's step count first.
+- **`modeler_loop` searches a distributional proposal.** When `autospec`
+  proposed `GaussianLSS` or another distributional family, the loop stopped
+  with `KeyError: 0`. It now edits the location (`mu`) formula and holds the
+  other parameters' formulas fixed; after the last round it scores the scale
+  model against a constant scale and keeps it only if it is better by two
+  paired standard errors. `ModelerResult` gains `parameters`, `response` and
+  `formula`. `open_search(..., parameters={"sigma": ...})` gives a search
+  session the same mode, and a `compare` candidate may name every parameter.
+
 ## [0.2.12] - 2026-11-30
 
 ### Changed
