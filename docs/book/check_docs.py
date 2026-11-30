@@ -871,14 +871,19 @@ def main(argv: list[str] | None = None) -> int:
         ),
         "mboostrs/DESCRIPTION": read_version(ROOT / "mboostrs/DESCRIPTION", r"^Version:\s*(\S+)"),
         "pyproject.toml": read_version(ROOT / "pyproject.toml", r'^version\s*=\s*"([^"]+)"'),
-        "docs/book/myst.yml (logo_text)": read_version(
-            ROOT / "docs/book/myst.yml", r'^    logo_text: "mboostrs ([^"]+)"'
-        ),
-        "docs/book/myst.yml (subtitle)": read_version(
-            ROOT / "docs/book/myst.yml", r'^  subtitle: "Version ([^"]+)"'
-        ),
-        "docs/book/intro.ipynb": read_version(ROOT / "docs/book/intro.ipynb", r"\*\*Version ([0-9][^*]*)\*\*"),
     }
+    # The book shows the version in its navigation bar, PDF subtitle and
+    # landing page. Where one is shown it must agree; tools/bump_version.py
+    # (and its tests) require all three to exist, so a missing one here is a
+    # minimal checkout such as a test fixture.
+    for label, rel, pattern in (
+        ("docs/book/myst.yml (logo_text)", "docs/book/myst.yml", r'^    logo_text: "mboostrs ([^"]+)"'),
+        ("docs/book/myst.yml (subtitle)", "docs/book/myst.yml", r'^  subtitle: "Version ([^"]+)"'),
+        ("docs/book/intro.ipynb", "docs/book/intro.ipynb", r"\*\*Version ([0-9][^*]*)\*\*"),
+    ):
+        found = read_version(ROOT / rel, pattern) if (ROOT / rel).exists() else None
+        if found is not None:
+            versions[label] = found
     if None in versions.values() or len(set(versions.values())) != 1:
         errors.append("version mismatch: " + ", ".join(f"{name}={version}" for name, version in versions.items()))
 
