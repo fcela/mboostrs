@@ -23,13 +23,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- **`modeler_loop` scores terms at the step count of the formula being
-  searched.** The loop used the step count of `autospec`'s proposal for every
-  round and tuned it only at the end. When the proposal stopped after one step
-  at `nu=1`, adding an interaction left every other term unselected, so
-  removing them cost exactly nothing and a true effect was removed with them
-  (17 of 40 draws of the interaction process in the repeated-validation
-  study). Each round now tunes the incumbent's step count first.
+- **`modeler_loop` scores every candidate at its own step count.** The loop
+  scored term removals and candidate formulas at the step count of
+  `autospec`'s proposal and tuned it only at the end. When the proposal
+  stopped after one step at `nu=1`, adding an interaction left every other
+  term unselected, so removing them cost exactly nothing and a true effect was
+  removed with them (17 of 40 draws of the interaction process in the
+  repeated-validation study). A deep tree that overfits within four steps
+  likewise kept the terms beside it from ever being selected. Term reports and
+  comparisons now tune each candidate's step count inside every fold
+  (`mstop="cv"`), and each round tunes and fits the incumbent. A search costs
+  more fits: about 345 instead of about 60 for one round on a 90-row frame.
+- **Group codes stored as whole numbers are read as groups again.** Codes 0
+  to 39 that fill their range were read as a count, before the response was
+  consulted, so `classify_columns` and `autospec` fitted them with a smooth or
+  a tree rather than `brandom`. On the agent-search benchmark that took the
+  test error of `group_covariate` to 24.6 times that of the true mean
+  function. A column with more than `CATEGORICAL_MAX_LEVELS` values is now
+  read as codes when the response reads it as labels (`label_evidence`) and
+  its value frequencies are flat or unrelated to their neighbours'
+  (`terms.frequency_adjacency`); a count's frequencies change smoothly, so a
+  count stays a count (#313).
 - **`modeler_loop` searches a distributional proposal.** When `autospec`
   proposed `GaussianLSS` or another distributional family, the loop stopped
   with `KeyError: 0`. It now edits the location (`mu`) formula with the other
