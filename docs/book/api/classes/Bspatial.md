@@ -45,7 +45,7 @@ Args:
     bins: enable exact compact factor storage. Must be at least the number
         of observed levels; factor levels are never merged.
 
-Source: [`python/mboostrs/learners.py` lines 518-575](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L518-L575)
+Source: [`python/mboostrs/learners.py` lines 519-576](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L519-L576)
 
 ## Members
 
@@ -64,4 +64,4 @@ Bspatial.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 573-575](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L573-L575)
+Source: [`python/mboostrs/learners.py` lines 574-576](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L574-L576)

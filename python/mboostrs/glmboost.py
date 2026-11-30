@@ -2614,6 +2614,10 @@ def glmboost(
 
     control = as_control(control)
     mstop, nu, risk_str, trace_bool = control.mstop, control.nu, control.risk, control.trace
+    if hasattr(family, "default_nu") and nu != family.default_nu:
+        from mboostrs._reference_settings import note
+
+        note("nu", nu)
 
     _na_dropped: list[int] = []
     # "error" runs too: it names a label column with missing values.

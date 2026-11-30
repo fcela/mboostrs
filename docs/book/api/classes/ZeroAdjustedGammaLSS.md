@@ -22,7 +22,7 @@ predictors rather than one blended variance assumption.
 An all-zero response is refused: the Gamma part would have no data to
 identify `mu` and `sigma` from.
 
-Source: [`python/mboostrs/gamlss.py` lines 1988-2078](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1988-L2078)
+Source: [`python/mboostrs/gamlss.py` lines 1993-2083](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1993-L2083)
 
 ## Members
 
@@ -52,7 +52,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2008-2014](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2008-L2014)
+Source: [`python/mboostrs/gamlss.py` lines 2013-2019](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2013-L2019)
 
 (zeroadjustedgammalss-mean)=
 ## `ZeroAdjustedGammaLSS.mean`
@@ -65,7 +65,7 @@ ZeroAdjustedGammaLSS.mean(params) -> ndarray
 
 Unconditional response mean, `(1 - nu) * mu`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2016-2018](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2016-L2018)
+Source: [`python/mboostrs/gamlss.py` lines 2021-2023](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2021-L2023)
 
 (zeroadjustedgammalss-pdf)=
 ## `ZeroAdjustedGammaLSS.pdf`
@@ -84,7 +84,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2020-2041](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2020-L2041)
+Source: [`python/mboostrs/gamlss.py` lines 2025-2046](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2025-L2046)
 
 (zeroadjustedgammalss-cdf)=
 ## `ZeroAdjustedGammaLSS.cdf`
@@ -108,7 +108,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2043-2069](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2043-L2069)
+Source: [`python/mboostrs/gamlss.py` lines 2048-2074](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2048-L2074)
 
 (zeroadjustedgammalss-cdf_left)=
 ## `ZeroAdjustedGammaLSS.cdf_left`
@@ -121,7 +121,7 @@ ZeroAdjustedGammaLSS.cdf_left(y, params) -> ndarray
 
 Left CDF limit: zero at the atom, ordinary CDF above zero.
 
-Source: [`python/mboostrs/gamlss.py` lines 2071-2074](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2071-L2074)
+Source: [`python/mboostrs/gamlss.py` lines 2076-2079](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2076-L2079)
 
 (zeroadjustedgammalss-quantile)=
 ## `ZeroAdjustedGammaLSS.quantile`
@@ -134,4 +134,4 @@ ZeroAdjustedGammaLSS.quantile(p, params) -> ndarray
 
 Zero-adjusted gamma quantile; zero for `p <= nu`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2076-2078](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2076-L2078)
+Source: [`python/mboostrs/gamlss.py` lines 2081-2083](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2081-L2083)

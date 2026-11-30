@@ -66,7 +66,7 @@ the lowest risk over five cross-validation folds, and predicts at that
 iteration on the scale of `y`.
 
 <!-- capability-summary:start -->
-The generated capability contract records **53 family/helper rows**, **15 learner rows**, and **150 explicit validation records**. For fitting, 29 Python rows and 13 R rows are externally verified; 4 Python rows are explicitly unsupported rather than inferred from missing code. See the [generated capability and validation matrix](docs/book/appendix/capabilities.ipynb).
+The capability contract records **53 family/helper rows**, **15 learner rows** and **159 validation records**, and derives every status from the records. For fitting, 21 Python and 8 R family rows are compared with an outside reference at the mboostrs defaults, and 8 Python and 5 R more at the R values of the settings whose mboostrs default differs. See the [capability and validation matrix](docs/book/appendix/capabilities.ipynb).
 <!-- capability-summary:end -->
 
 ## Install

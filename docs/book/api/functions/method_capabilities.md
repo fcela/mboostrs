@@ -21,4 +21,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/capabilities.py` lines 117-122](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/capabilities.py#L117-L122)
+Source: [`python/mboostrs/capabilities.py` lines 120-125](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/capabilities.py#L120-L125)

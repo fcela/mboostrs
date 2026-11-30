@@ -25,14 +25,25 @@ class LedgerError(RuntimeError):
     """Raised when pytest did not produce the promised evidence contract."""
 
 
+MANIFEST = ROOT / "python/mboostrs/capability_manifest.json"
+
+
 def focused_nodes() -> list[str]:
+    """The pull-request scope: the hand-picked guard nodes and every Python test
+    a capability record cites.
+
+    The capability page derives its statuses from those records, so every test
+    behind a status runs on every pull request; together they take seconds.
+    """
     payload = json.loads(FOCUSED.read_text(encoding="utf-8"))
     if payload.get("schema_version") != 1:
         raise LedgerError("tests/parity_focus.json has an unsupported schema")
     nodes = [row["node_id"] for row in payload.get("tests", [])]
     if not nodes or len(nodes) != len(set(nodes)):
         raise LedgerError("focused parity nodes must be non-empty and unique")
-    return nodes
+    records = json.loads(MANIFEST.read_text(encoding="utf-8"))["validations"]
+    evidence = sorted({r["node_id"] for r in records if r["node_id"].startswith("tests/")} - set(nodes))
+    return nodes + evidence
 
 
 def pytest_command(scope: str, output: Path, extra: list[str]) -> list[str]:

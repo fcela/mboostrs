@@ -6,6 +6,45 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **Capability statuses are derived from the validation records.** Each
+  record in `capability_manifest.json` now states its `kind` (a comparison
+  with an outside reference, a behaviour test, or a documented deviation),
+  what it `covers` (frontend, object, operations) and the `settings` it runs
+  with, and `tools/generate_capabilities.py` computes every status from
+  them; the tables can no longer be edited by hand, and the manifest has no
+  review date to maintain. A comparison with R made at the R value of a
+  setting whose mboostrs default differs (`response_scale`, Quantile
+  `qoffset` and `nu`, the `btree` preset) gets the new status
+  `verified-reference-settings`, not `verified`: 28 family and learner
+  operations previously listed as `verified` rested only on such
+  comparisons. `mboostrs._reference_settings` lists those settings, and the
+  capability page prints them, states the version it was generated for, and
+  lists every public object no record covers.
+- **The settings a validation test declares are enforced.** The library
+  notes each listed setting resolved to a non-default value, and the test
+  suite fails an evidence test whose notes differ from its record (Python, at
+  run time; R scripts are read for the settings they pass).
+- **Every test a capability record cites runs on every pull request** (the
+  focused parity scope adds them to its hand-picked guards; together they run
+  in about ten seconds).
+- **Book check:** a commit whose message carries the trailer
+  `Benchmark-Impact: none` (instrumentation, messages, docstrings) does not
+  make a saved benchmark stale; the claim sits in the history, where review
+  can check it against the diff.
+
+### Fixed
+
+- **R comparison tests that ran at mboostrs defaults.** Thirteen R comparison
+  tests had failed since `response_scale="auto"` became the default for
+  distributional fits, Quantile and Laplace, because they compared an
+  mboostrs fit on the rescaled response with R's fit on the raw response.
+  They now pass the R value. The two Python `GammaLSS` comparisons start from
+  R's offsets, as the R-side test does: on their data R's log-shape search
+  stops at the edge of its interval, which mboostrs widens (the "GammaLSS
+  offset search" parity note). The full R comparison suite passes.
+
 ## [0.2.11] - 2026-11-29
 
 ### Added

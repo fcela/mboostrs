@@ -5120,6 +5120,10 @@ def gamboost(
 
     control = as_control(control)
     mstop, nu, risk_str, trace_bool = control.mstop, control.nu, control.risk, control.trace
+    if hasattr(family, "default_nu") and nu != family.default_nu:
+        from mboostrs._reference_settings import note
+
+        note("nu", nu)
 
     # Missing-value policy: "omit" drops rows with a missing value in a model
     # variable before any other processing (weights/offset are aligned below).

@@ -65,7 +65,8 @@ stopifnot(is.data.frame(validations), nrow(validations) >= 40L)
 stopifnot(!anyDuplicated(validations$id))
 stopifnot(all(nzchar(validations$node_id)), all(nzchar(validations$oracle)))
 stopifnot(families$python_fit_status[families$name == "Gaussian"] == "verified")
-stopifnot(families$r_fit_status[families$name == "GaussianLSS"] == "verified")
+# The R comparison runs at response_scale = "none", R's raw-response path.
+stopifnot(families$r_fit_status[families$name == "GaussianLSS"] == "verified-reference-settings")
 # `unsupported` until P4.1 item 1 replaced a Poisson approximation with the
 # exact PIG density and gradients. `smoke` rather than `verified`: the
 # numerics are checked against gamlss.dist in Rust, and the frontend's own

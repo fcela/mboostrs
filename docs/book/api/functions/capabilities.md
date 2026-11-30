@@ -11,4 +11,4 @@ capabilities(*, as_frame: bool = True, output: str | None = None) -> dict[str, A
 
 Return family, learner, and Python-method capability tables.
 
-Source: [`python/mboostrs/capabilities.py` lines 135-141](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/capabilities.py#L135-L141)
+Source: [`python/mboostrs/capabilities.py` lines 143-149](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/capabilities.py#L143-L149)

@@ -44,6 +44,7 @@ from mboostrs._errors import MboostrsKeyError
 from mboostrs._model_api import capture_fit_warnings
 from mboostrs._names import partition_tilde, quote_name
 from mboostrs._output import export_result
+from mboostrs._reference_settings import note as _note_setting
 from mboostrs._results import MappingResultMixin, Provenance
 from mboostrs._validate import (
     _model_extrapolation,
@@ -993,16 +994,20 @@ def _check_response_scale(value):
     ``"none"`` so that a refit that drops unset arguments keeps it.
     """
     if value is None:
+        _note_setting("response_scale", "none")
         return "none"
     if isinstance(value, str):
         if value not in ("auto", "none"):
             raise ValueError(
                 f'response_scale must be "auto", "none" (or None) or a positive number, '
                 f'got {value!r}')
+        if value != "auto":
+            _note_setting("response_scale", value)
         return value
     scale = float(value)
     if not np.isfinite(scale) or scale <= 0.0:
         raise ValueError(f"response_scale must be finite and positive, got {value!r}")
+    _note_setting("response_scale", "number")
     return scale
 
 

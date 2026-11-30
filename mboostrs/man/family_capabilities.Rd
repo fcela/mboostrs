@@ -14,7 +14,10 @@ Support metadata for standard and LSS families.
 }
 \description{
 Legacy yes/no columns are retained for compatibility. Frontend-specific
-status columns use \code{verified}, \code{smoke}, \code{intentional-deviation},
-\code{unsupported}, or \code{unverified}, and \code{validation_ids} points into the
-generated validation ledger.
+status columns are derived from the validation records: \code{verified}
+(compared with an outside reference at the mboostrs defaults),
+\code{verified-reference-settings} (compared at the R values of the settings
+whose mboostrs default differs), \code{intentional-deviation}, \code{smoke} (tested
+without an outside reference), \code{unsupported}, or \code{unverified} (no record).
+\code{validation_ids} points into the generated validation ledger.
 }

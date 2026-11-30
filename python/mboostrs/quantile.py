@@ -89,10 +89,14 @@ def _validate_quantiles(quantiles: Any) -> tuple[float, ...]:
 
 def _resolve_response_scale_opt(response_scale: Any) -> float | None:
     """Map ``response_scale`` to the float/None convention of Rust multi-quantile fit."""
+    from mboostrs._reference_settings import note
+
     if response_scale is None or response_scale == "none":
+        note("response_scale", "none")
         return None
     if response_scale == "auto":
         return 0.0
+    note("response_scale", "number")
     val = float(response_scale)
     if not math.isfinite(val) or val < 0.0:
         raise ValueError(

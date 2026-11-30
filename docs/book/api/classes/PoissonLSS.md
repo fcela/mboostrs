@@ -13,7 +13,7 @@ PoissonLSS(stabilization: str = 'none')
 Matches R `gamboostLSS::PoissonLSS()` (wrapping gamlss.dist `PO`).
 Requires non-negative integer counts.
 
-Source: [`python/mboostrs/gamlss.py` lines 1675-1739](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1675-L1739)
+Source: [`python/mboostrs/gamlss.py` lines 1680-1744](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1680-L1744)
 
 ## Members
 
@@ -39,7 +39,7 @@ PoissonLSS.response(k: int, eta: numpy.ndarray) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 1688-1689](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1688-L1689)
+Source: [`python/mboostrs/gamlss.py` lines 1693-1694](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1693-L1694)
 
 (poissonlss-mean)=
 ## `PoissonLSS.mean`
@@ -52,7 +52,7 @@ PoissonLSS.mean(params) -> ndarray
 
 Conditional count mean `mu`.
 
-Source: [`python/mboostrs/gamlss.py` lines 1691-1693](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1691-L1693)
+Source: [`python/mboostrs/gamlss.py` lines 1696-1698](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1696-L1698)
 
 (poissonlss-pmf)=
 ## `PoissonLSS.pmf`
@@ -71,7 +71,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1695-1703](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1695-L1703)
+Source: [`python/mboostrs/gamlss.py` lines 1700-1708](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1700-L1708)
 
 (poissonlss-cdf)=
 ## `PoissonLSS.cdf`
@@ -90,7 +90,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1705-1711](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1705-L1711)
+Source: [`python/mboostrs/gamlss.py` lines 1710-1716](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1710-L1716)
 
 (poissonlss-quantile)=
 ## `PoissonLSS.quantile`
@@ -103,7 +103,7 @@ PoissonLSS.quantile(p, params) -> ndarray
 
 Poisson quantile for probabilities `p`.
 
-Source: [`python/mboostrs/gamlss.py` lines 1713-1715](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1713-L1715)
+Source: [`python/mboostrs/gamlss.py` lines 1718-1720](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1718-L1720)
 
 (poissonlss-simulate)=
 ## `PoissonLSS.simulate`
@@ -122,7 +122,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1717-1723](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1717-L1723)
+Source: [`python/mboostrs/gamlss.py` lines 1722-1728](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1722-L1728)
 
 (poissonlss-deviance_increment)=
 ## `PoissonLSS.deviance_increment`
@@ -135,7 +135,7 @@ PoissonLSS.deviance_increment(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 1725-1727](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1725-L1727)
+Source: [`python/mboostrs/gamlss.py` lines 1730-1732](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1730-L1732)
 
 (poissonlss-pdf)=
 ## `PoissonLSS.pdf`
@@ -154,4 +154,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1729-1739](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1729-L1739)
+Source: [`python/mboostrs/gamlss.py` lines 1734-1744](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1734-L1744)

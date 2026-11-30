@@ -17,4 +17,4 @@ The response is coded `{0, 1}`. `predict(type="response")` returns
 usual log-odds. The offset is half the log-odds of the weighted class
 frequency.
 
-Source: [`python/mboostrs/families.py` lines 24-32](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L24-L32)
+Source: [`python/mboostrs/families.py` lines 25-33](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L25-L33)

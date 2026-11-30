@@ -16,4 +16,4 @@ Poisson log-likelihood with a log link, for counts.
 the variance equal to the mean; when the data is overdispersed, use
 `NBinomial`, and check with a PIT histogram rather than assuming.
 
-Source: [`python/mboostrs/families.py` lines 35-42](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L35-L42)
+Source: [`python/mboostrs/families.py` lines 36-43](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L36-L43)

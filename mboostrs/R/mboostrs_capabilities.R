@@ -40,9 +40,12 @@ mboostrs_build_info <- function() {
 #' Family capability and validation matrix
 #'
 #' Legacy yes/no columns are retained for compatibility. Frontend-specific
-#' status columns use `verified`, `smoke`, `intentional-deviation`,
-#' `unsupported`, or `unverified`, and `validation_ids` points into the
-#' generated validation ledger.
+#' status columns are derived from the validation records: `verified`
+#' (compared with an outside reference at the mboostrs defaults),
+#' `verified-reference-settings` (compared at the R values of the settings
+#' whose mboostrs default differs), `intentional-deviation`, `smoke` (tested
+#' without an outside reference), `unsupported`, or `unverified` (no record).
+#' `validation_ids` points into the generated validation ledger.
 #'
 #' @param as.data.frame Return a data frame. If FALSE, returns a list of rows.
 #' @return Support metadata for standard and LSS families.

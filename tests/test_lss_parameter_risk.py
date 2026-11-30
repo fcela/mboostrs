@@ -30,8 +30,10 @@ def test_parameter_risk_matches_gamboostlss(kind, method):
     fit = "glmboostLSS" if kind == "glm" else "gamboostLSS"
     ro.r(f"m <- {fit}(y ~ {rhs}, data = d, families = GaussianLSS(), "
          f"control = boost_control(mstop = 150), method = '{method}')")
+    # R gamboostLSS boosts on the response as given.
     model = getattr(mb, fit)(f"y ~ {rhs}", data=data, families=mb.GaussianLSS(),
-                             control=mb.boost_control(150), method=method)
+                             control=mb.boost_control(150), method=method,
+                             response_scale=None)
     paths = model.parameter_risk()
     for name in ("mu", "sigma"):
         np.testing.assert_allclose(paths[name], np.asarray(ro.r(f"risk(m)${name}")),

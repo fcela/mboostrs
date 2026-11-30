@@ -36,4 +36,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/quantile.py` lines 335-652](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L335-L652)
+Source: [`python/mboostrs/quantile.py` lines 339-656](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L339-L656)
