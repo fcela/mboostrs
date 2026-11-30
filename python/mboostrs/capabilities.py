@@ -100,9 +100,12 @@ def family_capabilities(*, as_frame: bool = True, output: str | None = None) -> 
     """Return family support and evidence rows for both frontends.
 
     The legacy yes/no columns remain for compatibility. The
-    ``python_*_status`` and ``r_*_status`` columns use the checked vocabulary:
-    ``verified``, ``smoke``, ``intentional-deviation``, ``unsupported``, or
-    ``unverified``.
+    ``python_*_status`` and ``r_*_status`` columns are derived from the
+    validation records: ``verified`` (compared with an outside reference at
+    the mboostrs defaults), ``verified-reference-settings`` (compared at the R
+    values of the settings in ``mboostrs._reference_settings``),
+    ``intentional-deviation``, ``smoke`` (tested without an outside
+    reference), ``unsupported`` or ``unverified`` (no record).
     """
     rows = (_flatten_entity(row, FAMILY_COLUMNS) for row in _manifest()["tables"]["families"])
     return _table(rows, as_frame=as_frame, output=output)
@@ -128,6 +131,11 @@ def validation_capabilities(*, as_frame: bool = True, output: str | None = None)
     for record in _manifest()["validations"]:
         row = dict(record)
         row["compared_outputs"] = "; ".join(record["compared_outputs"])
+        row["covers"] = "; ".join(
+            f"{entry['frontend']} {entry['subject']} ({', '.join(entry['operations'])})"
+            for entry in record["covers"])
+        row["settings"] = "; ".join(
+            f"{name}: {', '.join(values)}" for name, values in record["settings"].items()) or "defaults"
         rows.append(row)
     return _table(rows, as_frame=as_frame, output=output)
 

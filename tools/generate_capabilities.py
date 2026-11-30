@@ -21,19 +21,26 @@ BOOK_OUTPUT = ROOT / "docs/book/appendix/capabilities.ipynb"
 README = ROOT / "README.md"
 README_START = "<!-- capability-summary:start -->"
 README_END = "<!-- capability-summary:end -->"
+#: Statuses are derived from the validation records (`derive_support`), in
+#: this order of precedence: a documented deviation, a comparison with an
+#: outside reference at the mboostrs defaults, the same at reference settings
+#: (`mboostrs._reference_settings`), a behaviour test, an operation the row
+#: declares unavailable, and no record at all.
 VALID_STATUSES = {
-    "verified",
-    # Some inputs work and some are refused, by a limitation the
-    # implementation knows about and reports. Distinct from "unsupported",
-    # which is the whole operation, and from "unverified", which is a gap in
-    # the evidence rather than in the code. The row's note must say which
-    # inputs are refused and what the caller sees.
-    "partial",
-    "smoke",
     "intentional-deviation",
+    "verified",
+    "verified-reference-settings",
+    "smoke",
     "unsupported",
     "unverified",
 }
+RECORD_KINDS = {"reference", "contract", "deviation"}
+SUBJECT_KINDS = {"family", "learner", "method", "function", "module", "crate", "topic"}
+FRONTENDS = {"python", "r", "rust"}
+#: An oracle naming one of these is an outside reference.
+EXTERNAL_ORACLE = ("mboost", "gamboostLSS", "gamlss", "scipy", "SciPy", "fields", "analytical",
+                   "finite-difference", "invariant", "identity")
+SIBLING_ORACLE = ("mboostrs Python frontend", "mboostrs R frontend")
 FAMILY_COLUMNS = (
     "name",
     "kind",
@@ -109,7 +116,8 @@ def load_manifest() -> dict[str, Any]:
 def validation_map(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
     records = manifest.get("validations", [])
     result: dict[str, dict[str, Any]] = {}
-    required = {"id", "node_id", "oracle", "compared_outputs", "atol", "rtol", "reference"}
+    required = {"id", "node_id", "oracle", "compared_outputs", "atol", "rtol", "reference",
+                "kind", "covers", "settings"}
     for record in records:
         missing = required - set(record)
         if missing:
@@ -119,8 +127,141 @@ def validation_map(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
             raise ContractError(f"duplicate validation id: {record_id}")
         if not isinstance(record["compared_outputs"], list) or not record["compared_outputs"]:
             raise ContractError(f"validation {record_id} has no compared outputs")
+        if record["kind"] not in RECORD_KINDS:
+            raise ContractError(f"validation {record_id} has kind {record['kind']!r}; use one of {sorted(RECORD_KINDS)}")
+        if record["kind"] == "reference" and (
+                not any(word in record["oracle"] for word in EXTERNAL_ORACLE)
+                or any(word in record["oracle"] for word in SIBLING_ORACLE)):
+            raise ContractError(
+                f"validation {record_id} is a `reference` record, and its oracle does not name an "
+                f"outside package or derivation; agreement between the two frontends is `contract`")
+        if record["kind"] == "deviation" and not record.get("rationale"):
+            raise ContractError(f"deviation {record_id} has no rationale")
+        if not record["covers"]:
+            raise ContractError(f"validation {record_id} covers nothing")
+        for entry in record["covers"]:
+            kind, _, _ = entry.get("subject", "").partition(":")
+            if entry.get("frontend") not in FRONTENDS or kind not in SUBJECT_KINDS or not entry.get("operations"):
+                raise ContractError(f"validation {record_id} has a malformed `covers` entry: {entry!r}")
+        settings = record["settings"]
+        known = {setting.name for setting in reference_settings()}
+        if not isinstance(settings, dict) or set(settings) - known:
+            raise ContractError(
+                f"validation {record_id} declares settings {settings!r}; the names must be among {sorted(known)}")
         result[record_id] = record
     return result
+
+
+def reference_settings():
+    """`mboostrs._reference_settings.REFERENCE_SETTINGS`, loaded from its file.
+
+    The module imports nothing from the package, so it is read on its own:
+    importing `mboostrs` from the source tree would need the compiled
+    extension, which a checkout does not have."""
+    import importlib.util
+
+    path = ROOT / "python/mboostrs/_reference_settings.py"
+    spec = importlib.util.spec_from_file_location("_mboostrs_reference_settings", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module.REFERENCE_SETTINGS
+
+
+def derive_status(records: list[dict[str, Any]], unavailable: bool) -> str:
+    kinds = [(record["kind"], bool(record["settings"])) for record in records]
+    if any(kind == "deviation" for kind, _ in kinds):
+        return "intentional-deviation"
+    if any(kind == "reference" and not pinned for kind, pinned in kinds):
+        return "verified"
+    if any(kind == "reference" for kind, _ in kinds):
+        return "verified-reference-settings"
+    if kinds:
+        return "smoke"
+    return "unsupported" if unavailable else "unverified"
+
+
+def coverage(manifest: dict[str, Any]) -> dict[tuple[str, str, str], list[dict[str, Any]]]:
+    """(frontend, subject, operation) -> the records that cover it."""
+    result: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for record in manifest["validations"]:
+        for entry in record["covers"]:
+            for operation in entry["operations"]:
+                result.setdefault((entry["frontend"], entry["subject"], operation), []).append(record)
+    return result
+
+
+def derive_support(manifest: dict[str, Any]) -> bool:
+    """Recompute every row's statuses from the records. Return whether any changed."""
+    covered = coverage(manifest)
+    changed = False
+    for table, prefix in (("families", "family"), ("learners", "learner")):
+        for row in manifest["tables"][table]:
+            subject = f"{prefix}:{row['name']}"
+            support = {}
+            for frontend in ("python", "r"):
+                unavailable = set(row.get("unavailable", {}).get(frontend, []))
+                operations, ids = {}, set()
+                for operation in OPERATIONS:
+                    records = covered.get((frontend, subject, operation), [])
+                    operations[operation] = derive_status(records, operation in unavailable)
+                    ids.update(record["id"] for record in records)
+                support[frontend] = {"operations": operations, "validation_ids": sorted(ids)}
+            if row.get("support") != support:
+                row["support"], changed = support, True
+    for frontend, rows in manifest["tables"]["methods"].items():
+        for row in rows:
+            records = covered.get((frontend, f"method:{row['model_class']}.{row['method']}", "call"), [])
+            support = {frontend: {"status": derive_status(records, bool(row.get("unavailable"))),
+                                  "validation_ids": sorted(record["id"] for record in records)}}
+            if row.get("support") != support:
+                row["support"], changed = support, True
+    return changed
+
+
+R_SETTING_PATTERNS = (
+    ("response_scale", re.compile(r'response_scale\s*=\s*(?:"none"|NULL)'), lambda m: "none"),
+    ("response_scale", re.compile(r'options\(\s*mboostrs\.response_scale\s*=\s*"none"'), lambda m: "none"),
+    ("btree", re.compile(r'preset\s*=\s*"(\w+)"'), lambda m: f"preset={m.group(1)}"),
+    ("qoffset", re.compile(r'qoffset\s*=\s*([0-9.]+)'), lambda m: m.group(1)),
+)
+
+
+def r_block_settings(path: Path, record_id: str) -> dict[str, list[str]]:
+    """Reference settings an R script block passes, read from its text.
+
+    The block is the script's preamble (before its first `#@validates`) and the
+    lines from this record's marker to the next marker; an `options()` call
+    earlier in the script also applies. R scripts pass these
+    settings literally, so reading the text finds them; Python tests are
+    checked at run time instead (tests/conftest.py)."""
+    source = path.read_text(encoding="utf-8").splitlines()
+    markers = [i for i, line in enumerate(source) if line.startswith("#@validates")]
+    start = next(i for i in markers if re.match(rf"^#@validates\s+{re.escape(record_id)}\s*$", source[i]))
+    # Comments describe settings without passing them.
+    lines = ["" if line.lstrip().startswith("#") else line for line in source]
+    end = next((i for i in markers if i > start), len(lines))
+    block = "\n".join(lines[:markers[0]] + lines[start:end])
+    # An `options()` call is global state: one made anywhere earlier in the
+    # script applies to this block too.
+    before = "\n".join(lines[:end])
+    found: dict[str, set[str]] = {}
+    for name, pattern, value in R_SETTING_PATTERNS:
+        text = before if "options" in pattern.pattern else block
+        for match in pattern.finditer(text):
+            found.setdefault(name, set()).add(value(match))
+    return {name: sorted(values) for name, values in sorted(found.items())}
+
+
+def validate_r_settings(manifest: dict[str, Any]) -> None:
+    for record in manifest["validations"]:
+        if not record["node_id"].startswith("mboostrs/tests/"):
+            continue
+        found = r_block_settings(ROOT / record["node_id"], record["id"])
+        if found != record["settings"]:
+            raise ContractError(
+                f"R validation {record['id']!r} declares settings {record['settings']} and its block in "
+                f"{record['node_id']} passes {found}; correct the record's `settings`")
 
 
 def iter_support(manifest: dict[str, Any]):
@@ -134,13 +275,26 @@ def iter_support(manifest: dict[str, Any]):
 
 
 def validate_schema(manifest: dict[str, Any]) -> None:
-    if manifest.get("schema_version") != 1:
-        raise ContractError("capability manifest schema_version must be 1")
+    if manifest.get("schema_version") != 2:
+        raise ContractError("capability manifest schema_version must be 2")
     if set(manifest.get("status_values", [])) != VALID_STATUSES:
         raise ContractError("capability manifest status_values do not match the supported vocabulary")
     if set(manifest.get("tables", {})) != {"families", "learners", "methods"}:
         raise ContractError("capability manifest must contain family, learner, and method tables")
     validations = validation_map(manifest)
+    subjects = {f"family:{row['name']}" for row in manifest["tables"]["families"]}
+    subjects |= {f"learner:{row['name']}" for row in manifest["tables"]["learners"]}
+    subjects |= {f"method:{row['model_class']}.{row['method']}"
+                 for rows in manifest["tables"]["methods"].values() for row in rows}
+    exports = {"python": parse_python_all(), "r": parse_r_exports()}
+    for record in validations.values():
+        for entry in record["covers"]:
+            kind, _, name = entry["subject"].partition(":")
+            if kind in ("family", "learner", "method") and entry["subject"] not in subjects:
+                raise ContractError(f"validation {record['id']} covers {entry['subject']}, which has no row")
+            if kind == "function" and name not in exports.get(entry["frontend"], set()):
+                raise ContractError(
+                    f"validation {record['id']} covers function {name!r}, which {entry['frontend']} does not export")
     seen_entities: set[tuple[str, str]] = set()
     for table_name, name, frontend, support in iter_support(manifest):
         key = (f"{table_name}:{frontend}", name)
@@ -157,21 +311,9 @@ def validate_schema(manifest: dict[str, Any]) -> None:
         bad = set(statuses) - VALID_STATUSES
         if bad:
             raise ContractError(f"{table_name} {name}/{frontend} uses invalid statuses: {sorted(bad)}")
-        validation_ids = support.get("validation_ids", [])
-        unknown = set(validation_ids) - set(validations)
+        unknown = set(support.get("validation_ids", [])) - set(validations)
         if unknown:
             raise ContractError(f"{table_name} {name}/{frontend} references unknown validations: {sorted(unknown)}")
-        advertised = any(status in {"verified", "smoke", "intentional-deviation"} for status in statuses)
-        if advertised and not validation_ids:
-            raise ContractError(f"advertised capability has no validation: {table_name} {name}/{frontend}")
-        if "intentional-deviation" in statuses:
-            deviation_records = [validations[item] for item in validation_ids if item.startswith("deviation.")]
-            if not deviation_records or any(not item.get("rationale") for item in deviation_records):
-                raise ContractError(f"intentional deviation lacks a tested rationale: {table_name} {name}/{frontend}")
-        if "verified" in statuses and not any(item.startswith(f"parity.{frontend}.") for item in validation_ids):
-            raise ContractError(
-                f"verified capability lacks frontend-specific parity evidence: {table_name} {name}/{frontend}"
-            )
     validate_upstream_names(manifest)
     validate_node_capabilities(manifest)
 
@@ -260,7 +402,7 @@ def validate_nodes(manifest: dict[str, Any]) -> None:
     for record in manifest["validations"]:
         node_id = record["node_id"]
         if node_id.startswith("tests/"):
-            if node_id not in collected:
+            if node_id not in collected and not any(item.startswith(node_id + "[") for item in collected):
                 raise ContractError(f"stale Python validation node id: {node_id}")
         elif node_id.startswith("crates/"):
             # Rust evidence, as `<file>::<test module>`. The core crate is
@@ -787,6 +929,9 @@ def render_r(manifest: dict[str, Any]) -> str:
                 "rtol": str(record["rtol"]),
                 "reference": str(record["reference"]),
                 "rationale": str(record.get("rationale", "")),
+                "kind": str(record["kind"]),
+                "covers": _covers_text(record["covers"]),
+                "settings": _settings_text(record["settings"]),
             }
         )
     digest_note = f"# Generated from python/mboostrs/capability_manifest.json (schema {manifest['schema_version']}).\n# Run python tools/generate_capabilities.py; do not edit this file.\n\n"
@@ -881,71 +1026,146 @@ def method_matrix_rows(methods: dict[str, list[dict[str, Any]]]) -> list[list[st
     ]
 
 
+#: How a status reads on the page.
+STATUS_LABEL = {
+    "verified": "verified",
+    "verified-reference-settings": "verified at R settings",
+    "intentional-deviation": "differs by design",
+    "smoke": "tested",
+    "unsupported": "not available",
+    "unverified": "no record",
+}
+
+
+def package_version() -> str:
+    text = (ROOT / "python/mboostrs/__init__.py").read_text(encoding="utf-8")
+    match = re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.M)
+    if not match:
+        raise ContractError("python/mboostrs/__init__.py has no __version__")
+    return match.group(1)
+
+
+def _settings_text(settings: dict[str, list[str]]) -> str:
+    return "; ".join(f"{name}: {', '.join(values)}" for name, values in settings.items()) or "defaults"
+
+
+def _covers_text(covers: list[dict[str, Any]]) -> str:
+    return "; ".join(f"{entry['frontend']} {entry['subject']} ({', '.join(entry['operations'])})"
+                     for entry in covers)
+
+
+def uncovered_exports(manifest: dict[str, Any]) -> dict[str, list[str]]:
+    """Public exports that no validation record covers, by frontend."""
+    covered: dict[str, set[str]] = {"python": set(), "r": set()}
+    for record in manifest["validations"]:
+        for entry in record["covers"]:
+            kind, _, name = entry["subject"].partition(":")
+            if entry["frontend"] not in covered:
+                continue
+            if kind in ("family", "learner", "function"):
+                covered[entry["frontend"]].add(name)
+            elif kind == "method":
+                covered[entry["frontend"]].add(name.split(".", 1)[0])
+    learner_r = {row["name"]: row.get("r_name", "") for row in manifest["tables"]["learners"]}
+    family_r = {row["name"]: row.get("r_name", "") for row in manifest["tables"]["families"]}
+    covered["r"] |= {learner_r.get(name) or name for name in covered["r"]}
+    covered["r"] |= {family_r.get(name) or name for name in covered["r"]}
+    exports = {"python": parse_python_all(), "r": parse_r_exports()}
+    return {frontend: sorted(names - covered[frontend]) for frontend, names in exports.items()}
+
+
 def render_book_markdown(manifest: dict[str, Any]) -> str:
     families = manifest["tables"]["families"]
     learners = manifest["tables"]["learners"]
+    label = STATUS_LABEL.get
     family_rows = []
     for row in families:
         py = row["support"]["python"]["operations"]
         rr = row["support"]["r"]["operations"]
-        family_rows.append(
-            [
-                row["name"],
-                row["kind"],
-                py["fit"],
-                py["predict"],
-                py["diagnostics"],
-                rr["fit"],
-                rr["predict"],
-                rr["diagnostics"],
-            ]
-        )
+        family_rows.append([row["name"], row["kind"], label(py["fit"]), label(py["predict"]),
+                            label(py["diagnostics"]), label(rr["fit"]), label(rr["predict"]),
+                            label(rr["diagnostics"])])
     learner_rows = []
     for row in learners:
         py = row["support"]["python"]["operations"]
         rr = row["support"]["r"]["operations"]
-        learner_rows.append(
-            [row["name"], py["fit"], py["predict"], py["cv"], py["stability_selection"], rr["fit"], rr["predict"]]
-        )
-    method_rows = method_matrix_rows(manifest["tables"]["methods"])
+        learner_rows.append([row["name"], label(py["fit"]), label(py["predict"]), label(py["cv"]),
+                             label(py["stability_selection"]), label(rr["fit"]), label(rr["predict"])])
+    method_rows = [[cls, method, impl, partial, label(py) or py, label(rr) or rr]
+                   for cls, method, impl, partial, py, rr in method_matrix_rows(manifest["tables"]["methods"])]
     validation_rows = [
-        [
-            record["id"],
-            record["oracle"],
-            ", ".join(record["compared_outputs"]),
-            str(record["atol"]),
-            str(record["rtol"]),
-            record["node_id"],
-        ]
+        [record["id"], record["kind"], _covers_text(record["covers"]), _settings_text(record["settings"]),
+         record["oracle"], f"{record['atol']} / {record['rtol']}", record["node_id"]]
         for record in manifest["validations"]
     ]
+    settings_rows = [[f"`{setting.name}`", setting.applies_to, setting.default, setting.reference_value,
+                      setting.reference] for setting in reference_settings()]
+    gaps = uncovered_exports(manifest)
+    counts = Counter(status for row in families + learners for frontend in ("python", "r")
+                     for status in row["support"][frontend]["operations"].values())
+    version = package_version()
+    intro = (
+        f"This page lists what the mboostrs {version} test suite checks for each distribution family, "
+        "base learner and model method, and how it checks it. It is generated from the validation "
+        "records in `python/mboostrs/capability_manifest.json`: each record names one test, the "
+        "objects and operations it covers, the reference it compares against, and the settings it "
+        "runs with. The statuses below are computed from those records; none is written by hand. "
+        "CI fails when a record names a test that no longer runs, and when a Python test runs with "
+        "settings other than those its record declares (for R scripts the settings are read from the "
+        "script). A status therefore describes the tests of this version and nothing beyond them: an "
+        "operation with no record may well be exercised elsewhere in the suite, but this page makes "
+        "no claim about it."
+    )
+    legend = markdown_table(["Status", "Meaning"], [
+        ["verified", "compared with an outside reference (R mboost or gamboostLSS, gamlss.dist, SciPy, "
+         "or an analytical result) at the mboostrs defaults"],
+        ["verified at R settings", "compared with the outside reference with some settings set to their R "
+         "values (listed in the record and in the next section); the mboostrs default itself is not "
+         "compared"],
+        ["differs by design", "the result differs from the reference on purpose; the record gives the reason"],
+        ["tested", "behaviour is tested without a comparison against an outside reference"],
+        ["not available", "the frontend does not offer the operation"],
+        ["no record", "no validation record covers it"],
+    ])
+    settings_text = (
+        "mboostrs uses the defaults of R mboost and gamboostLSS, so a model written for R fits the "
+        "same way here. The settings below are the exceptions: for each, another default gave clearly "
+        "better results across a wide range of data sets, and the R value stays available, so passing "
+        "it reproduces the R fit. A comparison with R therefore passes the R value, and its status is "
+        "`verified at R settings` unless another record compares the default.\n\n"
+        + markdown_table(["Setting", "Applies to", "mboostrs default", "R value", "Reference"], settings_rows)
+    )
+    gap_text = (
+        f"Public objects that no record covers. Python: {len(gaps['python'])} of "
+        f"{len(parse_python_all())} exports; R: {len(gaps['r'])} of {len(parse_r_exports())} exports. "
+        "Most are tested elsewhere in the suite; they are listed so that the absence of a claim is "
+        "visible.\n\n"
+        f"**Python:** {', '.join(f'`{name}`' for name in gaps['python'])}\n\n"
+        f"**R:** {', '.join(f'`{name}`' for name in gaps['r'])}"
+    )
     return (
-        "\n\n".join(
-            [
-                "# Capabilities and validation",
-                "This page is generated from `python/mboostrs/capability_manifest.json`. Each operation lists its frontend support, validation status, and associated tests. Numerical comparisons identify the reference implementation and tolerance.",
-                f"Manifest schema: **{manifest['schema_version']}**. Last reviewed: **{manifest['last_reviewed']}**. Families/helpers recorded: **{len(families)}**. Learners recorded: **{len(learners)}**. Validation records: **{len(manifest['validations'])}**.",
-                "## Status vocabulary\n\n- `verified`: compared with the named oracle at the recorded tolerance.\n- `smoke`: executable behavior is covered, without a full external numerical oracle.\n- `intentional-deviation`: tested behavior differs deliberately; the validation record links its rationale.\n- `unsupported`: the frontend rejects or does not expose the operation.\n- `unverified`: code may exist, but the manifest does not make a correctness claim.",
-                "## Family matrix\n\n"
-                + markdown_table(
-                    ["Family", "Kind", "Py fit", "Py predict", "Py diagnostics", "R fit", "R predict", "R diagnostics"],
-                    family_rows,
-                ),
-                "## Learner matrix\n\n"
-                + markdown_table(
-                    ["Learner", "Py fit", "Py predict", "Py CV", "Py stabsel", "R fit", "R predict"], learner_rows
-                ),
-                "## Method matrix\n\n"
-                "Model-class methods and helpers, merged across frontends. A `-` means the "
-                "frontend does not expose that method.\n\n"
-                + markdown_table(
-                    ["Model class", "Method", "Implemented", "Partial", "Py status", "R status"], method_rows
-                ),
-                "## Validation ledger\n\n"
-                + markdown_table(["ID", "Oracle", "Outputs", "atol", "rtol", "Test node"], validation_rows),
-                "The parity workflow publishes a JSON record for each test. Read that run's result for the package versions, platform, commit, observed error, and tolerance. The manifest above lists which tests are intended to cover each operation.",
-            ]
-        )
+        "\n\n".join([
+            "# Capabilities and validation",
+            intro,
+            f"Records: **{len(manifest['validations'])}**. Family and learner operations: "
+            f"**{counts['verified']}** verified, **{counts['verified-reference-settings']}** verified at R "
+            f"settings, **{counts['intentional-deviation']}** differ by design, **{counts['smoke']}** tested, "
+            f"**{counts['unverified']}** with no record, **{counts['unsupported']}** not available.",
+            "## Status vocabulary\n\n" + legend,
+            "## Defaults that are not R's\n\n" + settings_text,
+            "## Family matrix\n\n" + markdown_table(
+                ["Family", "Kind", "Py fit", "Py predict", "Py diagnostics", "R fit", "R predict",
+                 "R diagnostics"], family_rows),
+            "## Learner matrix\n\n" + markdown_table(
+                ["Learner", "Py fit", "Py predict", "Py CV", "Py stabsel", "R fit", "R predict"], learner_rows),
+            "## Method matrix\n\nModel-class methods and helpers, merged across frontends. A `-` means "
+            "the frontend does not expose that method.\n\n" + markdown_table(
+                ["Model class", "Method", "Implemented", "Partial", "Py status", "R status"], method_rows),
+            "## Objects without a record\n\n" + gap_text,
+            "## Validation ledger\n\nOne row per record: what it covers, the settings it runs with, the "
+            "reference and the tolerance (absolute / relative).\n\n" + markdown_table(
+                ["ID", "Kind", "Covers", "Settings", "Oracle", "atol / rtol", "Test"], validation_rows),
+        ])
         + "\n"
     )
 
@@ -967,16 +1187,17 @@ def render_notebook(manifest: dict[str, Any]) -> str:
 def render_readme_summary(manifest: dict[str, Any]) -> str:
     families = manifest["tables"]["families"]
     learners = manifest["tables"]["learners"]
-    py_verified = status_counts(families, "python", "fit")["verified"]
-    r_verified = status_counts(families, "r", "fit")["verified"]
-    unsupported = status_counts(families, "python", "fit")["unsupported"]
+    fit = {frontend: status_counts(families, frontend, "fit") for frontend in ("python", "r")}
     return (
         f"{README_START}\n"
-        f"The generated capability contract records **{len(families)} family/helper rows**, "
-        f"**{len(learners)} learner rows**, and **{len(manifest['validations'])} explicit validation records**. "
-        f"For fitting, {py_verified} Python rows and {r_verified} R rows are externally verified; "
-        f"{unsupported} Python rows are explicitly unsupported rather than inferred from missing code. "
-        "See the [generated capability and validation matrix](docs/book/appendix/capabilities.ipynb).\n"
+        f"The capability contract records **{len(families)} family/helper rows**, "
+        f"**{len(learners)} learner rows** and **{len(manifest['validations'])} validation records**, "
+        "and derives every status from the records. "
+        f"For fitting, {fit['python']['verified']} Python and {fit['r']['verified']} R family rows are "
+        "compared with an outside reference at the mboostrs defaults, and "
+        f"{fit['python']['verified-reference-settings']} Python and {fit['r']['verified-reference-settings']} R "
+        "more at the R values of the settings whose mboostrs default differs. "
+        "See the [capability and validation matrix](docs/book/appendix/capabilities.ipynb).\n"
         f"{README_END}"
     )
 
@@ -1008,17 +1229,21 @@ def main() -> int:
     args = parser.parse_args()
     manifest = load_manifest()
     captured_exports = capture_public_exports(manifest)
+    derived = derive_support(manifest)
     captured_nodes = capture_node_capabilities(manifest)
     validate_schema(manifest)
+    validate_r_settings(manifest)
     validate_exports(manifest)
     validate_methods(manifest)
     if not args.skip_node_validation:
         validate_nodes(manifest)
     if args.check:
         validate_reference_versions(manifest)
-    if captured_exports or captured_nodes:
+    if captured_exports or captured_nodes or derived:
         if args.check:
-            raise ContractError("capability manifest public exports or node_capabilities are stale; regenerate it")
+            raise ContractError(
+                "capability manifest statuses, public exports or node_capabilities are stale; "
+                "run python tools/generate_capabilities.py")
         MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     check_or_write(R_OUTPUT, render_r(manifest), check=args.check)
     check_or_write(BOOK_OUTPUT, render_notebook(manifest), check=args.check)

@@ -25,4 +25,4 @@ The fitted model's `size` property names this value explicitly.
 `NBinomial()` takes no fixed size, `alpha` or `dispersion` argument;
 the core estimates the size at every step.
 
-Source: [`python/mboostrs/families.py` lines 220-245](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L220-L245)
+Source: [`python/mboostrs/families.py` lines 227-252](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L227-L252)

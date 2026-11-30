@@ -45,4 +45,4 @@ with `boost_control(..., nu=0.1)` is R's `QuantReg`.
   risk are in the original units. `"none"` (or `None`) is R mboost's
   raw-units path; a number fixes the scale.
 
-Source: [`python/mboostrs/families.py` lines 129-176](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L129-L176)
+Source: [`python/mboostrs/families.py` lines 134-183](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/families.py#L134-L183)

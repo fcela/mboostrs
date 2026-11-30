@@ -109,8 +109,10 @@ def test_a_non_squared_loss_uses_the_block_form(family):
         f"suppressMessages(library(mboost)); as.numeric(fitted(mboost::gamboost("
         f"{upstream_response} ~ bbs(x) + bols(z), data = d, family = mboost::{family}(), "
         "control = mboost::boost_control(mstop = 60))))"))
+    # Laplace fits the raw response in mboost; mboostrs rescales it by default.
+    settings = {"response_scale": None} if family == "Laplace" else {}
     fit = mb.gamboost(f"{response} ~ bbs(x) + bols(z)", data=d,
-                      family=getattr(mb, family)(), control=mb.boost_control(60))
+                      family=getattr(mb, family)(**settings), control=mb.boost_control(60))
     np.testing.assert_allclose(fit.fitted_, upstream, atol=1e-10)
 
 

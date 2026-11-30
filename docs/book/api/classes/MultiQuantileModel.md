@@ -18,7 +18,7 @@ MultiQuantileModel(
 
 Simultaneously fitted conditional quantile models sharing one learner basis.
 
-Source: [`python/mboostrs/quantile.py` lines 133-332](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L133-L332)
+Source: [`python/mboostrs/quantile.py` lines 137-336](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L137-L336)
 
 ## Members
 
@@ -47,7 +47,7 @@ MultiQuantileModel.predict(
 
 Predict all quantile levels on `newdata`, rearranging crossings by default.
 
-Source: [`python/mboostrs/quantile.py` lines 170-186](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L170-L186)
+Source: [`python/mboostrs/quantile.py` lines 174-190](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L174-L190)
 
 (multiquantilemodel-predict_mean)=
 ## `MultiQuantileModel.predict_mean`
@@ -63,7 +63,7 @@ MultiQuantileModel.predict_mean(
 
 Estimate conditional mean via probability-weighted integration over rearranged quantiles.
 
-Source: [`python/mboostrs/quantile.py` lines 188-199](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L188-L199)
+Source: [`python/mboostrs/quantile.py` lines 192-203](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L192-L203)
 
 (multiquantilemodel-predict_interval)=
 ## `MultiQuantileModel.predict_interval`
@@ -87,7 +87,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/quantile.py` lines 201-243](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L201-L243)
+Source: [`python/mboostrs/quantile.py` lines 205-247](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L205-L247)
 
 (multiquantilemodel-crps)=
 ## `MultiQuantileModel.crps`
@@ -110,7 +110,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/quantile.py` lines 245-266](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L245-L266)
+Source: [`python/mboostrs/quantile.py` lines 249-270](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L249-L270)
 
 (multiquantilemodel-to_dict)=
 ## `MultiQuantileModel.to_dict`
@@ -127,7 +127,7 @@ The per-step cross-validated risk path of each quantile is included
 only with `include_arrays=True`; the summary always carries each
 quantile's chosen `mstop` and the minimum of its risk path.
 
-Source: [`python/mboostrs/quantile.py` lines 268-290](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L268-L290)
+Source: [`python/mboostrs/quantile.py` lines 272-294](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L272-L294)
 
 (multiquantilemodel-digest)=
 ## `MultiQuantileModel.digest`
@@ -140,4 +140,4 @@ MultiQuantileModel.digest() -> str
 
 Return a concise, deterministic summary card of this MultiQuantileModel.
 
-Source: [`python/mboostrs/quantile.py` lines 299-332](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L299-L332)
+Source: [`python/mboostrs/quantile.py` lines 303-336](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/quantile.py#L303-L336)

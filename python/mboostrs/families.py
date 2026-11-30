@@ -3,6 +3,7 @@ import warnings
 import numpy as np
 
 from mboostrs._control import boost_control
+from mboostrs._reference_settings import note as _note_setting
 from mboostrs._validate import (
     check_int_at_least,
     check_positive,
@@ -45,16 +46,20 @@ class Poisson:
 def _check_family_response_scale(value):
     """``"auto"``, ``"none"`` (also ``None``) or a positive number."""
     if value is None:
+        _note_setting("response_scale", "none")
         return "none"
     if isinstance(value, str):
         if value not in ("auto", "none"):
             raise ValueError(
                 f'response_scale must be "auto", "none" (or None) or a positive number, '
                 f'got {value!r}')
+        if value != "auto":
+            _note_setting("response_scale", value)
         return value
     scale = float(value)
     if not np.isfinite(scale) or scale <= 0.0:
         raise ValueError(f"response_scale must be finite and positive, got {value!r}")
+    _note_setting("response_scale", "number")
     return scale
 
 
@@ -173,6 +178,8 @@ class Quantile:
     def __init__(self, tau=0.5, qoffset=None, response_scale="auto"):
         self.tau = check_unit_interval("tau", tau)
         self.qoffset = check_unit_interval("qoffset", self.tau if qoffset is None else qoffset)
+        if self.qoffset != self.tau:
+            _note_setting("qoffset", self.qoffset)
         self.response_scale = _check_family_response_scale(response_scale)
 
 

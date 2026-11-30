@@ -12,4 +12,4 @@ make_grid_lss(max_mstop, length_out=10, log=True)
 Per-parameter 1-D mstop grid, mirroring gamboostLSS::make.grid's marginal
 sequence (the Cartesian product over parameters forms the full search grid).
 
-Source: [`python/mboostrs/gamlss.py` lines 6773-6781](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L6773-L6781)
+Source: [`python/mboostrs/gamlss.py` lines 6778-6786](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L6778-L6786)

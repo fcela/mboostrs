@@ -14,7 +14,7 @@ parameters `alpha_k = exp(eta_k)` (log links). The response is a `K`-column
 composition specified as `cbind(y1, ..., yK) ~ ...` (each row sums to 1).
 Matches R `gamboostLSS::DirichletLSS(K)`. Requires `0 < y < 1`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2754-2800](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2754-L2800)
+Source: [`python/mboostrs/gamlss.py` lines 2759-2805](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2759-L2805)
 
 ## Members
 
@@ -42,7 +42,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2772-2775](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2772-L2775)
+Source: [`python/mboostrs/gamlss.py` lines 2777-2780](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2777-L2780)
 
 (dirichletlss-pdf)=
 ## `DirichletLSS.pdf`
@@ -55,7 +55,7 @@ DirichletLSS.pdf(y, params) -> ndarray
 
 Dirichlet density for a K-column compositional response.
 
-Source: [`python/mboostrs/gamlss.py` lines 2777-2788](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2777-L2788)
+Source: [`python/mboostrs/gamlss.py` lines 2782-2793](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2782-L2793)
 
 (dirichletlss-simulate)=
 ## `DirichletLSS.simulate`
@@ -74,7 +74,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2790-2796](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2790-L2796)
+Source: [`python/mboostrs/gamlss.py` lines 2795-2801](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2795-L2801)
 
 (dirichletlss-deviance_increment)=
 ## `DirichletLSS.deviance_increment`
@@ -87,4 +87,4 @@ DirichletLSS.deviance_increment(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 2798-2800](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2798-L2800)
+Source: [`python/mboostrs/gamlss.py` lines 2803-2805](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2803-L2805)

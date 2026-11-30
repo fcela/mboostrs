@@ -485,6 +485,11 @@ ARTIFACT_CODE_PATHS = ("python/mboostrs", "crates/mboostrs-core")
 #: Files inside those trees that only draw results, so a change to them cannot
 #: change a benchmark's numbers: the chart module and the fonts it embeds.
 ARTIFACT_PRESENTATION_ONLY = ("python/mboostrs/plot.py", "python/mboostrs/fonts")
+#: A commit whose message carries `Benchmark-Impact: none` states that it
+#: changes no computed result (instrumentation, messages, docstrings), and it
+#: does not make an artifact stale. The claim is in the history, where review
+#: can check it against the diff.
+NO_IMPACT_TRAILER = "Benchmark-Impact"
 ARTIFACT_GLOB = "docs/book/**/bench_*.json"
 #: Which artifacts a release needs current (`read_by_page`) and which may be stale (`historical`).
 ARTIFACT_POLICY_NAME = "artifact_policy.json"
@@ -586,11 +591,13 @@ def artifact_status(sha: str | None, uses_mboostrs: bool = True) -> tuple[str, s
     if not uses_mboostrs:
         return None
     log = subprocess.run(
-        ["git", "log", "--oneline", f"{sha}..HEAD", "--", *ARTIFACT_CODE_PATHS,
+        ["git", "log", "--format=%x00%h%x09%B", f"{sha}..HEAD", "--", *ARTIFACT_CODE_PATHS,
          *(f":(exclude){path}" for path in ARTIFACT_PRESENTATION_ONLY)],
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
-    changes = [line for line in log.stdout.splitlines() if line.strip()]
+    trailer = re.compile(rf"^{NO_IMPACT_TRAILER}:\s*none\s*$", re.I | re.M)
+    changes = [entry.partition("\t")[0] for entry in log.stdout.split("\0")
+               if entry.strip() and not trailer.search(entry)]
     if not changes:
         return None
     return (

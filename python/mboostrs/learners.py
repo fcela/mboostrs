@@ -3,6 +3,7 @@ import warnings
 import numpy as np
 
 from mboostrs._control import boost_control
+from mboostrs._reference_settings import note as _note_setting
 from mboostrs._validate import (
     check_boundary_knots,
     check_matrix,
@@ -778,6 +779,12 @@ class Btree:
         lambda_leaf, subsample = resolved["lambda_leaf"], resolved["subsample"]
         random_strength, grow = resolved["random_strength"], resolved["grow"]
         self.preset = preset
+        if preset != "default":
+            _note_setting("btree", f"preset={preset}")
+        else:
+            changed = sorted(k for k, v in resolved.items() if v != self.DEFAULTS[k])
+            if changed:
+                _note_setting("btree", "changed " + ", ".join(changed))
         if selection not in ("sse", "ctree", "ctree_pvalue"):
             raise ValueError("selection must be 'sse', 'ctree' or 'ctree_pvalue'")
         if grow not in ("depthwise", "symmetric"):

@@ -2,7 +2,7 @@
 """Check that the capability ledger's evidence still exists.
 
 P1.1: "the exact test node and last successful artifact ... Make stale
-`last_reviewed` dates and tests that no longer collect fail CI."
+... tests that no longer collect fail CI."
 
 Every row in the capability tables is backed by `validation_ids`, and every
 validation record names a `node_id` -- a pytest node on the Python side, an R
@@ -20,9 +20,6 @@ Four things are checked:
   `#@validates <id>` marker on the script itself;
 * every `#@validates` marker in an R script names a validation the manifest
   records, so evidence cannot be claimed from the test side either;
-* `last_reviewed` is not older than the last commit that changed the
-  manifest. A ledger edited after its own review date is describing a state
-  nobody looked at;
 * no operation is marked `verified` on the strength of the *other frontend*.
   `GaussianKnownVarLSS` claimed a verified R fit and a verified R prediction,
   and the only supporting script compares `predict(type="link")` against three
@@ -32,9 +29,10 @@ Four things are checked:
   same family said `smoke`, and an R frontend cannot be better verified than
   the implementation it is checked against.
 
-The date rule falls back to an age limit where git history is unavailable, so
-a shallow checkout still fails on a genuinely old review rather than passing
-because it cannot tell.
+The statuses themselves are derived from the records by
+`tools/generate_capabilities.py`, and the settings a Python test declares are
+checked when it runs (tests/conftest.py), so there is no review date to keep:
+a record that is wrong fails a check rather than ageing.
 
 Run from the repository root:
 
@@ -45,7 +43,6 @@ Run from the repository root:
 from __future__ import annotations
 
 import argparse
-import datetime
 import json
 import pathlib
 import re
@@ -55,11 +52,6 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "python" / "mboostrs" / "capability_manifest.json"
 R_TESTS = ROOT / "mboostrs" / "tests"
-
-#: A review older than this is stale whatever the git history says. Used when
-#: git cannot be reached; the commit-date rule is the sharper one.
-MAX_REVIEW_AGE_DAYS = 180
-
 
 def manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8"))
@@ -86,7 +78,8 @@ def check_python_nodes(records: list[dict], show: bool) -> list[str]:
         return ["pytest collection failed, so the ledger's evidence cannot "
                 "be checked; fix collection first"]
     missing = [record for record in wanted
-               if record["node_id"] not in collected]
+               if record["node_id"] not in collected
+               and not any(item.startswith(record["node_id"] + "[") for item in collected)]
     if show and not missing:
         print(f"  {len(wanted)} python node(s) collect")
     return [
@@ -224,41 +217,6 @@ def check_verified_has_an_outside_oracle(document: dict,
     return problems
 
 
-def manifest_commit_date() -> datetime.date | None:
-    result = subprocess.run(
-        ["git", "log", "-1", "--format=%ad", "--date=short", "--",
-         str(MANIFEST.relative_to(ROOT))],
-        capture_output=True, text=True, cwd=ROOT,
-    )
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-    return datetime.date.fromisoformat(result.stdout.strip())
-
-
-def check_review_date(document: dict, show: bool) -> list[str]:
-    reviewed = datetime.date.fromisoformat(document["last_reviewed"])
-    changed = manifest_commit_date()
-    if changed is not None:
-        if reviewed < changed:
-            return [
-                f"the ledger was last reviewed on {reviewed} and last changed "
-                f"on {changed}. Re-review it and set `last_reviewed`, or the "
-                f"tables state a status nobody has looked at since it moved."
-            ]
-        if show:
-            print(f"  reviewed {reviewed}, last changed {changed}")
-        return []
-
-    age = (datetime.date.today() - reviewed).days
-    if age > MAX_REVIEW_AGE_DAYS:
-        return [f"the ledger was last reviewed {age} days ago (limit "
-                f"{MAX_REVIEW_AGE_DAYS}); git history was unavailable to "
-                f"compare against its last change"]
-    if show:
-        print(f"  reviewed {reviewed} ({age} days ago; no git history)")
-    return []
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--show", action="store_true",
@@ -272,16 +230,14 @@ def main() -> int:
                 + check_r_nodes(records, arguments.show)
                 + check_orphan_markers(records, arguments.show)
                 + check_verified_has_an_outside_oracle(document,
-                                                       arguments.show)
-                + check_review_date(document, arguments.show))
+                                                       arguments.show))
 
     if problems:
         print("Capability evidence check failed:", file=sys.stderr)
         for problem in problems:
             print(f"- {problem}", file=sys.stderr)
         return 1
-    print(f"Capability evidence: {len(records)} validation(s), every node "
-          f"resolves, reviewed {document['last_reviewed']}")
+    print(f"Capability evidence: {len(records)} validation(s), every node resolves")
     return 0
 
 

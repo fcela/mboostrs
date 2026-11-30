@@ -50,10 +50,13 @@ def test_the_learner_count_matches_the_contract(readme, manifest):
 def test_the_family_row_counts_match_the_contract(readme, manifest):
     families = manifest["tables"]["families"]
     assert f"**{len(families)} family/helper rows**" in readme
-    verified = sum(r["support"]["python"]["operations"]["fit"] == "verified" for r in families)
-    unsupported = sum(r["support"]["python"]["operations"]["fit"] == "unsupported" for r in families)
-    assert f"{verified} Python rows" in readme
-    assert f"{unsupported} Python rows are explicitly unsupported" in readme
+    def count(frontend, status):
+        return sum(r["support"][frontend]["operations"]["fit"] == status for r in families)
+
+    assert (f"{count('python', 'verified')} Python and {count('r', 'verified')} R family rows are "
+            "compared with an outside reference at the mboostrs defaults") in readme
+    assert (f"{count('python', 'verified-reference-settings')} Python and "
+            f"{count('r', 'verified-reference-settings')} R more at the R values") in readme
 
 
 def test_the_absent_learners_are_named(readme, manifest):

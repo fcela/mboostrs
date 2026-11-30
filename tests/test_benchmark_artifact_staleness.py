@@ -281,3 +281,14 @@ def test_a_change_to_the_chart_code_leaves_an_artifact_current(repo):
     _write(repo / "python/mboostrs/core.py", "v4\n")
     _commit(repo, "code v4")
     assert check_docs.artifact_status(sha)[0] == "older than code changes"
+
+
+def test_a_commit_declaring_no_benchmark_impact_leaves_an_artifact_current(repo):
+    sha = _git(repo, "rev-parse", "HEAD")
+    _write(repo / "python/mboostrs/core.py", "v4, with a note recorded\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "note settings\n\nBenchmark-Impact: none")
+    assert check_docs.artifact_status(sha) is None
+    _write(repo / "python/mboostrs/core.py", "v5\n")
+    _commit(repo, "a real change")
+    assert check_docs.artifact_status(sha)[0] == "older than code changes"

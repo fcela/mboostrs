@@ -72,7 +72,9 @@ def test_family_capabilities_cover_public_families_and_known_gaps():
         assert by_name[_lss]["quantile"] == "yes", _lss
         assert "py.lss.cdf_quantile.scipy_oracle" in by_name[_lss]["validation_ids"], _lss
     assert by_name["Gaussian"]["python_fit_status"] == "verified"
-    assert by_name["GaussianLSS"]["r_fit_status"] == "verified"
+    # The R comparison runs on the raw response (R's path), not at the
+    # mboostrs default response_scale="auto".
+    assert by_name["GaussianLSS"]["r_fit_status"] == "verified-reference-settings"
     assert by_name["GumbelLSS"]["python_fit_status"] == "unverified"
     # `unsupported` until P4.1 item 1 replaced the Poisson approximation with
     # the exact density and gradients. `smoke` rather than `verified`: the
@@ -200,7 +202,8 @@ def test_node_capabilities_has_one_record_per_cross():
     assert all(count == 1 for count in keys.values()), "duplicate node_capabilities entries"
 
     statuses = {n["status"] for n in nodes}
-    assert statuses <= {"verified", "partial", "smoke", "intentional-deviation", "unsupported", "unverified"}
+    assert statuses <= {"verified", "verified-reference-settings", "smoke", "intentional-deviation",
+                        "unsupported", "unverified"}
 
     validation_ids = {v["id"] for v in manifest.get("validations", [])}
     for n in nodes:
@@ -247,6 +250,7 @@ def test_method_capabilities_can_expose_r_contract():
     assert any(row["model_class"] == "mboostrs_gamboostLSS" and row["method"] == "predict" for row in rows)
     assert {row["status"] for row in rows} <= {
         "verified",
+        "verified-reference-settings",
         "smoke",
         "intentional-deviation",
         "unsupported",

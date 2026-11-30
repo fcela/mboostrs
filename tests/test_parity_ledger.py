@@ -70,7 +70,10 @@ def test_skipped_parity():
 
 def test_focused_manifest_nodes_collect_and_ledger_validator_accepts_minimal_contract():
     nodes = focused_nodes()
-    assert len(nodes) == 12
+    # The 12 hand-picked guards, then every Python test a capability record cites.
+    records = json.loads((ROOT / "python/mboostrs/capability_manifest.json").read_text())["validations"]
+    assert {r["node_id"] for r in records if r["node_id"].startswith("tests/")} <= set(nodes)
+    assert len(nodes) > 12
     collection = subprocess.run(
         [sys.executable, "-m", "pytest", "--collect-only", "-q", *nodes],
         cwd=ROOT,
@@ -80,7 +83,8 @@ def test_focused_manifest_nodes_collect_and_ledger_validator_accepts_minimal_con
     )
     assert collection.returncode == 0, collection.stdout + collection.stderr
     collected = {line for line in collection.stdout.splitlines() if line.startswith("tests/")}
-    assert set(nodes) <= collected
+    assert all(node in collected or any(item.startswith(node + "[") for item in collected)
+               for node in nodes)
 
     results = [
         {

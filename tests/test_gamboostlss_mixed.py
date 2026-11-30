@@ -989,6 +989,8 @@ def test_buser_matches_r_gamboostlss():
         "y ~ buser(custom, X=X_custom, K=K_custom, df=2.5) + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(9, 0.1),
         env={"X_custom": design, "K_custom": penalty},
     )
@@ -1044,6 +1046,8 @@ def test_mixed_bols_bbs_matches_r_gamboostlss():
         "y ~ bbs(x, df=4) + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(40, 0.1),
     )
     for index, (parameter, selected_key) in enumerate(
@@ -1100,6 +1104,8 @@ def test_brandom_matches_r_gamboostlss():
         "y ~ brandom(group, df=3) + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(12, 0.1),
     )
     for index, (parameter, selected_key) in enumerate(
@@ -1165,6 +1171,8 @@ def test_bmrf_matches_r_gamboostlss():
         "y ~ bmrf(group, K=K_regions, df=3) + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(12, 0.1),
         env={"K_regions": k},
     )
@@ -1223,6 +1231,8 @@ def test_bspatial_matches_r_gamboostlss():
         "df=5, center=True) + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(10, 0.1),
     )
     for index, (parameter, selected_key) in enumerate(
@@ -1279,6 +1289,8 @@ def test_bmono_matches_r_gamboostlss():
         "differences=2, df=4) + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(10, 0.1),
     )
     for index, (parameter, selected_key) in enumerate(
@@ -1332,6 +1344,8 @@ def test_btree_matches_r_gamboostlss():
         "y ~ btree(x, preset='mboost') + bols(z)",
         data,
         families=GaussianLSS(),
+        # R gamboostLSS boosts on the response as given.
+        response_scale=None,
         control=mb.boost_control(10, 0.1),
     )
     for index, (parameter, selected_key) in enumerate(

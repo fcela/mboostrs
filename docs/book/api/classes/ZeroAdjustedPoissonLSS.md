@@ -14,7 +14,7 @@ Zero-adjusted Poisson family: `mu` (log link, Poisson mean), `sigma`
 `gamboostLSS::ZeroAdjustedPoissonLSS()` (wrapping gamlss.dist `ZAP`).
 Requires non-negative integer counts.
 
-Source: [`python/mboostrs/gamlss.py` lines 2309-2371](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2309-L2371)
+Source: [`python/mboostrs/gamlss.py` lines 2314-2376](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2314-L2376)
 
 ## Members
 
@@ -43,7 +43,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2323-2330](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2323-L2330)
+Source: [`python/mboostrs/gamlss.py` lines 2328-2335](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2328-L2335)
 
 (zeroadjustedpoissonlss-mean)=
 ## `ZeroAdjustedPoissonLSS.mean`
@@ -62,7 +62,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2332-2338](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2332-L2338)
+Source: [`python/mboostrs/gamlss.py` lines 2337-2343](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2337-L2343)
 
 (zeroadjustedpoissonlss-cdf)=
 ## `ZeroAdjustedPoissonLSS.cdf`
@@ -82,7 +82,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2340-2353](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2340-L2353)
+Source: [`python/mboostrs/gamlss.py` lines 2345-2358](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2345-L2358)
 
 (zeroadjustedpoissonlss-quantile)=
 ## `ZeroAdjustedPoissonLSS.quantile`
@@ -95,7 +95,7 @@ ZeroAdjustedPoissonLSS.quantile(p, params) -> ndarray
 
 Zero-adjusted Poisson quantile; zero for `p <= sigma`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2355-2357](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2355-L2357)
+Source: [`python/mboostrs/gamlss.py` lines 2360-2362](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2360-L2362)
 
 (zeroadjustedpoissonlss-pdf)=
 ## `ZeroAdjustedPoissonLSS.pdf`
@@ -115,4 +115,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2359-2371](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2359-L2371)
+Source: [`python/mboostrs/gamlss.py` lines 2364-2376](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2364-L2376)

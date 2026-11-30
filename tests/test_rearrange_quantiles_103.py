@@ -20,8 +20,10 @@ def _fits(family, taus=(0.1, 0.5, 0.9), mstop=3):
     fits = [
         mb.glmboost(
             "y ~ bols(x)", data=d,
-            # R's start at the median for every level, so short fits cross.
-            family=family(tau=t, qoffset=0.5) if family is mb.Quantile else family(tau=t),
+            # R's start at the median for every level, so short fits cross;
+            # the raw response, as the R-side script fits it.
+            family=(family(tau=t, qoffset=0.5, response_scale=None) if family is mb.Quantile
+                    else family(tau=t)),
             control=mb.boost_control(mstop=mstop, nu=0.1),
         )
         for t in taus

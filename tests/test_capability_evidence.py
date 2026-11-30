@@ -16,10 +16,8 @@ Python side of the same family said `smoke`, and an R frontend cannot be
 better verified than the implementation it is checked against.
 """
 
-import datetime
 import json
 import pathlib
-import re
 import subprocess
 import sys
 
@@ -107,12 +105,49 @@ def test_an_orphan_marker_fails_the_check(evidence, monkeypatch):
                for problem in problems)
 
 
-def test_a_review_older_than_the_last_edit_fails(evidence, monkeypatch):
-    monkeypatch.setattr(evidence, "manifest_commit_date",
-                        lambda: datetime.date(2026, 9, 5))
-    problems = evidence.check_review_date({"last_reviewed": "2026-07-19"},
-                                          show=False)
-    assert any("Re-review it" in problem for problem in problems)
+def test_the_stored_statuses_are_the_derived_ones():
+    """Every status is computed from the records; the checked-in tables must
+    match a fresh derivation, so no status can be edited by hand."""
+    import json
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import generate_capabilities as generator
+
+    manifest = json.loads((ROOT / "python/mboostrs/capability_manifest.json").read_text())
+    assert generator.derive_support(manifest) is False
+
+
+def test_a_comparison_at_r_settings_is_not_verified_at_the_defaults():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import generate_capabilities as generator
+
+    reference = {"kind": "reference", "settings": {}}
+    at_r_settings = {"kind": "reference", "settings": {"response_scale": ["none"]}}
+    behaviour = {"kind": "contract", "settings": {}}
+    deviation = {"kind": "deviation", "settings": {}}
+    assert generator.derive_status([reference], False) == "verified"
+    assert generator.derive_status([at_r_settings], False) == "verified-reference-settings"
+    assert generator.derive_status([at_r_settings, reference], False) == "verified"
+    assert generator.derive_status([behaviour], False) == "smoke"
+    assert generator.derive_status([reference, deviation], False) == "intentional-deviation"
+    assert generator.derive_status([], True) == "unsupported"
+    assert generator.derive_status([], False) == "unverified"
+
+
+def test_the_library_notes_each_reference_setting():
+    import mboostrs as mb
+    from mboostrs._reference_settings import recording
+    from mboostrs.learners import Btree
+
+    with recording() as defaults:
+        Btree(["a"])
+        mb.Quantile(0.9)
+        mb.GaussianLSS()
+    assert defaults == {}
+    with recording() as notes:
+        Btree(["a"], preset="mboost")
+        mb.Quantile(0.9, qoffset=0.5, response_scale=None)
+    assert notes == {"btree": {"preset=mboost"}, "qoffset": {"0.5"}, "response_scale": {"none"}}
 
 
 def test_no_verified_status_rests_on_the_other_frontend(evidence, document):
@@ -167,11 +202,6 @@ def test_the_oracle_says_what_it_compared(document):
                   if v["id"] == "parity.r.gaussianknownvarlss")
     assert "Python frontend" in record["oracle"]
     assert "nothing upstream" in record["oracle"]
-
-
-def test_the_review_date_is_a_date(document):
-    datetime.date.fromisoformat(document["last_reviewed"])
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", document["last_reviewed"])
 
 
 def test_the_generated_tables_match_the_manifest():
