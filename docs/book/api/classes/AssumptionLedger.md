@@ -16,7 +16,7 @@ stays that way until a person confirms it; the loop never upgrades
 provenance on its own. Unresolved items belong in the ledger as
 `unresolved` so outputs can say what was never settled.
 
-Source: [`python/mboostrs/modeler.py` lines 125-155](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L125-L155)
+Source: [`python/mboostrs/modeler.py` lines 143-173](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L143-L173)
 
 ## Members
 
@@ -37,7 +37,7 @@ AssumptionLedger.add(statement, provenance, *, source='', round=None)
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/modeler.py` lines 137-140](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L137-L140)
+Source: [`python/mboostrs/modeler.py` lines 155-158](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L155-L158)
 
 (assumptionledger-confirm)=
 ## `AssumptionLedger.confirm`
@@ -56,7 +56,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `KeyError`
 
-Source: [`python/mboostrs/modeler.py` lines 142-148](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L142-L148)
+Source: [`python/mboostrs/modeler.py` lines 160-166](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L160-L166)
 
 (assumptionledger-to_list)=
 ## `AssumptionLedger.to_list`
@@ -69,4 +69,4 @@ AssumptionLedger.to_list()
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/modeler.py` lines 150-155](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L150-L155)
+Source: [`python/mboostrs/modeler.py` lines 168-173](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L168-L173)

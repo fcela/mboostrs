@@ -292,3 +292,27 @@ def test_a_commit_declaring_no_benchmark_impact_leaves_an_artifact_current(repo)
     _write(repo / "python/mboostrs/core.py", "v5\n")
     _commit(repo, "a real change")
     assert check_docs.artifact_status(sha)[0] == "older than code changes"
+
+
+def test_a_refresh_of_every_mboostrs_library_dates_the_artifact(repo):
+    """`benches/refresh_distributional.py` replaces the mboostrs rows and
+    records the run in `refresh`; the retained rows of other libraries depend
+    on no mboostrs code. The refresh commit dates the artifact only when it
+    replaced every mboostrs library in the results."""
+    old = _git(repo, "rev-list", "--max-parents=0", "HEAD")
+    head = _git(repo, "rev-parse", "HEAD")
+    rows = [{"library": "mboostrs"}, {"library": "mboostrs + REML refit"}, {"library": "NGBoost"}]
+
+    def refreshed(libraries):
+        return json.dumps({"commit": old, "results": rows,
+                           "refresh": {"commit": head, "libraries": libraries}}) + "\n"
+
+    cases = repo / "docs/book/cases"
+    _write(cases / "bench_full.json", refreshed(["mboostrs", "mboostrs + REML refit"]))
+    _write(cases / "bench_partial.json", refreshed(["mboostrs"]))
+    _commit(repo, "record refreshed artifacts")
+    assert check_docs.artifact_commit(cases / "bench_full.json") == head
+    assert check_docs.artifact_commit(cases / "bench_partial.json") == old
+    listed = "\n".join(line for _, line in check_docs.stale_artifact_report()[0])
+    assert "bench_full.json" not in listed
+    assert "bench_partial.json: older than code changes" in listed

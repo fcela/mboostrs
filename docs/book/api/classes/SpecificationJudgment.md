@@ -26,7 +26,7 @@ Replacements name existing terms exactly. Monotone proposals require an
 explicit direction; interactions involving that column must be resolved
 before a univariate constraint can describe its complete effect.
 
-Source: [`python/mboostrs/modeler.py` lines 186-285](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L186-L285)
+Source: [`python/mboostrs/modeler.py` lines 204-303](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L204-L303)
 
 ## Members
 
@@ -46,7 +46,7 @@ SpecificationJudgment.to_dict(*, include_arrays=False)
 
 The editable JSON proposal accepted by the judgment interface.
 
-Source: [`python/mboostrs/modeler.py` lines 229-239](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L229-L239)
+Source: [`python/mboostrs/modeler.py` lines 247-257](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L247-L257)
 
 (specificationjudgment-from_mapping)=
 ## `SpecificationJudgment.from_mapping`
@@ -65,4 +65,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/modeler.py` lines 241-285](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L241-L285)
+Source: [`python/mboostrs/modeler.py` lines 259-303](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L259-L303)

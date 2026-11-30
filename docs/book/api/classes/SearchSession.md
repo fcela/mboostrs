@@ -25,7 +25,9 @@ SearchSession(
     causal=None,
     forbidden_pairs=(),
     mandatory_terms=(),
-    heredity='none'
+    heredity='none',
+    parameters=None,
+    step='fixed'
 )
 ```
 
@@ -37,7 +39,18 @@ fixed when the session opens. Test rows are accepted only by the one-time
 `final_evaluate` action after `freeze`. The Python caller must keep its
 own test data out of training and domain-context arguments.
 
-Source: [`python/mboostrs/search_session.py` lines 135-1708](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L135-L1708)
+With a distributional family (`GaussianLSS` and the other LSS families),
+`parameters` holds the right-hand sides of every parameter after the
+first, for example `{"sigma": "bbs(x)"}`. The specification the session
+edits is then the first parameter's (the location, `mu`), and every fit
+and score uses the location right-hand side together with the fixed ones.
+A `compare` candidate may also be a mapping that names every parameter, so
+that a change to the fixed parameters is scored and adopted the same way.
+The actions that read a single-parameter fit are not offered in this mode.
+Without `parameters`, a distributional family shares the one right-hand
+side across its parameters, as a single-formula `gamboostLSS` call does.
+
+Source: [`python/mboostrs/search_session.py` lines 135-1857](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L135-L1857)
 
 ## Members
 
@@ -63,7 +76,7 @@ SearchSession.constraints
 
 The search-wide rule in force: heredity, forbidden pairs, mandatory terms.
 
-Source: [`python/mboostrs/search_session.py` lines 245-248](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L245-L248)
+Source: [`python/mboostrs/search_session.py` lines 291-294](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L291-L294)
 
 (searchsession-available_actions)=
 ## `SearchSession.available_actions`
@@ -76,7 +89,7 @@ SearchSession.available_actions()
 
 Operations available now, with a short statement of their purpose.
 
-Source: [`python/mboostrs/search_session.py` lines 504-566](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L504-L566)
+Source: [`python/mboostrs/search_session.py` lines 588-653](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L588-L653)
 
 (searchsession-state)=
 ## `SearchSession.state`
@@ -89,7 +102,7 @@ SearchSession.state()
 
 Bounded, JSON-safe view for an analyst or an external agent.
 
-Source: [`python/mboostrs/search_session.py` lines 599-623](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L599-L623)
+Source: [`python/mboostrs/search_session.py` lines 686-711](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L686-L711)
 
 (searchsession-checkpoint)=
 ## `SearchSession.checkpoint`
@@ -114,7 +127,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 625-662](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L625-L662)
+Source: [`python/mboostrs/search_session.py` lines 713-752](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L713-L752)
 
 (searchsession-export_transcript)=
 ## `SearchSession.export_transcript`
@@ -132,7 +145,7 @@ documents what was measured and the final test score, if available;
 it cannot be resumed for fitting. Use `checkpoint` before freeze
 when a resumable training session is needed.
 
-Source: [`python/mboostrs/search_session.py` lines 664-694](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L664-L694)
+Source: [`python/mboostrs/search_session.py` lines 754-785](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L754-L785)
 
 (searchsession-resume)=
 ## `SearchSession.resume`
@@ -151,7 +164,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 696-793](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L696-L793)
+Source: [`python/mboostrs/search_session.py` lines 787-887](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L787-L887)
 
 (searchsession-drive)=
 ## `SearchSession.drive`
@@ -176,7 +189,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 816-874](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L816-L874)
+Source: [`python/mboostrs/search_session.py` lines 910-968](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L910-L968)
 
 (searchsession-run)=
 ## `SearchSession.run`
@@ -195,4 +208,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/search_session.py` lines 915-964](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L915-L964)
+Source: [`python/mboostrs/search_session.py` lines 1023-1072](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/search_session.py#L1023-L1072)

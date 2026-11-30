@@ -74,4 +74,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/terms.py` lines 870-963](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L870-L963)
+Source: [`python/mboostrs/terms.py` lines 927-1020](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L927-L1020)

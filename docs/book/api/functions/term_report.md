@@ -21,7 +21,8 @@ term_report(
     score='family',
     na_action='error',
     fit_budget=None,
-    extrapolation='warn'
+    extrapolation='warn',
+    step='fixed'
 )
 ```
 
@@ -70,4 +71,8 @@ in `cv_risk`: `"warn"` (default) reports the fold rows outside their
 training range in one warning, `"clip"` holds the spline flat at the
 range edge, `"error"` refuses, and `"allow"` predicts silently.
 
-Source: [`python/mboostrs/explore.py` lines 2278-2403](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2278-L2403)
+`step` is the boosting step rule of every fit (`"fixed"` or
+`"line_search"`), as in `cv_risk`; score a specification with the rule
+it will be fitted with.
+
+Source: [`python/mboostrs/explore.py` lines 2278-2407](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2278-L2407)

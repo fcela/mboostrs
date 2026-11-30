@@ -23,4 +23,4 @@ the confirming person sees what the elicitation could not settle. The
 draft's ledger entry is `llm-proposed-unconfirmed` until
 `AssumptionLedger.confirm` marks it confirmed.
 
-Source: [`python/mboostrs/modeler.py` lines 535-556](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L535-L556)
+Source: [`python/mboostrs/modeler.py` lines 553-574](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L553-L574)

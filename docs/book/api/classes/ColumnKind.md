@@ -31,7 +31,7 @@ it targets and what it gives up -- so the choice can be made rather than
 accepted. Everything here is a string the caller may edit before it
 reaches `gamboost`.
 
-Source: [`python/mboostrs/terms.py` lines 346-399](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L346-L399)
+Source: [`python/mboostrs/terms.py` lines 402-455](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L402-L455)
 
 ## Members
 
@@ -50,4 +50,4 @@ ColumnKind.explain() -> str
 
 The recommendation, its reason, and the alternatives, as text.
 
-Source: [`python/mboostrs/terms.py` lines 384-399](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L384-L399)
+Source: [`python/mboostrs/terms.py` lines 440-455](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L440-L455)

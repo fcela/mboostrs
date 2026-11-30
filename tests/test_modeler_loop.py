@@ -69,7 +69,10 @@ def test_deterministic_loop_records_every_step():
     assert result.mstop >= 1
     mb.formula.parse_gamboost_formula(f"y ~ {result.spec}")
     assert {item.action for item in result.action_evidence} >= {
-        "set_spec", "fit", "term_report", "interaction_screen", "compare", "tune"}
+        "set_spec", "term_report", "interaction_screen", "compare", "tune"}
+    # Each round scores its terms at the incumbent's own tuned step count.
+    rounds = {s["round"] for s in result.transcript.steps if "round" in s}
+    assert {s["round"] for s in _steps(result, "tune")} == rounds
     assert result.to_dict()["action_evidence"]
 
 
@@ -281,3 +284,98 @@ def test_modeler_loop_records_advisory_traps_alongside_the_estimate():
     # A numeric frame carries no timestamp, so the timing claim stays
     # unverified: the estimate ships with that recorded.
     assert {f.name for f in result.trap_report.advisory} == {"timing_unverifiable"}
+
+
+def _interaction_draw(repeat):
+    """A training draw of the benchmark process whose mean is an interaction
+    of u and v plus a linear effect of w."""
+    from benches import bench_agent_search as search
+
+    seed = 31000 + repeat * 101
+    frame, _, _ = search.SCENARIOS["pure_interaction"].build(
+        np.random.default_rng(seed), 400, np.random.default_rng(seed + 1))
+    return frame
+
+
+def test_terms_are_scored_at_the_incumbents_tuned_step_count():
+    # autospec proposes one step at nu=1 here. Scored at that step count after
+    # the interaction is added, every other term earns exactly nothing, and the
+    # true effect of w used to be removed with them.
+    frame = _interaction_draw(4)
+    result = modeler_loop(frame, family=mb.Gaussian(), budget=80, max_rounds=3)
+    assert _steps(result, "autospec")[0]["mstop"] == 1
+    assert "w" in mb.formula.term_variables(result.spec)
+    assert any("%X%" in term for term in mb.explore.split_terms(result.spec))
+
+
+def test_a_distributional_proposal_searches_the_location_and_rechecks_the_scale():
+    frame = _interaction_draw(3)
+    result = modeler_loop(frame, budget=80, max_rounds=3)
+    assert _steps(result, "autospec")[0]["family"] == "GaussianLSS"
+    assert type(result.family).__name__ == "GaussianLSS"
+    assert "w" in mb.formula.term_variables(result.spec)
+    assert any("%X%" in term for term in mb.explore.split_terms(result.spec))
+    # The proposal's scale tree stood in for the missing interaction; on the
+    # searched mean it scores worse than a constant scale and is not adopted.
+    check = _steps(result, "scale-check")[0]
+    assert check["proposed"]["sigma"].startswith("btree(")
+    assert check["adopted"] is False and check["delta"] > 0
+    assert result.parameters == {"sigma": "1"}
+    assert result.formula == {"mu": f"y ~ {result.spec}", "sigma": "y ~ 1"}
+    assert type(result.model).__name__ == "LSSModel"
+    assert result.to_dict()["parameters"] == {"sigma": "1"}
+
+
+def test_the_search_fits_with_the_step_rule_autospec_measured():
+    # autospec tunes this count response with the line search at nu=0.3; a
+    # fixed step of that size overflows the Poisson risk within a few steps.
+    from benches import bench_agent_search as search
+
+    scenario = search.SCENARIOS["exposure"]
+    frame, _, _ = scenario.build(np.random.default_rng(search.TRAIN_SEED), scenario.n,
+                                 np.random.default_rng(search.TRAIN_SEED + 1000))
+    result = modeler_loop(frame, budget=search.BUDGET, max_rounds=2)
+    assert type(result.family).__name__ == "Poisson"
+    assert _steps(result, "final")[0]["step_rule"] == "line_search"
+
+
+def test_a_shared_distributional_formula_gives_each_parameter_its_right_hand_side(monkeypatch):
+    # autospec can propose a distributional family with one formula (GammaLSS
+    # on the gamma scenario of the agent-search benchmark), which gamboostLSS
+    # reads as the same right-hand side for every parameter. The proposal's
+    # family is fixed here so the case does not depend on autospec's choice.
+    import dataclasses
+
+    import mboostrs.modeler as modeler
+    from benches import bench_agent_search as search
+
+    real = modeler.autospec
+
+    def shared_gamma(*args, **kwargs):
+        rec = real(*args, **kwargs)
+        return dataclasses.replace(rec, family=mb.GammaLSS(stabilization="L2"),
+                                   formula=str(rec.formula))
+
+    monkeypatch.setattr(modeler, "autospec", shared_gamma)
+    scenario = search.SCENARIOS["gamma"]
+    frame, _, _ = scenario.build(np.random.default_rng(search.TRAIN_SEED), scenario.n,
+                                 np.random.default_rng(search.TRAIN_SEED + 1000))
+    result = modeler_loop(frame, family=mb.GammaReg(), budget=search.BUDGET, max_rounds=2)
+    proposal = _steps(result, "autospec")[0]
+    assert proposal["family"] == "GammaLSS" and isinstance(proposal["formula"], str)
+    check = _steps(result, "scale-check")[0]
+    assert check["proposed"]["sigma"] == proposal["formula"].split("~", 1)[1].strip()
+    assert type(result.model).__name__ == "LSSModel"
+
+
+
+def test_a_real_scale_effect_is_adopted_after_the_mean_search():
+    rng = np.random.default_rng(5)
+    n = 400
+    x, z = rng.uniform(-1, 1, n), rng.uniform(-1, 1, n)
+    y = 2 * x + rng.normal(0, np.exp(0.9 * z), n)
+    result = modeler_loop({"x": x, "z": z, "y": y}, budget=60, max_rounds=2)
+    check = _steps(result, "scale-check")[0]
+    assert check["adopted"] is True and check["delta"] < -2 * check["se"]
+    assert "z" in mb.formula.term_variables(result.parameters["sigma"])
+    assert "z" not in mb.formula.term_variables(result.spec)

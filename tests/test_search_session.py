@@ -828,3 +828,81 @@ def test_term_report_concurvity_pairs_empty_below_threshold():
     report = search.run("term_report", shapes=False, concurvity=True)
     assert report.summary["concurvity_pairs"] == []
     assert report.summary["concurvity_notes"] == []
+
+
+def heteroscedastic_sample(seed=5, n=240):
+    rng = np.random.default_rng(seed)
+    x = rng.uniform(-1, 1, n)
+    z = rng.uniform(-1, 1, n)
+    y = 2 * x + rng.normal(0, np.exp(0.8 * z), n)
+    return {"x": x, "z": z, "y": y}
+
+
+def test_distributional_session_edits_the_location_and_holds_the_scale_fixed():
+    train = heteroscedastic_sample()
+    family = mb.GaussianLSS(stabilization="L2")
+    search = mb.open_search(train, "y", family=family, score="family", folds=3,
+                            mstop=60, parameters={"sigma": "bols(z)"})
+    assert set(search.available_actions()) <= search._DISTRIBUTIONAL_ACTIONS
+    search.run("set_spec", rhs="bols(z)")
+    compared = search.run("compare", candidates={
+        "mean": "bols(x)",
+        "constant scale": {"mu": "bols(x)", "sigma": "1"}})
+    rows = {row["specification"]: row for row in compared.value}
+    # A row that keeps the fixed scale is reported as its location formula.
+    assert rows["mean"]["rhs"] == "bols(x)"
+    assert rows["constant scale"]["rhs"] == {"mu": "bols(x)", "sigma": "1"}
+    # The scale model the data call for earns its place over a constant one.
+    assert rows["constant scale"]["change"] > rows["mean"]["change"]
+    search.run("adopt", comparison_id=compared.evidence_id, candidate="mean")
+    assert search.spec == "bols(x)" and search.parameters == {"sigma": "bols(z)"}
+
+    report = search.run("term_report").value
+    assert [row["term"] for row in report.contributions] == ["bols(x)"]
+    assert report.formula == "y ~ bols(x)"
+    tuned = search.run("tune", start=60).value
+    assert type(tuned.model).__name__ == "LSSModel"
+    assert search.run("interaction_screen").status == "screening_only"
+
+    saved = json.loads(json.dumps(search.checkpoint(), allow_nan=False))
+    resumed = mb.SearchSession.resume(train, saved, family=family)
+    assert resumed.state()["state_id"] == search.state()["state_id"]
+    assert resumed.parameters == {"sigma": "bols(z)"}
+
+
+def test_distributional_session_adopts_a_scale_change_and_refuses_bad_parameters():
+    train = heteroscedastic_sample()
+    family = mb.GaussianLSS(stabilization="L2")
+    search = mb.open_search(train, "y", family=family, score="family", folds=3,
+                            mstop=60, parameters={"sigma": "bols(x)"})
+    search.run("set_spec", rhs="bols(x)")
+    compared = search.run("compare", candidates={
+        "scale on z": {"mu": "bols(x)", "sigma": "bols(z)"}})
+    assert compared.value[1]["change"] < -2 * compared.value[1]["change se"]
+    search.run("adopt", comparison_id=compared.evidence_id, candidate="scale on z")
+    assert search.parameters == {"sigma": "bols(z)"}
+    # The comparison was made under the old scale model, so it is now stale.
+    with pytest.raises(ValueError, match="stale"):
+        search.run("adopt", comparison_id=compared.evidence_id, candidate="scale on z")
+    with pytest.raises(ValueError, match="names every parameter"):
+        search.run("compare", candidates={"partial": {"mu": "bols(x)"}})
+    with pytest.raises(ValueError, match="takes"):
+        mb.open_search(train, "y", family=family, score="family",
+                       parameters={"nu": "1"})
+    with pytest.raises(ValueError, match="no other parameter"):
+        mb.open_search(train, "y", family=mb.Gaussian(), parameters={"sigma": "1"})
+
+
+def test_session_step_rule_reaches_every_fit_and_survives_resume():
+    train = sample()
+    search = mb.open_search(train, "y", family=mb.Gaussian(), folds=3, mstop=30,
+                            step="line_search")
+    search.run("set_spec", rhs="bbs(x) + bols(z)")
+    fitted = search.run("fit").value
+    assert fitted.control.step == "line_search"
+    saved = json.loads(json.dumps(search.checkpoint(), allow_nan=False))
+    resumed = mb.SearchSession.resume(train, saved, family=mb.Gaussian())
+    assert resumed.step == "line_search"
+    assert resumed.state()["state_id"] == search.state()["state_id"]
+    with pytest.raises(ValueError, match="step must be"):
+        mb.open_search(train, "y", family=mb.Gaussian(), step="newton")

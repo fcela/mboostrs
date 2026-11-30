@@ -190,7 +190,9 @@ def _cache_value(value):
     kind = f"{cls.__module__}.{cls.__qualname__}"
     if is_dataclass(value) and not isinstance(value, type):
         return [kind, _cache_value({f.name: getattr(value, f.name) for f in fields(value)})]
-    if cls.__module__ == "mboostrs.families":
+    # A family's identity is its class and settings; a setting that is not a
+    # plain value (a callable, an opaque object) still refuses below.
+    if cls.__module__ in ("mboostrs.families", "mboostrs.gamlss"):
         return [kind, _cache_value(vars(value))]
     raise TypeError(f"cache cannot fingerprint {kind}")
 

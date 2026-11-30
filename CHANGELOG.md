@@ -21,6 +21,48 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   standardizes the response by default (`response_scale="auto"`); with
   `response_scale=None` the two agree to rounding error.
 
+### Fixed
+
+- **`modeler_loop` scores every candidate at its own step count.** The loop
+  scored term removals and candidate formulas at the step count of
+  `autospec`'s proposal and tuned it only at the end. When the proposal
+  stopped after one step at `nu=1`, adding an interaction left every other
+  term unselected, so removing them cost exactly nothing and a true effect was
+  removed with them (17 of 40 draws of the interaction process in the
+  repeated-validation study). A deep tree that overfits within four steps
+  likewise kept the terms beside it from ever being selected. Term reports and
+  comparisons now tune each candidate's step count inside every fold
+  (`mstop="cv"`), and each round tunes and fits the incumbent. A search costs
+  more fits: 345 instead of 69 for one round on a 90-row frame.
+- **Group codes stored as whole numbers are read as groups again.** Codes 0
+  to 39 that fill their range were read as a count, before the response was
+  consulted, so `classify_columns` and `autospec` fitted them with a smooth or
+  a tree rather than `brandom`. On the agent-search benchmark that took the
+  test error of `group_covariate` to 24.6 times that of the true mean
+  function. A column with more than `CATEGORICAL_MAX_LEVELS` values is now
+  read as codes when the response reads it as labels (`label_evidence`) and
+  its value frequencies are flat or unrelated to their neighbours'
+  (`terms.frequency_adjacency`); a count's frequencies change smoothly, so a
+  count stays a count (#313).
+- **`modeler_loop` searches a distributional proposal.** When `autospec`
+  proposed `GaussianLSS` or another distributional family, the loop stopped
+  with `KeyError: 0`. It now edits the location (`mu`) formula with the other
+  parameters constant; after the last round it fits the proposed scale model
+  with the searched mean and adopts it if it beats the constant scale by two
+  paired standard errors. `ModelerResult` gains `parameters`, `response` and
+  `formula`. A proposal with one formula for a distributional family (as
+  `autospec` gives `GammaLSS`) holds that right-hand side for every other
+  parameter, as a single-formula `gamboostLSS` call does.
+  `open_search(..., parameters={"sigma": ...})` gives a search
+  session the same mode, and a `compare` candidate may name every parameter.
+- **`modeler_loop` fits with the step rule `autospec` measured.** `autospec`
+  reports a step rule with its `nu`, the line search for a count response
+  whose values run high, but the search fitted every candidate with the fixed
+  step; on the exposure scenario of the agent-search benchmark the Poisson
+  risk overflowed at `nu=0.3`. `open_search` takes `step=` and passes it to
+  every fit, comparison, term report and tuning, and `term_report` takes
+  `step=` as `cv_risk` does.
+
 ## [0.2.12] - 2026-11-30
 
 ### Changed

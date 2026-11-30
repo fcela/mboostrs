@@ -337,9 +337,9 @@ def _folds(frame, groups):
     return 5
 
 
-def agent_loop(frame, response="y", transcript=None, *, return_result=False):
+def agent_loop(frame, response="y", transcript=None, *, return_result=False, family=None):
     """The documented search, now the library's :func:`mboostrs.modeler_loop`."""
-    result = mb.modeler_loop(frame, response, transcript=transcript,
+    result = mb.modeler_loop(frame, response, transcript=transcript, family=family,
                              budget=BUDGET, max_rounds=MAX_ROUNDS)
     if return_result:
         return result
@@ -377,6 +377,22 @@ def _mentions(name, learners):
     return any(pattern.search(learner) for learner in learners)
 
 
+#: A distributional family whose other parameters the search left constant is
+#: the single-parameter model it extends: a constant scale is what that model
+#: assumes (a Gamma shape or negative-binomial size is still estimated).
+CONSTANT_SCALE = {"GaussianLSS": "Gaussian", "GammaLSS": "GammaReg",
+                  "NBinomialLSS": "NBinomial", "PoissonLSS": "Poisson"}
+
+
+def _family_read(family, parameters):
+    """The family a grader compares, reading a constant-scale LSS fit as its
+    single-parameter counterpart."""
+    name = type(family).__name__
+    if parameters and all(part == "1" for part in parameters.values()):
+        return CONSTANT_SCALE.get(name, name)
+    return name
+
+
 def run(name):
     scenario = SCENARIOS[name]
     frame, _, _ = scenario.build(np.random.default_rng(TRAIN_SEED), scenario.n,
@@ -388,7 +404,10 @@ def run(name):
         spec, family, mstop, t = (
             result.spec, result.family, result.mstop, result.transcript)
         fit = result.model
-        selected = set(fit.selected)
+        # A distributional fit is read through its location (mean) parameter.
+        location = fit.param_names[0] if hasattr(fit, "param_names") else None
+        selected = fit.selected
+        selected = set(selected[location] if location else selected)
 
         FRESH_GROUPS["offset"] = 1000 if scenario.new_groups else 0
         try:
@@ -404,7 +423,9 @@ def run(name):
         if not scenario.new_groups and group_part is not None:
             truth = truth + np.asarray(group_part)[keep]
         predicted = np.asarray(fit.predict(newdata=test, type="response",
-                                           unseen_levels="average"), dtype=float).ravel()
+                                           unseen_levels="average",
+                                           **({"parameter": location} if location else {})),
+                               dtype=float).ravel()
         y = np.asarray(test["y"], dtype=float)
         mse = float(np.mean((y - predicted) ** 2))
         floor = float(np.mean((y - truth) ** 2))
@@ -417,8 +438,10 @@ def run(name):
         "notes": scenario.notes,
         "rows": scenario.n,
         "final": spec,
+        "parameters": result.parameters,
         "family": type(family).__name__,
-        "family_ok": type(family).__name__ in (scenario.family, *scenario.also_ok),
+        "family_ok": _family_read(family, result.parameters) in (scenario.family,
+                                                                 *scenario.also_ok),
         "mstop": int(mstop),
         "signal": list(scenario.signal),
         "signal_found": sorted(v for v in scenario.signal if v in present),

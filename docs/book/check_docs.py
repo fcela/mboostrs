@@ -517,6 +517,14 @@ def artifact_commit(path: Path) -> str | None:
     Two shapes occur. `benches/_jobs.py` writes `provenance.commit` as a
     mapping with `sha` beside `dirty` and `status_digest`; older artifacts
     store the bare sha string, and some record `"sha": null`.
+
+    `benches/refresh_distributional.py` remeasures the mboostrs rows of an
+    artifact and records the run in `refresh` (its `commit` and the
+    `libraries` it replaced); the other libraries' rows keep the original
+    provenance and depend on no mboostrs code. When the refresh replaced
+    every mboostrs library in the results, its commit is the one mboostrs
+    changes are counted from. A refresh that left an mboostrs library's rows
+    untouched does not count, so those rows are judged by the original commit.
     """
     try:
         document = json.loads(path.read_text(encoding="utf-8"))
@@ -524,6 +532,15 @@ def artifact_commit(path: Path) -> str | None:
         return None
     if not isinstance(document, dict):
         return None
+    refresh = document.get("refresh")
+    if isinstance(refresh, dict) and isinstance(refresh.get("commit"), str) \
+            and refresh["commit"].strip():
+        refreshed = set(refresh.get("libraries") or ())
+        measured = {row.get("library") for row in document.get("results") or ()
+                    if isinstance(row, dict)
+                    and str(row.get("library", "")).startswith("mboostrs")}
+        if measured and measured <= refreshed:
+            return refresh["commit"].strip()
     record = document.get("provenance")
     if not isinstance(record, dict):
         record = document
