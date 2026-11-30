@@ -981,6 +981,8 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
     proposed_scale = parameters
     if parameters is not None:
         parameters = {name: "1" for name in parameters}
+        # Distributional fits are tuned with the fixed step.
+        step = "fixed"
     if base_locks:
         absent = [c for c in base_locks if c not in _columns_of(spec)]
         if absent:
