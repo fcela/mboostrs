@@ -8,6 +8,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Book: distributional comparison rewritten around a question.** The page
+  now asks which of mboostrs, gamboostLSS, mssm and NGBoost gives the better
+  predictive distribution when the mean and the spread both vary, and answers
+  it with charts: excess log score over the known true distribution, paired
+  differences with intervals, coverage and width, PIT histograms, fitted mean
+  and standard-deviation curves against the truth, and workflow time.
+  `benches/bench_distributional.py` now also records the PIT histogram and the
+  fitted mean and standard deviation on four prediction grids for every run,
+  and `bench_distributional.json` was regenerated with it (ngboost 0.6.0, mssm
+  1.2.5, mboostrs 0.2.11). The page records that `mb.gamboostLSS` and R
+  `gamboostLSS` do not return the same fit at the same number of cycles and
+  step length (a check outside the page found plain `mb.gamboost` and R
+  `mboost` agree to 1e-14 on the same data); the cause is not established.
 - **Capability statuses are derived from the validation records.** Each
   record in `capability_manifest.json` now states its `kind` (a comparison
   with an outside reference, a behaviour test, or a documented deviation),
