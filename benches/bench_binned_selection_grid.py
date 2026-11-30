@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 import pathlib
 import sys
 import warnings
@@ -126,6 +127,20 @@ def _platform(grid: dict) -> tuple:
     return (platform.get("system"), platform.get("machine"))
 
 
+def _same_cell(committed: dict, fresh: dict) -> bool:
+    """Exact on every field except floats, which agree to a relative 1e-9."""
+    if committed.keys() != fresh.keys():
+        return False
+    for key, value in committed.items():
+        other = fresh[key]
+        if isinstance(value, float) or isinstance(other, float):
+            if not math.isclose(float(value), float(other), rel_tol=1e-9, abs_tol=1e-12):
+                return False
+        elif value != other:
+            return False
+    return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
@@ -146,7 +161,14 @@ def main() -> int:
         # design and show the same finding: binning changes the selection
         # in some cells and not in others.
         if _platform(committed) == _platform(grid):
-            matches = committed["cells"] == grid["cells"]
+            # Same platform: the discrete results (design, whether the
+            # selection sequence is identical, where it first diverges) must
+            # match exactly; the fitted differences to a relative 1e-9. A
+            # newer compiler can reorder floating-point operations in the
+            # same source and move the last bits (2e-13 here between rustc
+            # releases), which is not a change in what binning does.
+            matches = len(committed["cells"]) == len(grid["cells"]) and all(
+                _same_cell(a, b) for a, b in zip(committed["cells"], grid["cells"], strict=True))
         else:
             design = ("n", "learners", "bins", "mstop", "family")
             matches = (
