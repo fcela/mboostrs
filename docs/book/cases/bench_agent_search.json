@@ -1,6 +1,6 @@
 {
- "created_at": "2026-11-30T18:16:24+00:00",
- "commit": "b4bd1878d1439d6436d3b0054f1767661e19987a",
+ "created_at": "2026-11-30T18:19:25+00:00",
+ "commit": "0f5082cdd17a3e8a0ab3f480dbfb20ecc2b6d366",
  "working_tree": {
   "dirty": false,
   "status_digest": null,
@@ -85,7 +85,7 @@
    "test_mse": 1.8296522105007673,
    "floor_mse": 1.7892383439997215,
    "excess": 0.022587190039032645,
-   "seconds": 14.2,
+   "seconds": 14.6,
    "steps": [
     {
      "step": "autospec",
@@ -262,7 +262,7 @@
    "test_mse": 27.04156163575742,
    "floor_mse": 26.88000038395339,
    "excess": 0.0060104631509037,
-   "seconds": 131.1,
+   "seconds": 129.8,
    "steps": [
     {
      "step": "autospec",
@@ -534,7 +534,7 @@
    "test_mse": 1.8312255360842542,
    "floor_mse": 1.8419866155799187,
    "excess": -0.005842105151386501,
-   "seconds": 6.3,
+   "seconds": 5.7,
    "steps": [
     {
      "step": "autospec",
@@ -718,7 +718,7 @@
    "test_mse": 1.0211002964885079,
    "floor_mse": 0.9953021702601927,
    "excess": 0.025919893474733335,
-   "seconds": 6.2,
+   "seconds": 5.7,
    "steps": [
     {
      "step": "autospec",
@@ -847,7 +847,7 @@
    "test_mse": 0.4993512161459587,
    "floor_mse": 0.4924593184556831,
    "excess": 0.013994856898815744,
-   "seconds": 1.7,
+   "seconds": 1.6,
    "steps": [
     {
      "step": "autospec",
@@ -947,7 +947,7 @@
    "test_mse": 0.19667637518345368,
    "floor_mse": 0.19602472199596674,
    "excess": 0.003324341852658508,
-   "seconds": 22.6,
+   "seconds": 21.9,
    "steps": [
     {
      "step": "autospec",
@@ -1244,7 +1244,7 @@
    "test_mse": 0.7827635184880334,
    "floor_mse": 0.7602752562163162,
    "excess": 0.02957910584073864,
-   "seconds": 4.4,
+   "seconds": 4.6,
    "steps": [
     {
      "step": "autospec",
@@ -1342,7 +1342,7 @@
    "test_mse": 3.241980807781925,
    "floor_mse": 3.1965569480402816,
    "excess": 0.014210245736273164,
-   "seconds": 1.9,
+   "seconds": 1.8,
    "steps": [
     {
      "step": "autospec",
@@ -1434,7 +1434,7 @@
    "test_mse": 0.7144918745284581,
    "floor_mse": 0.6271093205209711,
    "excess": 0.13934181991569483,
-   "seconds": 3.8,
+   "seconds": 3.7,
    "steps": [
     {
      "step": "autospec",
@@ -1545,7 +1545,7 @@
    "test_mse": 1.014622297582396,
    "floor_mse": 1.0128099678505629,
    "excess": 0.0017894074795485881,
-   "seconds": 3.9,
+   "seconds": 3.8,
    "steps": [
     {
      "step": "autospec",
@@ -1647,7 +1647,7 @@
     "sigma": "1"
    },
    "family": "GaussianLSS",
-   "family_ok": false,
+   "family_ok": true,
    "mstop": 695,
    "signal": [
     "w"
@@ -1676,7 +1676,7 @@
    "test_mse": 0.26756166054018604,
    "floor_mse": 0.25261274213007373,
    "excess": 0.05917721443526758,
-   "seconds": 61.9,
+   "seconds": 61.2,
    "steps": [
     {
      "step": "autospec",
@@ -1948,7 +1948,7 @@
    "test_mse": 0.5648288211776721,
    "floor_mse": 0.570779891497623,
    "excess": -0.010426208786606606,
-   "seconds": 5.8,
+   "seconds": 5.6,
    "steps": [
     {
      "step": "autospec",
@@ -2060,7 +2060,7 @@
    "test_mse": 0.25581732208988495,
    "floor_mse": 0.2456463599015789,
    "excess": 0.04140489682965853,
-   "seconds": 4.3,
+   "seconds": 4.2,
    "steps": [
     {
      "step": "autospec",
@@ -2124,7 +2124,7 @@
    "test_mse": 8.910746091057787,
    "floor_mse": 8.836262474833893,
    "excess": 0.008429312329282457,
-   "seconds": 34.4,
+   "seconds": 33.6,
    "steps": [
     {
      "step": "autospec",
@@ -2218,7 +2218,7 @@
    "test_mse": 4.254546999838714,
    "floor_mse": 4.016883713192755,
    "excess": 0.05916608585540972,
-   "seconds": 35.1,
+   "seconds": 35.0,
    "steps": [
     {
      "step": "autospec",
@@ -2292,7 +2292,7 @@
     "sigma": "1"
    },
    "family": "GammaLSS",
-   "family_ok": false,
+   "family_ok": true,
    "mstop": 73,
    "signal": [
     "x",
@@ -2313,7 +2313,7 @@
    "test_mse": 4.101179869890575,
    "floor_mse": 4.065103680967299,
    "excess": 0.008874604869780756,
-   "seconds": 21.8,
+   "seconds": 21.3,
    "steps": [
     {
      "step": "autospec",
@@ -2538,7 +2538,7 @@
    "test_mse": 0.6554141137912854,
    "floor_mse": 0.6320057488724204,
    "excess": 0.03703821517546091,
-   "seconds": 3.0,
+   "seconds": 2.5,
    "steps": [
     {
      "step": "autospec",
