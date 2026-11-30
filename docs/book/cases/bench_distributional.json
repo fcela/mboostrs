@@ -632,7 +632,7 @@
    "mean_function_mse": 0.012219866410452434,
    "log_scale_mse": 0.004094481072579771,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 0.07040058399434201,
+   "seconds": 0.11903445899952203,
    "warnings": [],
    "output_digest": "sha256:9cd3cdf353fef872836626278fc4b2ccbaae16cfae0360747491cb4ee563eb62",
    "status": "ok"
@@ -1120,7 +1120,7 @@
    "mean_function_mse": 0.019100090345144663,
    "log_scale_mse": 0.003411017430698314,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 3.195044208987383,
+   "seconds": 5.818608000001404,
    "warnings": [],
    "output_digest": "sha256:44ab265a3a577aec14062687d0b8d891c6e4b9872ebf69dc08ff182810cec2c5",
    "status": "ok"
@@ -1608,7 +1608,7 @@
    "mean_function_mse": 0.019100090345144663,
    "log_scale_mse": 0.003411017430698314,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 10.1953792910208,
+   "seconds": 15.965810583002167,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -3555,7 +3555,7 @@
    "mean_function_mse": 0.013934439832733665,
    "log_scale_mse": 0.0011274721953795069,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 2.7649800420040265,
+   "seconds": 5.484159624989843,
    "warnings": [],
    "output_digest": "sha256:1756cf9796b8e2006771115d431d66faae39d3edcdc3446af3682c60f3dc0c36",
    "status": "ok"
@@ -4043,7 +4043,7 @@
    "mean_function_mse": 0.013934439832733665,
    "log_scale_mse": 0.0011274721953795069,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 9.36101624998264,
+   "seconds": 13.586371374985902,
    "warnings": [
     "optimal mstop 101 is within 5% of the search cap 101; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -5991,7 +5991,7 @@
    "mean_function_mse": 0.02635497592750507,
    "log_scale_mse": 0.006296321633258367,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 0.06769495797925629,
+   "seconds": 0.1249776250042487,
    "warnings": [],
    "output_digest": "sha256:8604a13f41b950b9e7b2d62f7d50dcf52cb35c05a0b6e35221d64f3837de9a42",
    "status": "ok"
@@ -6479,7 +6479,7 @@
    "mean_function_mse": 0.007263506874699351,
    "log_scale_mse": 0.007424459963309158,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 9.149810584000079,
+   "seconds": 14.169964417000301,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -8430,7 +8430,7 @@
    "mean_function_mse": 0.00936328572000078,
    "log_scale_mse": 0.019391503182457838,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 0.06544554198626429,
+   "seconds": 0.15018191700801253,
    "warnings": [],
    "output_digest": "sha256:908935287de5863823760aa5e84a8aa52a819296a1e35b01349011d5eed46822",
    "status": "ok"
@@ -8918,7 +8918,7 @@
    "mean_function_mse": 0.007263506874699351,
    "log_scale_mse": 0.007424459963309158,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 3.155004292028025,
+   "seconds": 6.425365333008813,
    "warnings": [],
    "output_digest": "sha256:0ae5d237e1312ba06b03ffaf8492df05110eee82ce99df4d7db9a035dcc5a12d",
    "status": "ok"
@@ -10861,7 +10861,7 @@
    "mean_function_mse": 0.01618165953048075,
    "log_scale_mse": 0.013402486604174665,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 0.0924817500053905,
+   "seconds": 0.1476445000153035,
    "warnings": [],
    "output_digest": "sha256:1f15ceb2548c4fadabe10e172cfd6a8e766090b3ec604448778d8307e15a0564",
    "status": "ok"
@@ -11349,7 +11349,7 @@
    "mean_function_mse": 0.00999016261116754,
    "log_scale_mse": 0.012293439237069818,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 3.2195999170071445,
+   "seconds": 6.926349790999666,
    "warnings": [],
    "output_digest": "sha256:678ac629285f1799167a6efe425ce086b0986d191d5019a8f762410eb9c66cc4",
    "status": "ok"
@@ -11837,7 +11837,7 @@
    "mean_function_mse": 0.00999016261116754,
    "log_scale_mse": 0.012293439237069818,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 9.5348466669966,
+   "seconds": 16.810607041988987,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -13302,7 +13302,7 @@
    "mean_function_mse": 0.006865502387102781,
    "log_scale_mse": 0.005166071882706804,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 0.06514995798352174,
+   "seconds": 0.13645345898112282,
    "warnings": [],
    "output_digest": "sha256:4b9e0bbf9157525fc56f801d10532ff14097ea2fdb42fe49f9368693d19f4b5c",
    "status": "ok"
@@ -13790,7 +13790,7 @@
    "mean_function_mse": 0.004283853112390944,
    "log_scale_mse": 0.003273332711536795,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 2.3812886250088923,
+   "seconds": 5.341651417023968,
    "warnings": [],
    "output_digest": "sha256:693d2a7f3f4cd6f52a09176ae023ed21e6eb89da6b1e362d66941d3815bfe4ba",
    "status": "ok"
@@ -14278,7 +14278,7 @@
    "mean_function_mse": 0.004283853112390944,
    "log_scale_mse": 0.003273332711536795,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 7.458767916978104,
+   "seconds": 13.694356499996502,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -15255,7 +15255,7 @@
    "mean_function_mse": 0.012546976783362982,
    "log_scale_mse": 0.003675924124222913,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 0.06684166600462049,
+   "seconds": 0.14101300001493655,
    "warnings": [],
    "output_digest": "sha256:a796b100091f35d6b0729df683f295add625678add6502e8eb84af217477d2c7",
    "status": "ok"
@@ -15743,7 +15743,7 @@
    "mean_function_mse": 0.019100090345144663,
    "log_scale_mse": 0.003411017430698314,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 3.142204791016411,
+   "seconds": 6.654092415992636,
    "warnings": [],
    "output_digest": "sha256:44ab265a3a577aec14062687d0b8d891c6e4b9872ebf69dc08ff182810cec2c5",
    "status": "ok"
@@ -16231,7 +16231,7 @@
    "mean_function_mse": 0.019100090345144663,
    "log_scale_mse": 0.003411017430698314,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 9.99761820799904,
+   "seconds": 16.613900458003627,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -18178,7 +18178,7 @@
    "mean_function_mse": 0.013934439832733665,
    "log_scale_mse": 0.0011274721953795069,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 2.690410665993113,
+   "seconds": 5.174045166000724,
    "warnings": [],
    "output_digest": "sha256:1756cf9796b8e2006771115d431d66faae39d3edcdc3446af3682c60f3dc0c36",
    "status": "ok"
@@ -18666,7 +18666,7 @@
    "mean_function_mse": 0.013934439832733665,
    "log_scale_mse": 0.0011274721953795069,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 9.118746540974826,
+   "seconds": 14.227756250009406,
    "warnings": [
     "optimal mstop 101 is within 5% of the search cap 101; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -20614,7 +20614,7 @@
    "mean_function_mse": 0.02775306792120779,
    "log_scale_mse": 0.006527993300397056,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 0.0685093339998275,
+   "seconds": 0.12693570900592022,
    "warnings": [],
    "output_digest": "sha256:303299e77fd5008ddb1301876c2614d959908f47e53de2403738707987666af8",
    "status": "ok"
@@ -21102,7 +21102,7 @@
    "mean_function_mse": 0.007263506874699351,
    "log_scale_mse": 0.007424459963309158,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 9.163298667001072,
+   "seconds": 14.909702250006376,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -23053,7 +23053,7 @@
    "mean_function_mse": 0.009491702573533914,
    "log_scale_mse": 0.020230093289528836,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 0.06695645899162628,
+   "seconds": 0.12960829201620072,
    "warnings": [],
    "output_digest": "sha256:e0e8a82b7bc3aef43917cd6f86a682f9283824c690147ef798925eea3ab571e0",
    "status": "ok"
@@ -23541,7 +23541,7 @@
    "mean_function_mse": 0.007263506874699351,
    "log_scale_mse": 0.007424459963309158,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 3.1382330839987844,
+   "seconds": 5.806922916992335,
    "warnings": [],
    "output_digest": "sha256:0ae5d237e1312ba06b03ffaf8492df05110eee82ce99df4d7db9a035dcc5a12d",
    "status": "ok"
@@ -25484,7 +25484,7 @@
    "mean_function_mse": 0.016697722060357956,
    "log_scale_mse": 0.013042511208258488,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 0.06720337501610629,
+   "seconds": 0.13189537500147708,
    "warnings": [],
    "output_digest": "sha256:5badd42b1b750abc750615b9d38e90f8e0770741d98d029b368cc1501269909b",
    "status": "ok"
@@ -25972,7 +25972,7 @@
    "mean_function_mse": 0.00999016261116754,
    "log_scale_mse": 0.012293439237069818,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 3.2567272919986863,
+   "seconds": 6.286149457999272,
    "warnings": [],
    "output_digest": "sha256:678ac629285f1799167a6efe425ce086b0986d191d5019a8f762410eb9c66cc4",
    "status": "ok"
@@ -26460,7 +26460,7 @@
    "mean_function_mse": 0.00999016261116754,
    "log_scale_mse": 0.012293439237069818,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 9.547410999977728,
+   "seconds": 15.518826833023923,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -27925,7 +27925,7 @@
    "mean_function_mse": 0.007015177136058418,
    "log_scale_mse": 0.0051714681416800265,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 0.06646345899207518,
+   "seconds": 0.14297637500567362,
    "warnings": [],
    "output_digest": "sha256:7d9838f292b2b6268114eddb6da845f4fd85e5d906a40206c79085bb0ab45246",
    "status": "ok"
@@ -28413,7 +28413,7 @@
    "mean_function_mse": 0.004283853112390944,
    "log_scale_mse": 0.003273332711536795,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 2.3171220410149544,
+   "seconds": 4.745088041003328,
    "warnings": [],
    "output_digest": "sha256:693d2a7f3f4cd6f52a09176ae023ed21e6eb89da6b1e362d66941d3815bfe4ba",
    "status": "ok"
@@ -28901,7 +28901,7 @@
    "mean_function_mse": 0.004283853112390944,
    "log_scale_mse": 0.003273332711536795,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 7.423840041999938,
+   "seconds": 13.07357750000665,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -29878,7 +29878,7 @@
    "mean_function_mse": 0.012219866410452434,
    "log_scale_mse": 0.004094481072579771,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 0.06580187499639578,
+   "seconds": 0.13666054100031033,
    "warnings": [],
    "output_digest": "sha256:9cd3cdf353fef872836626278fc4b2ccbaae16cfae0360747491cb4ee563eb62",
    "status": "ok"
@@ -30366,7 +30366,7 @@
    "mean_function_mse": 0.019100090345144663,
    "log_scale_mse": 0.003411017430698314,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 3.134747125004651,
+   "seconds": 6.5329046249971725,
    "warnings": [],
    "output_digest": "sha256:44ab265a3a577aec14062687d0b8d891c6e4b9872ebf69dc08ff182810cec2c5",
    "status": "ok"
@@ -30854,7 +30854,7 @@
    "mean_function_mse": 0.019100090345144663,
    "log_scale_mse": 0.003411017430698314,
    "oracle_log_score": 1.0377853319973047,
-   "seconds": 10.009214457997587,
+   "seconds": 17.407083500002045,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -32801,7 +32801,7 @@
    "mean_function_mse": 0.013934439832733665,
    "log_scale_mse": 0.0011274721953795069,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 2.778149541991297,
+   "seconds": 5.81733499999973,
    "warnings": [],
    "output_digest": "sha256:1756cf9796b8e2006771115d431d66faae39d3edcdc3446af3682c60f3dc0c36",
    "status": "ok"
@@ -33289,7 +33289,7 @@
    "mean_function_mse": 0.013934439832733665,
    "log_scale_mse": 0.0011274721953795069,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 9.174813208985142,
+   "seconds": 16.27548837501672,
    "warnings": [
     "optimal mstop 101 is within 5% of the search cap 101; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -35237,7 +35237,7 @@
    "mean_function_mse": 0.02635497592750507,
    "log_scale_mse": 0.006296321633258367,
    "oracle_log_score": 1.0325927480341122,
-   "seconds": 0.06597200001124293,
+   "seconds": 0.14043450000463054,
    "warnings": [],
    "output_digest": "sha256:8604a13f41b950b9e7b2d62f7d50dcf52cb35c05a0b6e35221d64f3837de9a42",
    "status": "ok"
@@ -35725,7 +35725,7 @@
    "mean_function_mse": 0.007263506874699351,
    "log_scale_mse": 0.007424459963309158,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 9.335422750009457,
+   "seconds": 16.06499754099059,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -37676,7 +37676,7 @@
    "mean_function_mse": 0.00936328572000078,
    "log_scale_mse": 0.019391503182457838,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 0.06852758399327286,
+   "seconds": 0.14875300001585856,
    "warnings": [],
    "output_digest": "sha256:908935287de5863823760aa5e84a8aa52a819296a1e35b01349011d5eed46822",
    "status": "ok"
@@ -38164,7 +38164,7 @@
    "mean_function_mse": 0.007263506874699351,
    "log_scale_mse": 0.007424459963309158,
    "oracle_log_score": 1.019128956344036,
-   "seconds": 3.126589208986843,
+   "seconds": 6.571816249983385,
    "warnings": [],
    "output_digest": "sha256:0ae5d237e1312ba06b03ffaf8492df05110eee82ce99df4d7db9a035dcc5a12d",
    "status": "ok"
@@ -40107,7 +40107,7 @@
    "mean_function_mse": 0.01618165953048075,
    "log_scale_mse": 0.013402486604174665,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 0.10894195799482986,
+   "seconds": 0.143254208000144,
    "warnings": [],
    "output_digest": "sha256:1f15ceb2548c4fadabe10e172cfd6a8e766090b3ec604448778d8307e15a0564",
    "status": "ok"
@@ -40595,7 +40595,7 @@
    "mean_function_mse": 0.00999016261116754,
    "log_scale_mse": 0.012293439237069818,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 3.5251318750088103,
+   "seconds": 6.553117167000892,
    "warnings": [],
    "output_digest": "sha256:678ac629285f1799167a6efe425ce086b0986d191d5019a8f762410eb9c66cc4",
    "status": "ok"
@@ -41083,7 +41083,7 @@
    "mean_function_mse": 0.00999016261116754,
    "log_scale_mse": 0.012293439237069818,
    "oracle_log_score": 1.020802575484006,
-   "seconds": 10.424219791020732,
+   "seconds": 15.51418729199213,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -42548,7 +42548,7 @@
    "mean_function_mse": 0.006865502387102781,
    "log_scale_mse": 0.005166071882706804,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 0.06593345798319206,
+   "seconds": 0.1447519579960499,
    "warnings": [],
    "output_digest": "sha256:4b9e0bbf9157525fc56f801d10532ff14097ea2fdb42fe49f9368693d19f4b5c",
    "status": "ok"
@@ -43036,7 +43036,7 @@
    "mean_function_mse": 0.004283853112390944,
    "log_scale_mse": 0.003273332711536795,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 2.4077277920150664,
+   "seconds": 4.308614417008357,
    "warnings": [],
    "output_digest": "sha256:693d2a7f3f4cd6f52a09176ae023ed21e6eb89da6b1e362d66941d3815bfe4ba",
    "status": "ok"
@@ -43524,7 +43524,7 @@
    "mean_function_mse": 0.004283853112390944,
    "log_scale_mse": 0.003273332711536795,
    "oracle_log_score": 1.0128240793623975,
-   "seconds": 7.606231832993217,
+   "seconds": 13.359019499999704,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 49 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -44501,7 +44501,7 @@
    "mean_function_mse": 0.17936891361682347,
    "log_scale_mse": 0.09048550847593555,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 0.0668199580104556,
+   "seconds": 0.14559116700547747,
    "warnings": [],
    "output_digest": "sha256:2cbed78d7ae690116e04feb5f7307895cdf3dd0d9906a8d1322a2d6bd41557d2",
    "status": "ok"
@@ -44989,7 +44989,7 @@
    "mean_function_mse": 0.19240122680735713,
    "log_scale_mse": 0.08915390034613131,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 3.389451082999585,
+   "seconds": 7.399795667006401,
    "warnings": [],
    "output_digest": "sha256:f9ac64da726b6f7e3f1c89388399f934df5d409fb00fa1a895116cdcf9d2f872",
    "status": "ok"
@@ -45477,7 +45477,7 @@
    "mean_function_mse": 0.011428061611652815,
    "log_scale_mse": 0.006210838065794704,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 18.942417249985738,
+   "seconds": 34.96403658401687,
    "warnings": [
     "optimal mstop 157 is within 5% of the search cap 162; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -47427,7 +47427,7 @@
    "mean_function_mse": 0.180112285537722,
    "log_scale_mse": 0.0667292005943211,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 2.9068033750227187,
+   "seconds": 6.456702958006645,
    "warnings": [],
    "output_digest": "sha256:e0f81bd7d7258eb3ba08b059a1efdf567841d9889f0c75052eae4ade48f0e65d",
    "status": "ok"
@@ -47915,7 +47915,7 @@
    "mean_function_mse": 0.017369775240944685,
    "log_scale_mse": 0.005969968664483362,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 20.598267833003774,
+   "seconds": 35.0372206250031,
    "warnings": [
     "optimal mstop 50 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk."
    ],
@@ -49860,7 +49860,7 @@
    "mean_function_mse": 0.20815756009486713,
    "log_scale_mse": 0.084069724466702,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 0.06645937502617016,
+   "seconds": 0.13761662499746308,
    "warnings": [],
    "output_digest": "sha256:114641e9717c053a6641d8b1557a27957ed979cdd4d63e4048d6e8414860260a",
    "status": "ok"
@@ -50348,7 +50348,7 @@
    "mean_function_mse": 0.008374315703352035,
    "log_scale_mse": 0.006060900290020578,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 16.575465166999493,
+   "seconds": 28.587527750001755,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -52296,7 +52296,7 @@
    "mean_function_mse": 0.1713923089470692,
    "log_scale_mse": 0.10791293719520058,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 0.06736258399905637,
+   "seconds": 0.13697404201957397,
    "warnings": [],
    "output_digest": "sha256:4e67ef044f17fe7acfeb646323464a083cfa3e441398914679ecda31e5df87e8",
    "status": "ok"
@@ -52784,7 +52784,7 @@
    "mean_function_mse": 0.16853241540237138,
    "log_scale_mse": 0.09474914139255387,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 2.9678023330052383,
+   "seconds": 5.382243166997796,
    "warnings": [],
    "output_digest": "sha256:9077f5f09260ba6539b7ec0076a2d0ea175b5ea119c4383f10317c8b00de9d76",
    "status": "ok"
@@ -54727,7 +54727,7 @@
    "mean_function_mse": 0.17327738707432866,
    "log_scale_mse": 0.10822274227994975,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 0.0667598340078257,
+   "seconds": 0.12945129099534824,
    "warnings": [],
    "output_digest": "sha256:51d9fd88e6f00df77aa1de9fd1c9edbfc86534ad7382603765d2e085707bc5c6",
    "status": "ok"
@@ -55215,7 +55215,7 @@
    "mean_function_mse": 0.162721194738648,
    "log_scale_mse": 0.102063436643243,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 3.1018535000039265,
+   "seconds": 5.665846999996575,
    "warnings": [],
    "output_digest": "sha256:252aaba4f059e15bce10c81fc7b213b8af512bb9950f52554172f433e5627c18",
    "status": "ok"
@@ -55703,7 +55703,7 @@
    "mean_function_mse": 0.007910303897141084,
    "log_scale_mse": 0.013431428804875398,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 17.671036374988034,
+   "seconds": 29.234098290995462,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -57166,7 +57166,7 @@
    "mean_function_mse": 0.1790745613341639,
    "log_scale_mse": 0.11557246900492403,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 0.07507766701746732,
+   "seconds": 0.08949679200304672,
    "warnings": [],
    "output_digest": "sha256:f259d46671090a24691ba1ed162f6d0eaf1baaac7e6a07f873f375af91736c2a",
    "status": "ok"
@@ -57654,7 +57654,7 @@
    "mean_function_mse": 0.1770483795700722,
    "log_scale_mse": 0.10384713438877705,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 2.955439250014024,
+   "seconds": 5.039545375009766,
    "warnings": [],
    "output_digest": "sha256:4cea4355770fc728d5d5b647bb147511e915e2543e29c7c65a1363a07fbe30e0",
    "status": "ok"
@@ -58142,7 +58142,7 @@
    "mean_function_mse": 0.006635467789497773,
    "log_scale_mse": 0.004100999624708619,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 14.743456625001272,
+   "seconds": 25.754741374985315,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 50 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk."
@@ -59118,7 +59118,7 @@
    "mean_function_mse": 0.013484197100868187,
    "log_scale_mse": 0.010970469423407483,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 0.07829737500287592,
+   "seconds": 0.10855987499235198,
    "warnings": [],
    "output_digest": "sha256:ba50abde95c3efc028aa67a480af4c6572282040f9f963f0f7d75592be59c435",
    "status": "ok"
@@ -59606,7 +59606,7 @@
    "mean_function_mse": 0.01699954292417788,
    "log_scale_mse": 0.005333644301875406,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 3.667409333982505,
+   "seconds": 6.467476083984366,
    "warnings": [],
    "output_digest": "sha256:2e47e8182420e0f041796d8eeac60f6dea5b14d0e0719c61a7b181cf10a003b4",
    "status": "ok"
@@ -60094,7 +60094,7 @@
    "mean_function_mse": 0.011428061611652815,
    "log_scale_mse": 0.006210838065794704,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 19.72764249998727,
+   "seconds": 28.90267112501897,
    "warnings": [
     "optimal mstop 157 is within 5% of the search cap 162; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -62044,7 +62044,7 @@
    "mean_function_mse": 0.014708729064895653,
    "log_scale_mse": 0.0021766878994733847,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 3.0389002920128405,
+   "seconds": 5.335283208987676,
    "warnings": [],
    "output_digest": "sha256:d62928f678d3fd69c503457c5d224f5a46cda6cefabcb228f14c25d718167ce5",
    "status": "ok"
@@ -62532,7 +62532,7 @@
    "mean_function_mse": 0.017369775240944685,
    "log_scale_mse": 0.005969968664483362,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 21.405775040999288,
+   "seconds": 31.7760058749991,
    "warnings": [
     "optimal mstop 50 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk."
    ],
@@ -64477,7 +64477,7 @@
    "mean_function_mse": 0.06113224709096995,
    "log_scale_mse": 0.0130541682295164,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 0.07463908300269395,
+   "seconds": 0.13555066598928533,
    "warnings": [],
    "output_digest": "sha256:52c552cf3d91873cfc7799209eeecbb4f54e6925336364899e3438aada797464",
    "status": "ok"
@@ -64965,7 +64965,7 @@
    "mean_function_mse": 0.008374315703352035,
    "log_scale_mse": 0.006060900290020578,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 17.383926790993428,
+   "seconds": 25.058517333993223,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -66913,7 +66913,7 @@
    "mean_function_mse": 0.025654738678129965,
    "log_scale_mse": 0.03873473634625035,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 0.06823079200694337,
+   "seconds": 0.13654437501099892,
    "warnings": [],
    "output_digest": "sha256:d16679e79bcfbc3be88326e93f5ccd4a9bc75768fe27d8d6abc66114e908024f",
    "status": "ok"
@@ -67401,7 +67401,7 @@
    "mean_function_mse": 0.008184092427828067,
    "log_scale_mse": 0.007021242739981907,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 2.927544707985362,
+   "seconds": 5.143523083999753,
    "warnings": [],
    "output_digest": "sha256:542df012dc892b613732fa225f7b09b6b7b0bb33d01c6bb62615c65ef21bcc29",
    "status": "ok"
@@ -69344,7 +69344,7 @@
    "mean_function_mse": 0.014911159889847005,
    "log_scale_mse": 0.025927338406883146,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 0.07034845798625611,
+   "seconds": 0.12211879101232626,
    "warnings": [],
    "output_digest": "sha256:979cd545267b8ed83c390ce3c845713352108c0268cc3e43cf15d52f03a06ad7",
    "status": "ok"
@@ -69832,7 +69832,7 @@
    "mean_function_mse": 0.00833079361536886,
    "log_scale_mse": 0.013330272627987241,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 3.3118579169968143,
+   "seconds": 6.13389300002018,
    "warnings": [],
    "output_digest": "sha256:3e164071512d3ddba63d43b610db60da394e883cf2d6a54148715de70ed3c23e",
    "status": "ok"
@@ -70320,7 +70320,7 @@
    "mean_function_mse": 0.007910303897141084,
    "log_scale_mse": 0.013431428804875398,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 16.949791249993723,
+   "seconds": 27.249301208008546,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -71783,7 +71783,7 @@
    "mean_function_mse": 0.022317776147096395,
    "log_scale_mse": 0.030339014794337534,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 0.06608158300514333,
+   "seconds": 0.13363249998656102,
    "warnings": [],
    "output_digest": "sha256:f26c9568ddb6f9b8a3f4896083998016f4f2995173f03651ca5f68c0a8f224c7",
    "status": "ok"
@@ -72271,7 +72271,7 @@
    "mean_function_mse": 0.00497089132003036,
    "log_scale_mse": 0.004059901612939034,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 2.4913816250045784,
+   "seconds": 4.687707417004276,
    "warnings": [],
    "output_digest": "sha256:737e9c2f20d6cea2d2e85a040aa44da3aa5a7ce60f67235453bdbef7e668af7a",
    "status": "ok"
@@ -72759,7 +72759,7 @@
    "mean_function_mse": 0.006635467789497773,
    "log_scale_mse": 0.004100999624708619,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 13.910011041007238,
+   "seconds": 22.708491790981498,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 50 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk."
@@ -73735,7 +73735,7 @@
    "mean_function_mse": 0.17936891361682347,
    "log_scale_mse": 0.09048550847593555,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 0.06604816700564697,
+   "seconds": 0.1251931250153575,
    "warnings": [],
    "output_digest": "sha256:2cbed78d7ae690116e04feb5f7307895cdf3dd0d9906a8d1322a2d6bd41557d2",
    "status": "ok"
@@ -74223,7 +74223,7 @@
    "mean_function_mse": 0.19240122680735713,
    "log_scale_mse": 0.08915390034613131,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 3.261398625007132,
+   "seconds": 5.839187749981647,
    "warnings": [],
    "output_digest": "sha256:f9ac64da726b6f7e3f1c89388399f934df5d409fb00fa1a895116cdcf9d2f872",
    "status": "ok"
@@ -74711,7 +74711,7 @@
    "mean_function_mse": 0.011428061611652815,
    "log_scale_mse": 0.006210838065794704,
    "oracle_log_score": 1.0355229367920515,
-   "seconds": 18.64930537500186,
+   "seconds": 28.051817125000525,
    "warnings": [
     "optimal mstop 157 is within 5% of the search cap 162; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -76661,7 +76661,7 @@
    "mean_function_mse": 0.180112285537722,
    "log_scale_mse": 0.0667292005943211,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 2.925040500005707,
+   "seconds": 5.192983209009981,
    "warnings": [],
    "output_digest": "sha256:e0f81bd7d7258eb3ba08b059a1efdf567841d9889f0c75052eae4ade48f0e65d",
    "status": "ok"
@@ -77149,7 +77149,7 @@
    "mean_function_mse": 0.017369775240944685,
    "log_scale_mse": 0.005969968664483362,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 20.484681083995383,
+   "seconds": 30.261013124982128,
    "warnings": [
     "optimal mstop 50 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk."
    ],
@@ -79094,7 +79094,7 @@
    "mean_function_mse": 0.20815756009486713,
    "log_scale_mse": 0.084069724466702,
    "oracle_log_score": 1.028844478535549,
-   "seconds": 0.07303333299933001,
+   "seconds": 0.12581566700828262,
    "warnings": [],
    "output_digest": "sha256:114641e9717c053a6641d8b1557a27957ed979cdd4d63e4048d6e8414860260a",
    "status": "ok"
@@ -79582,7 +79582,7 @@
    "mean_function_mse": 0.008374315703352035,
    "log_scale_mse": 0.006060900290020578,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 17.084823749988573,
+   "seconds": 25.279132042021956,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -81530,7 +81530,7 @@
    "mean_function_mse": 0.1713923089470692,
    "log_scale_mse": 0.10791293719520058,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 0.06939345900900662,
+   "seconds": 0.12639933297759853,
    "warnings": [],
    "output_digest": "sha256:4e67ef044f17fe7acfeb646323464a083cfa3e441398914679ecda31e5df87e8",
    "status": "ok"
@@ -82018,7 +82018,7 @@
    "mean_function_mse": 0.16853241540237138,
    "log_scale_mse": 0.09474914139255387,
    "oracle_log_score": 1.0195501016087787,
-   "seconds": 3.0489943329885136,
+   "seconds": 5.135119874990778,
    "warnings": [],
    "output_digest": "sha256:9077f5f09260ba6539b7ec0076a2d0ea175b5ea119c4383f10317c8b00de9d76",
    "status": "ok"
@@ -83961,7 +83961,7 @@
    "mean_function_mse": 0.17327738707432866,
    "log_scale_mse": 0.10822274227994975,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 0.07007408302160911,
+   "seconds": 0.1223905420047231,
    "warnings": [],
    "output_digest": "sha256:51d9fd88e6f00df77aa1de9fd1c9edbfc86534ad7382603765d2e085707bc5c6",
    "status": "ok"
@@ -84449,7 +84449,7 @@
    "mean_function_mse": 0.162721194738648,
    "log_scale_mse": 0.102063436643243,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 3.186436957999831,
+   "seconds": 5.386057083000196,
    "warnings": [],
    "output_digest": "sha256:252aaba4f059e15bce10c81fc7b213b8af512bb9950f52554172f433e5627c18",
    "status": "ok"
@@ -84937,7 +84937,7 @@
    "mean_function_mse": 0.007910303897141084,
    "log_scale_mse": 0.013431428804875398,
    "oracle_log_score": 1.015079868284042,
-   "seconds": 17.960718666989123,
+   "seconds": 28.353780915989773,
    "warnings": [
     "optimal mstop 47 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
@@ -86400,7 +86400,7 @@
    "mean_function_mse": 0.1790745613341639,
    "log_scale_mse": 0.11557246900492403,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 0.07207224998273887,
+   "seconds": 0.1273765419900883,
    "warnings": [],
    "output_digest": "sha256:f259d46671090a24691ba1ed162f6d0eaf1baaac7e6a07f873f375af91736c2a",
    "status": "ok"
@@ -86888,7 +86888,7 @@
    "mean_function_mse": 0.1770483795700722,
    "log_scale_mse": 0.10384713438877705,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 2.7878485829860438,
+   "seconds": 4.818867082998622,
    "warnings": [],
    "output_digest": "sha256:4cea4355770fc728d5d5b647bb147511e915e2543e29c7c65a1363a07fbe30e0",
    "status": "ok"
@@ -87376,7 +87376,7 @@
    "mean_function_mse": 0.006635467789497773,
    "log_scale_mse": 0.004100999624708619,
    "oracle_log_score": 1.0103045864448572,
-   "seconds": 14.605543624988059,
+   "seconds": 23.409792124992236,
    "warnings": [
     "optimal mstop 48 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk.",
     "optimal mstop 50 is within 5% of the search cap 50; the search range was exhausted \u2014 consider increasing mstop and re-running cvrisk."
@@ -87869,5 +87869,36 @@
    "output_digest": "sha256:ff56dafe275f5792b138e985101ed889375337f9e6ac3ccb1c189b5c4ad3f9c2",
    "status": "ok"
   }
- ]
+ ],
+ "refresh": {
+  "libraries": [
+   "mboostrs",
+   "mboostrs + REML refit",
+   "mboostrs autospec pairs + REML refit"
+  ],
+  "source_sha256": "799248795538396ee717aaef868e17a15c5b0039bc71c40c5709f4bdf485ec3e",
+  "created_at": "2026-11-30T18:44:34+00:00",
+  "commit": "2aac58364c3bfed21e5841349dd524a3047157d6",
+  "working_tree": {
+   "dirty": false,
+   "status_digest": null,
+   "commit_source": "working directory"
+  },
+  "versions": {
+   "mboostrs": "0.2.12",
+   "numpy": "2.4.6",
+   "rpy2": "3.6.9",
+   "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+   "R": "4.5.1",
+   "mboost": "2.9.11",
+   "scipy": "1.16.3",
+   "pandas": "2.3.3",
+   "ngboost": null,
+   "mssm": null,
+   "scikit-learn": "1.9.1",
+   "catboost": "1.2.10",
+   "lightgbm": "4.7.0"
+  },
+  "retained": "rows of the other libraries, with the original provenance above"
+ }
 }
