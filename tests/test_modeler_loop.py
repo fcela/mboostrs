@@ -323,3 +323,16 @@ def test_a_distributional_proposal_searches_the_location_and_rechecks_the_scale(
     assert result.formula == {"mu": f"y ~ {result.spec}", "sigma": "y ~ 1"}
     assert type(result.model).__name__ == "LSSModel"
     assert result.to_dict()["parameters"] == {"sigma": "1"}
+
+
+def test_the_search_fits_with_the_step_rule_autospec_measured():
+    # autospec tunes this count response with the line search at nu=0.3; a
+    # fixed step of that size overflows the Poisson risk within a few steps.
+    from benches import bench_agent_search as search
+
+    scenario = search.SCENARIOS["exposure"]
+    frame, _, _ = scenario.build(np.random.default_rng(search.TRAIN_SEED), scenario.n,
+                                 np.random.default_rng(search.TRAIN_SEED + 1000))
+    result = modeler_loop(frame, budget=search.BUDGET, max_rounds=2)
+    assert type(result.family).__name__ == "Poisson"
+    assert _steps(result, "final")[0]["step_rule"] == "line_search"

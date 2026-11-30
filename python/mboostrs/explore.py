@@ -2279,7 +2279,7 @@ def _term_report_plan_for(formula, data, response, family, *, folds, mstop,
 def term_report(formula, data, response=None, family=None, folds=5, mstop=500,
                 nu=0.1, seed=0, shapes=True, df=4.0, weights=None,
                 score="family", na_action="error", fit_budget=None,
-                extrapolation="warn"):
+                extrapolation="warn", step="fixed"):
     """Refit a specification without each term, and each term in other shapes.
 
     The comparison uses shared folds for all candidate specifications.
@@ -2324,6 +2324,10 @@ def term_report(formula, data, response=None, family=None, folds=5, mstop=500,
     in `cv_risk`: ``"warn"`` (default) reports the fold rows outside their
     training range in one warning, ``"clip"`` holds the spline flat at the
     range edge, ``"error"`` refuses, and ``"allow"`` predicts silently.
+
+    ``step`` is the boosting step rule of every fit (``"fixed"`` or
+    ``"line_search"``), as in `cv_risk`; score a specification with the rule
+    it will be fitted with.
     """
     fit_budget = check_int_at_least("fit_budget", fit_budget, 1, allow_none=True)
     setup, plan, needed = _term_report_plan_for(
@@ -2336,7 +2340,7 @@ def term_report(formula, data, response=None, family=None, folds=5, mstop=500,
         remedy="use fewer folds, a fixed mstop, or shapes=False")
 
     scoring = {"weights": weights, "score": score, "na_action": na_action,
-               "extrapolation": extrapolation}
+               "extrapolation": extrapolation, "step": step}
     fits_spent = 0
     outcomes = []
     for candidate in plan:

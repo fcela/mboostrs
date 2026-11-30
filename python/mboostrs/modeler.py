@@ -948,6 +948,9 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
 
     family, mstop = rec.family, int(rec.mstop)
     nu = rec.control.nu if rec.control is not None else 0.1
+    # The step rule autospec measured travels with its nu: a Poisson count
+    # tuned with the line search can overflow under a fixed step of that size.
+    step = getattr(rec.control, "step", "fixed") if rec.control is not None else "fixed"
     # A distributional proposal gives each parameter its own formula. The
     # search edits the location's (the first parameter's) and holds the
     # others fixed until the scale check after the last round.
@@ -976,7 +979,8 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
     active_workflow = _CURRENT.get()
     action_session = open_search(
         data, response, family=family, score="family", folds=folds, seed=seed,
-        groups=groups, nu=nu, mstop=mstop, locks=base_locks, parameters=parameters,
+        groups=groups, nu=nu, step=step, mstop=mstop, locks=base_locks,
+        parameters=parameters,
         budget=None if active_workflow is None else active_workflow.budget)
     action_session.run("set_spec", rhs=spec)
     from mboostrs.build import build_info
@@ -1169,7 +1173,8 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
         tuning, tuned_for = tune()
     t.log("final", spec=spec, mstop=tuning.mstop, sentence=tuning.sentence,
           fits=fits, stop_reason=stop_reason, search_id=search_id,
-          nu=nu, seed=seed, **({} if parameters is None else {"parameters": parameters}))
+          nu=nu, step_rule=step, seed=seed,
+          **({} if parameters is None else {"parameters": parameters}))
 
     causal_result = None
     trap_report = None

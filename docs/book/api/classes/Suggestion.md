@@ -27,7 +27,7 @@ say — without any model of it being fitted. A detected signal says there is
 something there; it does not say which learner will capture it, and the
 wrong learner can make the fit worse than leaving it out.
 
-Source: [`python/mboostrs/explore.py` lines 2632-2665](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2632-L2665)
+Source: [`python/mboostrs/explore.py` lines 2636-2669](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2636-L2669)
 
 ## Members
 
@@ -46,4 +46,4 @@ Suggestion.to_dict(*, include_arrays=False)
 
 A JSON-safe record of the change and the evidence for it.
 
-Source: [`python/mboostrs/explore.py` lines 2663-2665](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2663-L2665)
+Source: [`python/mboostrs/explore.py` lines 2667-2669](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2667-L2669)

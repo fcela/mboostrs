@@ -163,7 +163,7 @@ class SearchSession:
                  seed=0, weights=None, groups=(), budget=None,
                  na_action="error", unseen_levels="average", score_parameter=None,
                  nu=0.1, mstop=100, locks=(), causal=None, forbidden_pairs=(),
-                 mandatory_terms=(), heredity="none", parameters=None):
+                 mandatory_terms=(), heredity="none", parameters=None, step="fixed"):
         if response not in column_names(data):
             raise ValueError(f"response {response!r} is absent from the training data")
         if budget is not None and not isinstance(budget, CostBudget):
@@ -212,6 +212,10 @@ class SearchSession:
         self.locks = locks
         self._opening_locks = locks
         self.nu = float(nu)
+        if step not in ("fixed", "line_search"):
+            raise ValueError(f"step must be 'fixed' or 'line_search', not {step!r}")
+        #: The boosting step rule of every fit and score, like `nu`.
+        self.step = step
         from mboostrs._validate import check_int_at_least
 
         self.mstop = check_int_at_least("mstop", mstop, 1)
@@ -276,6 +280,8 @@ class SearchSession:
             opening["constraints"] = self.constraints
         if self.parameters is not None:
             opening["parameters"] = self.parameters
+        if self.step != "fixed":
+            opening["step"] = self.step
         self._state_id = self._hash(opening)
 
     @staticmethod
@@ -508,7 +514,8 @@ class SearchSession:
         from mboostrs.selection import gam_refit
 
         model = gamboost(f"{quote_response(self.response)} ~ {self.spec}", self._data, family=self.family,
-                         control=boost_control(self.mstop, self.nu), weights=self.weights,
+                         control=boost_control(self.mstop, self.nu, step=self.step),
+                         weights=self.weights,
                          na_action=self.na_action)
         try:
             refit = gam_refit(model, unsupported="hold")
@@ -652,7 +659,7 @@ class SearchSession:
         from mboostrs.declarations import _Spec
 
         return _Spec(formula=f"{quote_response(self.response)} ~ {self.spec}", family=self.family,
-                     control=boost_control(self.mstop, nu=self.nu),
+                     control=boost_control(self.mstop, nu=self.nu, step=self.step),
                      response=self.response, groups=tuple(self.groups),
                      locks=tuple(self.locks),
                      treatment=() if self.causal is None else (self.causal.treatment,))
@@ -732,7 +739,7 @@ class SearchSession:
             "constraints": self.constraints,
             "causal": None if self.causal is None else asdict(self.causal),
             "input_weights": self.weights,
-            "nu": self.nu, "mstop": self.mstop,
+            "nu": self.nu, "step": self.step, "mstop": self.mstop,
             "initial_mstop": self._opening_mstop, "spec": self.spec,
             "initial_parameters": self._opening_parameters,
             "parameters": self.parameters,
@@ -830,6 +837,7 @@ class SearchSession:
             forbidden_pairs=[tuple(pair) for pair in rule["forbidden_pairs"]],
             mandatory_terms=tuple(rule["mandatory_terms"]),
             parameters=record.get("initial_parameters"),
+            step=record.get("step", "fixed"),
         )
         if session.fold_id != record["fold_id"]:
             raise ValueError("restored fold design differs after validation")
@@ -1110,7 +1118,7 @@ class SearchSession:
                            interactions=options.get("interactions", "report"),
                            residual_tree=options.get("residual_tree", False),
                            joint_tree=options.get("joint_tree", True),
-                           nu=options.get("nu", self.nu), step=options.get("step", "fixed"),
+                           nu=options.get("nu", self.nu), step=options.get("step", self.step),
                            heredity=self.heredity,
                            forbid=[tuple(sorted(pair)) for pair in self.forbidden_pairs],
                            mandatory=self.mandatory_terms)
@@ -1463,7 +1471,8 @@ class SearchSession:
                 mstop=options.get("mstop", self.mstop), nu=self.nu, seed=self.seed,
                 weights=self.weights, score=self.score,
                 score_parameter=self.score_parameter, na_action=self.na_action,
-                unseen_levels=self.unseen_levels, include_evaluations=True)
+                unseen_levels=self.unseen_levels, include_evaluations=True,
+                step=self.step)
             if self.parameters is not None:
                 # A row that keeps the fixed parameters is reported, and
                 # adopted, as its location right-hand side.
@@ -1538,6 +1547,7 @@ class SearchSession:
                 evaluation = cv_risk(
                     self.spec, self._data, self.response, family=self.family,
                     folds=self.folds, mstop=self.mstop, nu=self.nu, seed=self.seed,
+                    step=self.step,
                     weights=self.weights, score="mse", na_action=self.na_action,
                     unseen_levels=self.unseen_levels, return_result=True,
                     retain_arrays=False,
@@ -1564,6 +1574,7 @@ class SearchSession:
             fit_options = dict(options.get("fit_options") or {})
             if "weights" in fit_options or "nu" in fit_options:
                 raise ValueError("weights and nu belong to the session, not fit_options")
+            fit_options.setdefault("step", self.step)
             evaluated = cv_risk(
                 self._scored(self.spec), self._data, self.response, family=self.family,
                 folds=self.folds, mstop=options.get("mstop", self.mstop),
@@ -1639,7 +1650,7 @@ class SearchSession:
                                  response=None if self.parameters is None else self.response,
                                  family=self.family, folds=self.folds,
                                  mstop=options.get("mstop", self.mstop), nu=self.nu,
-                                 seed=self.seed, score=self.score,
+                                 step=self.step, seed=self.seed, score=self.score,
                                  na_action=self.na_action,
                                  shapes=options.get("shapes", False))
             if self.parameters is not None:
@@ -1660,6 +1671,7 @@ class SearchSession:
             fit_options = dict(options.get("fit_options") or {})
             if "weights" in fit_options or "nu" in fit_options:
                 raise ValueError("weights and nu belong to the session, not fit_options")
+            fit_options.setdefault("step", self.step)
             tuning = tune_mstop(self._formula(self.spec), self._data,
                                 self.family, folds=self.folds, seed=self.seed,
                                 start=options.get("start", self.mstop), nu=self.nu,
@@ -1680,7 +1692,7 @@ class SearchSession:
             fit_options = dict(options.get("fit_options") or {})
             if "weights" in fit_options or "nu" in fit_options:
                 raise ValueError("weights and nu belong to the session, not fit_options")
-            step = fit_options.pop("step", "fixed")
+            step = fit_options.pop("step", self.step)
             if self.parameters is not None:
                 from mboostrs.gamlss import gamboostLSS
 
