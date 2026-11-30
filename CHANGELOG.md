@@ -32,9 +32,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   study). Each round now tunes the incumbent's step count first.
 - **`modeler_loop` searches a distributional proposal.** When `autospec`
   proposed `GaussianLSS` or another distributional family, the loop stopped
-  with `KeyError: 0`. It now edits the location (`mu`) formula and holds the
-  other parameters' formulas fixed; after the last round it scores the scale
-  model against a constant scale and keeps it only if it is better by two
+  with `KeyError: 0`. It now edits the location (`mu`) formula with the other
+  parameters constant; after the last round it fits the proposed scale model
+  with the searched mean and adopts it if it beats the constant scale by two
   paired standard errors. `ModelerResult` gains `parameters`, `response` and
   `formula`. A proposal with one formula for a distributional family (as
   `autospec` gives `GammaLSS`) holds that right-hand side for every other
