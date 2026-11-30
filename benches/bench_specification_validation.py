@@ -23,7 +23,7 @@ from benches.study_evidence import data_digest, evidence_document, write_evidenc
 SCENARIOS = ("linear_additive", "correlated", "pure_interaction", "small_n")
 
 
-def run(scenario_name, repeat, budget, rounds):
+def run(scenario_name, repeat, budget, rounds, family=None):
     scenario = search.SCENARIOS[scenario_name]
     seed = 31000 + repeat * 101
     n = min(scenario.n, 400)
@@ -36,7 +36,7 @@ def run(scenario_name, repeat, budget, rounds):
     started = time.perf_counter()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        result = search.agent_loop(training, return_result=True)
+        result = search.agent_loop(training, return_result=True, family=family)
         spec, family, mstop, groups, transcript = (
             result.spec, result.family, result.mstop, result.groups, result.transcript)
         initial = transcript.steps[0]
@@ -90,6 +90,8 @@ def main():
     parser.add_argument("--budget", type=int, default=80)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--scenarios", nargs="+", default=list(SCENARIOS), choices=SCENARIOS)
+    parser.add_argument("--family", choices=("gaussian", "autospec"), default="gaussian",
+                        help="gaussian fixes the response family; autospec lets autospec choose it")
     parser.add_argument("--out", default="docs/book/cases/bench_specification_validation.json")
     args = parser.parse_args()
     if args.repeats < 2:
@@ -102,14 +104,17 @@ def main():
         "acceptance": "existing agent_loop: improvement beyond two fold SEs, else removal within two SEs",
         "baseline": "the starting autospec formula at its own tuned mstop",
         "test_access": "only after all specification and stopping choices",
+        "family": ("Gaussian, declared: every process has a Gaussian response"
+                   if args.family == "gaussian" else "chosen by autospec"),
         "warmup": "none; timings include first-use costs and are descriptive",
     }
     doc = evidence_document(protocol, args.repeats,
                             [__file__, search.__file__, "benches/study_evidence.py"])
+    family = mb.Gaussian() if args.family == "gaussian" else None
     for name in args.scenarios:
         for repeat in range(args.repeats):
             try:
-                row = run(name, repeat, args.budget, args.rounds)
+                row = run(name, repeat, args.budget, args.rounds, family)
                 row["status"] = "ok"
                 print(name, repeat, f"delta={row['mse_change']:+.4f}",
                       f"terms={row['initial_terms']}->{row['final_terms']}", flush=True)
@@ -119,6 +124,21 @@ def main():
                 print(name, repeat, row["error"], flush=True)
             doc["results"].append(row)
             write_evidence(doc, args.out)
+    if args.family == "gaussian":
+        # The same draws with autospec choosing the family, to count the draws
+        # on which it proposes a model that the search cannot take.
+        doc["autospec_family_runs"] = []
+        for name in args.scenarios:
+            for repeat in range(args.repeats):
+                try:
+                    row = run(name, repeat, args.budget, args.rounds, None)
+                    entry = {"scenario": name, "repeat": repeat, "status": "ok",
+                             "family": row["family"], "mse_change": row["mse_change"]}
+                except Exception as exc:
+                    entry = {"scenario": name, "repeat": repeat, "status": "failed",
+                             "error": f"{type(exc).__name__}: {exc}"}
+                doc["autospec_family_runs"].append(entry)
+                write_evidence(doc, args.out)
 
 
 if __name__ == "__main__":

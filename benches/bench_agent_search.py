@@ -337,9 +337,9 @@ def _folds(frame, groups):
     return 5
 
 
-def agent_loop(frame, response="y", transcript=None, *, return_result=False):
+def agent_loop(frame, response="y", transcript=None, *, return_result=False, family=None):
     """The documented search, now the library's :func:`mboostrs.modeler_loop`."""
-    result = mb.modeler_loop(frame, response, transcript=transcript,
+    result = mb.modeler_loop(frame, response, transcript=transcript, family=family,
                              budget=BUDGET, max_rounds=MAX_ROUNDS)
     if return_result:
         return result
