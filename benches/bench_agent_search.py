@@ -377,6 +377,22 @@ def _mentions(name, learners):
     return any(pattern.search(learner) for learner in learners)
 
 
+#: A distributional family whose other parameters the search left constant is
+#: the single-parameter model it extends: a constant scale is what that model
+#: assumes (a Gamma shape or negative-binomial size is still estimated).
+CONSTANT_SCALE = {"GaussianLSS": "Gaussian", "GammaLSS": "GammaReg",
+                  "NBinomialLSS": "NBinomial", "PoissonLSS": "Poisson"}
+
+
+def _family_read(family, parameters):
+    """The family a grader compares, reading a constant-scale LSS fit as its
+    single-parameter counterpart."""
+    name = type(family).__name__
+    if parameters and all(part == "1" for part in parameters.values()):
+        return CONSTANT_SCALE.get(name, name)
+    return name
+
+
 def run(name):
     scenario = SCENARIOS[name]
     frame, _, _ = scenario.build(np.random.default_rng(TRAIN_SEED), scenario.n,
@@ -424,7 +440,8 @@ def run(name):
         "final": spec,
         "parameters": result.parameters,
         "family": type(family).__name__,
-        "family_ok": type(family).__name__ in (scenario.family, *scenario.also_ok),
+        "family_ok": _family_read(family, result.parameters) in (scenario.family,
+                                                                 *scenario.also_ok),
         "mstop": int(mstop),
         "signal": list(scenario.signal),
         "signal_found": sorted(v for v in scenario.signal if v in present),
