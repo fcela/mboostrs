@@ -962,6 +962,11 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
                       if name in rec.formula else "1" for name in others}
     else:
         spec = partition_tilde(rec.formula)[2].strip()
+        if len(getattr(family, "param_names", ())) > 1:
+            # One formula for a distributional family gives every parameter
+            # the same right-hand side, as a single-formula gamboostLSS does.
+            location, *others = tuple(family.param_names)
+            parameters = {name: spec for name in others}
     if base_locks:
         absent = [c for c in base_locks if c not in _columns_of(spec)]
         if absent:

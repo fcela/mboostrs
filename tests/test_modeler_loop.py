@@ -336,3 +336,19 @@ def test_the_search_fits_with_the_step_rule_autospec_measured():
     result = modeler_loop(frame, budget=search.BUDGET, max_rounds=2)
     assert type(result.family).__name__ == "Poisson"
     assert _steps(result, "final")[0]["step_rule"] == "line_search"
+
+
+def test_a_shared_distributional_formula_gives_each_parameter_its_right_hand_side():
+    # autospec proposes GammaLSS with one formula, which gamboostLSS reads as
+    # the same right-hand side for every parameter.
+    from benches import bench_agent_search as search
+
+    scenario = search.SCENARIOS["gamma"]
+    frame, _, _ = scenario.build(np.random.default_rng(search.TRAIN_SEED), scenario.n,
+                                 np.random.default_rng(search.TRAIN_SEED + 1000))
+    result = modeler_loop(frame, budget=search.BUDGET, max_rounds=2)
+    proposal = _steps(result, "autospec")[0]
+    assert proposal["family"] == "GammaLSS" and isinstance(proposal["formula"], str)
+    check = _steps(result, "scale-check")[0]
+    assert check["parameters"]["sigma"] == proposal["formula"].split("~", 1)[1].strip()
+    assert type(result.model).__name__ == "LSSModel"
