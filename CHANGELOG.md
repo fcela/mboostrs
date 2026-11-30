@@ -33,7 +33,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   likewise kept the terms beside it from ever being selected. Term reports and
   comparisons now tune each candidate's step count inside every fold
   (`mstop="cv"`), and each round tunes and fits the incumbent. A search costs
-  more fits: about 345 instead of about 60 for one round on a 90-row frame.
+  more fits: 345 instead of 69 for one round on a 90-row frame.
 - **Group codes stored as whole numbers are read as groups again.** Codes 0
   to 39 that fill their range were read as a count, before the response was
   consulted, so `classify_columns` and `autospec` fitted them with a smooth or
