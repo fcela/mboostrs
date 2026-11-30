@@ -38,6 +38,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   paired standard errors. `ModelerResult` gains `parameters`, `response` and
   `formula`. `open_search(..., parameters={"sigma": ...})` gives a search
   session the same mode, and a `compare` candidate may name every parameter.
+- **`modeler_loop` fits with the step rule `autospec` measured.** `autospec`
+  reports a step rule with its `nu`, the line search for a count response
+  whose values run high, but the search fitted every candidate with the fixed
+  step; on the exposure scenario of the agent-search benchmark the Poisson
+  risk overflowed at `nu=0.3`. `open_search` takes `step=` and passes it to
+  every fit, comparison, term report and tuning, and `term_report` takes
+  `step=` as `cv_risk` does.
 
 ## [0.2.12] - 2026-11-30
 
