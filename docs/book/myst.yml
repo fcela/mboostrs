@@ -17,7 +17,7 @@ version: 1
 project:
   id: mboostrs-book
   title: "mboostrs — component-wise gradient boosting in Rust"
-  subtitle: "Version 0.2.11"
+  subtitle: "Version 0.2.12"
   description: >-
     Three-layer documentation for mboostrs: usage tutorials, a methodological
     review, and implementation details.
@@ -283,5 +283,5 @@ site:
   template: ./book-theme
   options:
     url: https://fcela.github.io/mboostrs
-    logo_text: "mboostrs 0.2.11"
+    logo_text: "mboostrs 0.2.12"
     style: custom.css
