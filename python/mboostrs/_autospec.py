@@ -795,7 +795,7 @@ def hygiene_findings(data, response: str, columns, groups=(), *,
     is the family's own coding and the zero-mass and few-valued findings
     are not raised: they would warn about a model that fits.
     """
-    from mboostrs.terms import count_like, label_evidence
+    from mboostrs.terms import count_like, count_reading, label_evidence
 
     findings: list[HygieneFinding] = []
     n_rows = max((len(column.values) for column in columns), default=0)
@@ -889,7 +889,8 @@ def hygiene_findings(data, response: str, columns, groups=(), *,
         labelled = False
         if (column.name != response and column.kind == "numeric"
                 and response_values is not None
-                and count_like(column, len(np.unique(present))) is None):
+                and count_reading(column, len(np.unique(present)),
+                                  response_values) is None):
             evidence = label_evidence(column.name, values, response_values)
             labelled = evidence is not None and evidence.labels
             if evidence is not None and evidence.labels:

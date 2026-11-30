@@ -11,7 +11,7 @@ Transcript(steps: list = <factory>) -> None
 
 One recorded step per line of the search, in order.
 
-Source: [`python/mboostrs/modeler.py` lines 105-112](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L105-L112)
+Source: [`python/mboostrs/modeler.py` lines 109-116](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L109-L116)
 
 ## Members
 
@@ -30,4 +30,4 @@ Transcript.log(step, **details)
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/modeler.py` lines 111-112](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L111-L112)
+Source: [`python/mboostrs/modeler.py` lines 115-116](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/modeler.py#L115-L116)

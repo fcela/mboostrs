@@ -259,6 +259,28 @@ def _order_p_value(means, counts):
     return (at_least + 1) / (LABEL_ORDER_PERMUTATIONS + 1)
 
 
+def count_reading(column, levels, response_values=None):
+    """`count_like`, unless the response reads the values as labels.
+
+    Structure alone cannot tell a count from 0 to 39 apart from group codes 0
+    to 39: both are whole numbers that fill their range. The response can. A
+    count's effect changes smoothly from one value to the next, while codes
+    assigned to groups have effects that vary as much between adjacent codes
+    as between any two (`label_evidence`). With more than
+    `CATEGORICAL_MAX_LEVELS` values and the response given, a column that
+    `label_evidence` reads as labels is not a count. With fewer values the
+    response is not consulted, so a count such as children under five keeps
+    one effect that extends to a count the fit never saw (#313).
+    """
+    count = count_like(column, levels)
+    if count is None or response_values is None or levels <= CATEGORICAL_MAX_LEVELS:
+        return count
+    evidence = label_evidence(column.name, column.values, response_values)
+    if evidence is not None and evidence.labels:
+        return None
+    return count
+
+
 def label_evidence(name, values, response):
     """Read a whole-number column against the response; see `LabelEvidence`.
 
@@ -574,8 +596,9 @@ def _classify_one(column, df, smooth, response_values=None) -> ColumnKind:
 
     # A whole-number column that reads as a count is a measurement, not a set
     # of labels: its effect has to extend to a count the fit never saw, and
-    # `brandom` has no coefficient for one (#313).
-    count = count_like(column, levels)
+    # `brandom` has no coefficient for one (#313). Group codes that fill
+    # their range look the same; the response tells them apart.
+    count = count_reading(column, levels, response_values)
     if count is not None:
         low, high = count
         smooth_df = min(df, levels - 1)

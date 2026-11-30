@@ -7,11 +7,15 @@ specification (:func:`~mboostrs.autospec`), report what each term earns
 (:func:`~mboostrs.suggest_specifications`), and let paired fold evidence
 decide adoption (:func:`~mboostrs.compare_specifications`, two paired
 standard errors; a removal the folds cannot distinguish from no change
-keeps the smaller specification). Each round starts by cross-validating the
-incumbent's step count (:func:`~mboostrs.tune_mstop`), so a term is scored at
-the step count of the formula it belongs to; the proposal's step count suits
-the proposal, and after an added interaction it can be so small that the
-other terms are never selected and their removal costs nothing.
+keeps the smaller specification). Term reports and comparisons tune each
+candidate's step count inside every fold (``mstop="cv"``), so each formula is
+scored at its own best step count. At one shared count, a formula whose terms
+need more steps than the incumbent's loses for that reason alone: after the
+proposal stops at one step, adding an interaction leaves every other term
+unselected and their removal costing nothing, and a deep tree that overfits
+within four steps keeps the terms beside it from ever being selected. Each
+round also tunes the incumbent (:func:`~mboostrs.tune_mstop`) and fits it, for
+the residual screen.
 
 A distributional proposal (``GaussianLSS`` and the other LSS families) gives
 each parameter its own formula. The search edits the location formula
@@ -1035,7 +1039,7 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
         tuning, tuned_for = tune()
         t.log("tune", round=round_index, spec=spec, mstop=mstop)
         fit = tuning.model
-        report = action_session.run("term_report", shapes=(round_index == 0)).value
+        report = action_session.run("term_report", shapes=(round_index == 0), mstop="cv").value
         fits += report.fits
         screened = action_session.run(
             "interaction_screen", groups=report.groups, seed=0).value
@@ -1123,7 +1127,7 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
             stop_reason = "no_permitted_candidates"
             break
         try:
-            compared = action_session.run("compare", candidates=enforced)
+            compared = action_session.run("compare", candidates=enforced, mstop="cv")
             rows = compared.value
         except (ValueError, RuntimeError) as exc:
             stop_reason = "comparison_failed"
@@ -1171,7 +1175,8 @@ def _modeler_loop(frame, response="y", *, family=None, transcript=None, judgment
         if tuned_for != (spec, parameters):
             tuning, tuned_for = tune()
         scaled = {location: spec, **proposed_scale}
-        compared = action_session.run("compare", candidates={"proposed scale": scaled})
+        compared = action_session.run("compare", candidates={"proposed scale": scaled},
+                                      mstop="cv")
         row = compared.value[1]
         fits += compared.value[-1]["cumulative fit count"]
         adopt_scale = row["change"] < -2 * row["change se"]

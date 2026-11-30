@@ -63,7 +63,7 @@ significant gap at all -- neither is typed as a jump even though the
 global `type_z` may be large. `n_above` counts the rows on the far
 side of the boundary.
 
-Source: [`python/mboostrs/terms.py` lines 980-1068](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L980-L1068)
+Source: [`python/mboostrs/terms.py` lines 1003-1091](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1003-L1091)
 
 ## Members
 
@@ -87,7 +87,7 @@ Under the null of no jump anywhere this fires on about 4.6% of
 screens; a screen that does not flag is a first-class result that
 finds no screened evidence for a jump in these columns.
 
-Source: [`python/mboostrs/terms.py` lines 1037-1044](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1037-L1044)
+Source: [`python/mboostrs/terms.py` lines 1060-1067](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1060-L1067)
 
 (discontinuityhit-typed_jump)=
 ## `DiscontinuityHit.typed_jump`
@@ -109,4 +109,4 @@ at all. Note the resolution limit: a smooth transition narrower
 than the small scale's span is indistinguishable from a jump (see
 the `type_ratio` discussion in `screen_discontinuities`).
 
-Source: [`python/mboostrs/terms.py` lines 1046-1061](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1046-L1061)
+Source: [`python/mboostrs/terms.py` lines 1069-1084](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/terms.py#L1069-L1084)
