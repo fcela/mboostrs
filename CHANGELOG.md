@@ -36,7 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other parameters' formulas fixed; after the last round it scores the scale
   model against a constant scale and keeps it only if it is better by two
   paired standard errors. `ModelerResult` gains `parameters`, `response` and
-  `formula`. `open_search(..., parameters={"sigma": ...})` gives a search
+  `formula`. A proposal with one formula for a distributional family (as
+  `autospec` gives `GammaLSS`) holds that right-hand side for every other
+  parameter, as a single-formula `gamboostLSS` call does.
+  `open_search(..., parameters={"sigma": ...})` gives a search
   session the same mode, and a `compare` candidate may name every parameter.
 - **`modeler_loop` fits with the step rule `autospec` measured.** `autospec`
   reports a step rule with its `nu`, the line search for a count response
