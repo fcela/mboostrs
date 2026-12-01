@@ -324,7 +324,7 @@ jobs:
           key: documentation
 
       - name: Cache scikit-learn datasets
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/scikit_learn_data
           key: sklearn-datasets-v1
