@@ -113,8 +113,17 @@ plot.mboostrs_gamboost <- function(x, which = NULL, n_points = 100, ...) {
 
   for (nm in names(pe)) {
     df <- pe[[nm]]
-    plot(df$x, df$effect, type = "l", lwd = 2, col = .MBOOSTRS_PRIMARY,
-         xlab = nm, ylab = "Effect", main = nm, ...)
+    if (!is.null(df$level)) {
+      # A group effect: one value per level, labelled by level. A line
+      # through the integer codes would read as a trend over the coding.
+      plot(seq_along(df$level), df$effect, type = "p", pch = 19, col = .MBOOSTRS_PRIMARY,
+           xaxt = "n", xlab = nm, ylab = "Effect", main = nm, ...)
+      axis(1, at = seq_along(df$level), labels = as.character(df$level),
+           las = if (nlevels(df$level) > 6) 2 else 1)
+    } else {
+      plot(df$x, df$effect, type = "l", lwd = 2, col = .MBOOSTRS_PRIMARY,
+           xlab = nm, ylab = "Effect", main = nm, ...)
+    }
     abline(h = 0, lty = 3, col = .MBOOSTRS_RULE)
   }
   mtext("Partial Effects", outer = TRUE, cex = 1.2)

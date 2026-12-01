@@ -40,3 +40,13 @@ call <- function(b, c) .Call("wrap__r_centered_group_effects", b, c, PACKAGE = "
 stopifnot(isTRUE(all.equal(call(c(1, 3, -2), c(.1, .2, .7)), c(1.7, 3.7, -1.3))))
 stopifnot(identical(call(c(1, 3), numeric()), c(1, 3)))
 stopifnot(inherits(tryCatch(call(c(1, 3), .1), error = identity), "error"))
+
+# A group effect carries the label behind each code: the factor's levels, or
+# the integer values themselves when the column was not a factor.
+labelled <- data.frame(g = factor(c("north", "south", "east")[g]), y = d$y)
+fit <- gamboost(y ~ brandom(g), labelled, control = boost_control(mstop = 40))
+pe <- partial_effects(fit)[[1]]
+stopifnot(identical(as.character(pe$level), levels(labelled$g)), identical(pe$x, 1:3))
+fit <- gamboost(y ~ brandom(g), d, control = boost_control(mstop = 40))
+stopifnot(identical(as.character(partial_effects(fit)[[1]]$level), c("1", "2", "3")))
+pdf(NULL); plot(fit); dev.off()

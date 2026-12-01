@@ -1057,7 +1057,12 @@ partial_effects.mboostrs_gamboost <- function(object, which = NULL, n_points = 1
         no_curve(nm, sp$ncol)
         next
       }
-      result[[nm]] <- data.frame(x = seq_len(sp$ncol), effect = effect)
+      # `x` is the group's code; `level` the label behind it, which a plot
+      # or a reader needs. A column that was not a factor was coded by its
+      # own integer values, so those are the labels.
+      labels <- if (length(sp$levels) == sp$ncol) sp$levels else as.character(seq_len(sp$ncol))
+      result[[nm]] <- data.frame(x = seq_len(sp$ncol), level = factor(labels, levels = labels),
+                                 effect = effect)
     }
   }
   result

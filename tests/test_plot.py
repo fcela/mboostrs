@@ -1,5 +1,6 @@
 """Tests for plotting functions."""
 import numpy as np
+import polars as pl
 import pytest
 from mboostrs.families import Gaussian
 from mboostrs.plot import (
@@ -186,6 +187,40 @@ class TestPlotPartialEffects:
         expected = contribution + model.residuals(type="working")
         np.testing.assert_allclose(points["y"].to_numpy(), expected)
         assert not np.allclose(points["y"].to_numpy(), contribution)
+
+    def test_factor_learner_is_drawn_by_level_label(self):
+        """A learner over a factor column is drawn against its level labels,
+        not against the integer codes `partial_effects` returns as x."""
+        pytest.importorskip("altair")
+        import json
+
+        from mboostrs.plot import _LevelEffect, _partial_effects_with_points
+
+        rng = np.random.default_rng(1)
+        n = 300
+        group = rng.choice(["north", "south", "east"], n)
+        x = rng.uniform(-1, 1, n)
+        shift = {"north": 1.0, "south": -1.0, "east": 0.0}
+        data = pl.DataFrame({
+            "y": np.sin(2 * x) + np.array([shift[v] for v in group]) + rng.normal(0, 0.3, n),
+            "x": x, "g": group,
+        }).with_columns(pl.col("g").cast(pl.Categorical))
+        for formula, per_level in (("y ~ bbs(x) + brandom(g)", True),
+                                   ("y ~ bbs(x) + bols(g)", True),
+                                   ("y ~ bbs(x) + brandom(g, by=x)", False)):
+            model = mboost.gamboost(formula, data=data)
+            name = [k for k in model.partial_effects() if k != "x"][0]
+            part = _partial_effects_with_points(
+                model, model.partial_effects(n_points=50), None, 50)[name]
+            assert isinstance(part, _LevelEffect)
+            assert sorted(part.levels) == ["east", "north", "south"]
+            assert part.per_level is per_level
+            _, effect = model.partial_effects(which=name)[name]
+            residual = np.asarray(model.residuals(type="working")).ravel()
+            np.testing.assert_allclose(part.points["y"].to_numpy(), effect + residual)
+            spec = json.dumps(plot_partial_effects(model, which=name).to_dict())
+            assert all(label in spec for label in ("east", "north", "south"))
+            assert '"level"' in spec
 
     def test_model_plot(self, gam_model):
         pytest.importorskip("altair")

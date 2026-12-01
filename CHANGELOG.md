@@ -23,6 +23,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The partial-effect plot draws a learner over a factor column (`brandom(g)`,
+  `bols(g)`, `brandom(g, by=x)`) against the factor's level labels, one effect
+  per level over the partial residuals. It drew a line through the integer
+  codes on a numeric axis. In R, `partial_effects()` adds a `level` column to
+  group effects (`x` stays the code) and `plot()` labels the levels.
+
 - **`modeler_loop` scores every candidate at its own step count.** The loop
   scored term removals and candidate formulas at the step count of
   `autospec`'s proposal and tuned it only at the end. When the proposal
