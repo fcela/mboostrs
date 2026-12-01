@@ -8,16 +8,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- **Book: where Kumo Tabular's held-out lead comes from.** A benchmark page
-  (`benchmarks/kumo_lead.ipynb`) and its runner (`benches/bench_kumo_lead.py`).
-  Kumo had the lowest test loss on 75 of the 95 real tables of the held-out
-  comparison. The page locates the lead (largest on low-noise tables, near
-  zero on noisy ones), rules out duplicated rows and Kumo's eight-estimator
-  ensemble as its source, compares a Gaussian process, shows that the lead holds
-  from 250 training rows to 4,000, and scores both on the planted generators:
-  `mb.fit` matches Kumo when the truth is additive and is far better on a step
-  interaction. The Kumo arm of the held-out study is recorded in
-  `docs/benchmarks/competitive_heldout/results_kumo.jsonl`.
+- **Book: Kumo Tabular compared with `mb.fit` and tree boosting.** A benchmark
+  page (`benchmarks/kumo_tabular.ipynb`) and the runner for its ablations
+  (`benches/bench_kumo_lead.py`). Kumo Tabular, a pretrained network that
+  predicts new rows from the training rows in one forward pass, has the lowest
+  test loss on 118 of 150 public tables, 43 of the 55 never used in mboostrs
+  development. The page locates where it wins (low-noise tables in which
+  several predictors act jointly), shows that rows repeated between training
+  and test, Kumo's eight-estimator average and a smooth Gaussian-process prior
+  do not explain it, that the margin holds from 250 training rows to 4,000, and
+  that `mb.fit` is as accurate when the true mean is additive and far more
+  accurate on a sharp interaction. Kumo's results on both table sets are in
+  `docs/benchmarks/competitive_heldout/results_kumo.jsonl` and
+  `docs/benchmarks/fresh_heldout/results_kumo.jsonl`.
 
 ### Changed
 
