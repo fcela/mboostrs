@@ -207,8 +207,7 @@ def survey():
     for tid in tables:
         seeds = [s for s in SEEDS if all((tid, s, a) in by for a in ("kumo", "mboostrs"))]
         train, test = split(tid, 5000)
-        key = lambda df: set(map(tuple, df.drop("y").cast(pl.Utf8).rows()))
-        seen = key(train)
+        seen = set(map(tuple, train.drop("y").cast(pl.Utf8).rows()))
         shared = float(np.mean([tuple(r) in seen for r in test.drop("y").cast(pl.Utf8).rows()]))
         y = pl.read_parquet(DATA / f"{tid}.parquet")["y"].to_numpy().astype(float)
         losses = {a: float(np.mean([by[(tid, s, a)]["loss"] for s in seeds]))
