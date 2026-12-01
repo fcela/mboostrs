@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import polars as pl
@@ -486,8 +487,55 @@ def _variable_name(model, learner_name):
     return spec.name
 
 
+class _LevelEffect(NamedTuple):
+    """The effect of a learner over one factor column, by level.
+
+    `levels` holds the level labels in the fit's coding order, restricted to
+    levels the training rows contain; `effects` has one row per training
+    observation (`level`, `effect`) and `points` its partial residual
+    (`level`, `y`). `per_level` says whether the effect is one value per
+    level, as for ``brandom(g)`` or ``bols(g)``; a learner whose effect also
+    varies within a level (``brandom(g, by=x)``) is drawn per observation.
+    """
+
+    levels: list
+    effects: pl.DataFrame
+    points: pl.DataFrame
+    per_level: bool
+
+
+def _factor_levels(model, learner_name):
+    """Level labels of the factor column a learner is built on, or None when
+    the learner's variable is numeric or not one stored column."""
+    from mboostrs.explain import _levels_of
+
+    try:
+        variable = _variable_name(model, learner_name)
+    except (ValueError, AttributeError, IndexError):
+        return None
+    if not isinstance(variable, str):
+        return None
+    return _levels_of(model, variable)
+
+
+def _level_effect(levels, codes, effect, residual):
+    """Decode a factor learner's integer codes into level labels."""
+    codes = np.asarray(codes, dtype=np.float64).ravel()
+    effect = np.asarray(effect, dtype=np.float64).ravel()
+    keep = np.isfinite(codes)
+    labels = np.asarray(levels, dtype=object)[codes[keep].astype(np.int64)]
+    present = [lev for i, lev in enumerate(levels) if np.any(codes[keep] == i)]
+    effects = pl.DataFrame({"level": labels.astype(str), "effect": effect[keep]})
+    spread = effects.group_by("level").agg(
+        (pl.col("effect").max() - pl.col("effect").min()).alias("range"))
+    per_level = bool((spread["range"] <= 1e-9 * (1.0 + np.abs(effect).max())).all())
+    points = pl.DataFrame({"level": labels.astype(str), "y": (effect + residual)[keep]})
+    return _LevelEffect([str(lev) for lev in present], effects, points, per_level)
+
+
 def _partial_effects_with_points(model, effects, which, n_points):
-    """Return (line_data, point_data, rug_data) for each learner.
+    """Return (line_data, point_data, rug_data) for each learner, or a
+    `_LevelEffect` for a learner over a factor column.
 
     Parameters
     ----------
@@ -521,6 +569,13 @@ def _partial_effects_with_points(model, effects, which, n_points):
 
     for name in effects:
         x_vals, y_vals = effects[name]
+        levels = _factor_levels(model, name)
+        if levels is not None:
+            # The effect's x values are the factor's integer codes; a line
+            # through them on a numeric axis reads as a trend over the codes.
+            tx, ty = train_effects[name]
+            result[name] = _level_effect(levels, tx, ty, working_residual)
+            continue
         sort_idx = np.argsort(x_vals)
         line_df = pl.DataFrame({
             "x": x_vals[sort_idx],
@@ -560,6 +615,58 @@ def effect_axis_title(model):
     family = getattr(model, "_family", None)
     scale = _EFFECT_SCALE.get(type(family).__name__)
     return f"Effect ({scale})" if scale else "Effect"
+
+
+def _build_level_chart(part, title, single=False, y_title="Effect"):
+    """Partial effect of a learner over a factor: one column per level, with
+    the level's effect as a dot (or each observation's effect when it varies
+    within the level) over the partial residuals, and the zero reference."""
+    w = WIDTH if single else 240
+    h = HEIGHT if single else 200
+    angle = -45 if len(part.levels) > 6 or max(map(len, part.levels), default=0) > 8 else 0
+    x = alt.X("level:N", sort=part.levels, title=title if single else "",
+              axis=alt.Axis(labelAngle=angle))
+    jitter = pl.Series("jitter", np.random.default_rng(0).uniform(-0.3, 0.3, part.points.height))
+    offset = alt.XOffset("jitter:Q", scale=alt.Scale(domain=[-0.5, 0.5]))
+    points = alt.Chart(part.points.with_columns(jitter)).mark_circle(
+        opacity=0.13, size=11, color="#8a6a8a"
+    ).encode(
+        x=x, xOffset=offset,
+        y=alt.Y("y:Q", title=y_title),
+        tooltip=[alt.Tooltip("level:N"), alt.Tooltip("y:Q", format=".4f")],
+    )
+    if part.per_level:
+        table = part.effects.group_by("level", maintain_order=True).agg(
+            pl.col("effect").first(), pl.len().alias("observations"))
+        effect = alt.Chart(table).mark_point(
+            filled=True, size=60, color="#4e79a7", opacity=1
+        ).encode(
+            x=x, y=alt.Y("effect:Q", title=y_title),
+            tooltip=[alt.Tooltip("level:N"), alt.Tooltip("effect:Q", format=".4f"),
+                     alt.Tooltip("observations:Q")],
+        )
+    else:
+        # Each observation's effect, at the same horizontal offset as its
+        # partial residual, so the spread within a level stays visible.
+        effect = alt.Chart(part.effects.with_columns(jitter)).mark_circle(
+            color="#4e79a7", size=9, opacity=0.5
+        ).encode(
+            x=x, xOffset=offset, y=alt.Y("effect:Q", title=y_title),
+            tooltip=[alt.Tooltip("level:N"), alt.Tooltip("effect:Q", format=".4f")],
+        )
+    c = alt.layer(points, effect, _zero_rule("y")).resolve_scale(y="shared").properties(
+        width=w, height=h)
+    if single:
+        return c.properties(title=f"Partial effect: {title}")
+    return c.properties(title=title)
+
+
+def _partial_chart(part, title, single=False, y_title="Effect"):
+    if isinstance(part, _LevelEffect):
+        return _build_level_chart(part, title, single=single, y_title=y_title)
+    line_df, point_df, rug_x = part
+    return _build_partial_chart(line_df, point_df, rug_x, title, single=single,
+                                y_title=y_title)
 
 
 def _build_partial_chart(line_df, point_df, rug_x, title, single=False, y_title="Effect"):
@@ -661,11 +768,8 @@ def plot_partial_effects(model, which=None, n_points=100):
     parts = _partial_effects_with_points(model, effects, which, n_points)
 
     if len(names) == 1:
-        line_df, point_df, rug_x = parts[names[0]]
-        return _build_partial_chart(
-            line_df, point_df, rug_x, names[0], single=True,
-            y_title=effect_axis_title(model),
-        )
+        return _partial_chart(parts[names[0]], names[0], single=True,
+                              y_title=effect_axis_title(model))
 
     n = len(names)
     ncols = min(3, n)
@@ -673,9 +777,7 @@ def plot_partial_effects(model, which=None, n_points=100):
 
     charts = []
     for name in names:
-        line_df, point_df, rug_x = parts[name]
-        charts.append(_build_partial_chart(line_df, point_df, rug_x, name,
-                                           y_title=effect_axis_title(model)))
+        charts.append(_partial_chart(parts[name], name, y_title=effect_axis_title(model)))
 
     rows_concat = []
     for r in range(nrows):
