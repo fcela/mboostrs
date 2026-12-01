@@ -644,7 +644,44 @@ def reference_climatology(prep):
     return Forecast(np.repeat(q[None, :], n, axis=0), np.full(n, prep.y.mean()), None, {})
 
 
+def kumo_tabular(prep):
+    """NVIDIA Kumo Tabular, a pretrained in-context model (`small`, revision
+    v1.0.1, CPU, one thread, 8 estimators; structured-data-models 0.2.1 in its
+    own environment). Nothing is fitted: the development rows and responses
+    are the context and the test rows the query. The model predicts the
+    quantiles at levels 0.001, ..., 0.999; the forecast is the 99 of them at
+    the scoring levels 0.01, ..., 0.99 and the mean of all 999."""
+    import sdm
+    import torch
+
+    torch.set_num_threads(1)
+    torch.set_num_interop_threads(1)
+    columns = prep.numeric + prep.categorical
+
+    def table(frame):
+        values = {c: frame[c].to_numpy(float) for c in prep.numeric}
+        values.update({c: frame[c].astype(str).to_numpy(object) for c in prep.categorical})
+        stypes = {c: "numerical" for c in prep.numeric} | {c: "categorical" for c in prep.categorical}
+        return sdm.TableTensor.from_pandas(pd.DataFrame(values, columns=columns), stypes=stypes,
+                                           device="cpu")
+
+    model = sdm.models.KumoTabular(task="regression", size="small", device="cpu")
+    target = sdm.TableTensor.from_pandas(pd.DataFrame({"target": prep.y}),
+                                         stypes={"target": "numerical"}, device="cpu")
+    with torch.inference_mode():
+        out = model(x_context=table(prep.dev), y_context=target, x_query=table(prep.test),
+                    num_estimators=8, estimator_batch_size=1,
+                    generator=torch.Generator(device="cpu").manual_seed(prep.seed))
+    q = out.numerical.cpu().numpy().reshape(len(prep.test), -1).astype(float)
+    if q.shape[1] != 999:
+        raise ValueError(f"expected 999 Kumo quantiles, got {q.shape[1]}")
+    # Column j holds level (j + 1) / 1000, so level k / 100 is column 10 k - 1.
+    scored = np.maximum.accumulate(q[:, 9::10], axis=1)
+    return Forecast(scored, q.mean(axis=1), None, {"num_estimators": 8})
+
+
 ARMS = {
+    "kumo.tabular": kumo_tabular,
     "mboostrs.fit": mboostrs_fit,
     "mboostrs.fit_lss_trees": mboostrs_fit_lss_trees,
     "mboostrs.GaussianLSS": mboostrs_gaussian_lss,
