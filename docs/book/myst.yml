@@ -197,6 +197,7 @@ project:
           children:
             - file: benchmarks/heldout_competition.ipynb
             - file: benchmarks/fresh_heldout.ipynb
+            - file: benchmarks/kumo_lead.ipynb
             - file: benchmarks/distributional_shootout.ipynb
             - file: benchmarks/competitive_shootout.ipynb
             - file: benchmarks/competitive_refresh.ipynb

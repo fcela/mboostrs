@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Book: where Kumo Tabular's held-out lead comes from.** A benchmark page
+  (`benchmarks/kumo_lead.ipynb`) and its runner (`benches/bench_kumo_lead.py`).
+  Kumo had the lowest test loss on 75 of the 95 real tables of the held-out
+  comparison. The page locates the lead (largest on low-noise tables, near
+  zero on noisy ones), rules out duplicated rows and Kumo's eight-estimator
+  ensemble as its source, compares a Gaussian process, shows that the lead holds
+  from 250 training rows to 4,000, and scores both on the planted generators:
+  `mb.fit` matches Kumo when the truth is additive and is far better on a step
+  interaction. The Kumo arm of the held-out study is recorded in
+  `docs/benchmarks/competitive_heldout/results_kumo.jsonl`.
+
 ### Changed
 
 - **Book: distributional comparison rewritten around a question.** The page
