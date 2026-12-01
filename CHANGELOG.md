@@ -21,6 +21,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   accurate on a sharp interaction. Kumo's results on both table sets are in
   `docs/benchmarks/competitive_heldout/results_kumo.jsonl` and
   `docs/benchmarks/fresh_heldout/results_kumo.jsonl`.
+- **Book: Kumo Tabular's predicted distributions.** The Kumo page gains a
+  section comparing whole predicted distributions (99 quantiles per test row,
+  scored by CRPS, interval coverage and calibration) with `mb.fit` and ten other
+  distributional methods on the 16 simulated settings and 35 OpenML-CTR23
+  tables of the distributional shootout. Kumo has the lowest CRPS on 34 of the
+  35 tables (0.62 of `mb.fit`'s on the geometric mean) and is within 0.6% of the
+  true distribution in every simulated setting with 5,000 training rows.
+  `distributional_shootout` gains a `kumo.tabular` method; Kumo's runs and
+  `mb.fit` and `mb.quantile_boost` rerun with 0.2.12 are recorded in
+  `docs/benchmarks/distributional_shootout/`.
 
 ### Changed
 
