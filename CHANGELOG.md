@@ -49,6 +49,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `mb.fit` and `autospec` no longer crash on a response of three or more class
+  labels. The family probe read the label codes as numbers, took them for a
+  count, and ran a mean probe whose Multinomial predictions have one column per
+  class (`ValueError: shape mismatch`). A class family follows from the labels,
+  so the probe now leaves it unmeasured, as it already did for a 0/1 response.
+
 - The partial-effect plot draws a learner over a factor column (`brandom(g)`,
   `bols(g)`, `brandom(g, by=x)`) against the factor's level labels, one effect
   per level over the partial residuals. It drew a line through the integer
