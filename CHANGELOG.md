@@ -34,6 +34,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Stale page artifacts no longer fail pull requests.** A benchmark artifact a
+  book page reads that is older than the code it measures is listed as a
+  warning by `docs/book/check_docs.py`, with the pages that read it. It fails
+  the check only with `--release`, which CI passes on `release/*` branches, so
+  a release still cannot ship such a page without a decision to rerun the
+  benchmark or keep it. Most changes to the core cannot move a given
+  benchmark's numbers, and requiring a rerun or a `Benchmark-Impact: none`
+  trailer on every one of them stopped unrelated pull requests.
+
 - **Book: distributional comparison rewritten around a question.** The page
   asks which of mboostrs, gamboostLSS, mssm and NGBoost gives the better
   predictive distribution when the mean and the spread both vary, and answers

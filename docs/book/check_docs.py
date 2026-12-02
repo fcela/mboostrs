@@ -20,10 +20,15 @@ is listed as a warning, whatever its policy class, until its benchmark is rerun
 and records a commit of this history. `--strict-artifacts` turns that warning
 into a failure.
 `artifact_policy.json` classifies every artifact. A stale `read_by_page`
-artifact (a page, notebook or release claim reads a number from it) is a
-failure. A stale `historical` artifact (a log of a past run that nothing reads)
-is a warning; `--strict-artifacts` turns those warnings into failures. An
-unclassified artifact, or a historical one that a notebook loads, is a failure.
+artifact (a page, notebook or release claim reads a number from it) is listed
+as a warning with the pages that read it; `--release`, which CI passes on
+`release/*` branches, turns it into a failure, so a release cannot ship a page
+whose numbers come from older code without a decision to rerun or keep it. Most
+changes to the core cannot move a given benchmark's numbers, so a pull request
+is not stopped by them. A stale `historical` artifact (a log of a past run that
+nothing reads) is a warning; `--strict-artifacts` turns those warnings into
+failures. An unclassified artifact, or a historical one that a notebook loads,
+is a failure.
 
 Stored notebook outputs are allowed. Validation reads source notebooks without
 rewriting their execution counts or saved results.
@@ -721,7 +726,13 @@ def main(argv: list[str] | None = None) -> int:
         "--strict-artifacts",
         action="store_true",
         help="also fail when a historical benchmark artifact is stale or records no "
-             "commit (stale read_by_page artifacts always fail)",
+             "commit",
+    )
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="fail when a benchmark artifact a page reads is older than the code it "
+             "measures (otherwise listed as a warning)",
     )
     arguments = parser.parse_args([] if argv is None else argv)
     errors: list[str] = []
@@ -942,10 +953,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         for line in stale_historical:
             print(f"- {line}", file=sys.stderr)
-    for line in stale_read:
-        errors.append(
-            f"benchmark artifact read by a page is not current (rerun its benchmark): {line}"
+    if stale_read and not arguments.release:
+        print(
+            "Benchmark artifacts read by pages that are older than the code they measure "
+            "(rerun before a release, or keep; --release makes them fail):",
+            file=sys.stderr,
         )
+        for line in stale_read:
+            print(f"- {line}", file=sys.stderr)
+    if arguments.release:
+        for line in stale_read:
+            errors.append(
+                f"benchmark artifact read by a page is not current (rerun its benchmark): {line}"
+            )
     if stale_historical and arguments.strict_artifacts:
         errors.append(
             f"{len(stale_historical)} historical benchmark artifact(s) are stale or record no "
