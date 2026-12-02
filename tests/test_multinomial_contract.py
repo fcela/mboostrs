@@ -105,3 +105,27 @@ def test_a_boundary_the_kronecker_smooth_would_ignore_is_refused(fitted):
     with pytest.raises(NotImplementedError, match="boundary_knots"):
         mb.gamboost("y ~ bbs(x, boundary.knots=c(-5, 5))", data=d,
                     family=mb.Multinomial(), control=mb.boost_control(10))
+
+
+def test_multinomial_fits_and_predicts_with_two_and_three_level_factors():
+    """A plain bols over a two-level factor stays a bols on its 0/1 code under
+    Multinomial (the Kronecker fit wraps bols, not the treatment-contrast buser
+    other families lower it to), and prediction on new rows encodes each factor
+    once: re-encoding the already-encoded codes read them as unseen levels."""
+    import numpy as np
+    import polars as pl
+
+    import mboostrs as mb
+
+    rng = np.random.default_rng(0)
+    n = 300
+    data = pl.DataFrame({
+        "y": rng.choice(["a", "b", "c"], n), "f2": rng.choice(["p", "q"], n),
+        "f3": rng.choice(["u", "v", "w"], n), "x": rng.normal(size=n),
+    }).with_columns(pl.col("y", "f2", "f3").cast(pl.Categorical))
+    model = mb.gamboost("y ~ bols(f2) + bols(f3) + bbs(x)", data=data,
+                        family=mb.Multinomial(3), control=mb.boost_control(50))
+    fresh = np.asarray(model.predict(data, type="response"))
+    assert fresh.shape == (n, 3)
+    np.testing.assert_allclose(fresh.sum(axis=1), 1.0, atol=1e-10)
+    np.testing.assert_allclose(fresh, np.asarray(model.predict(type="response")), atol=1e-10)

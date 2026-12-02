@@ -2080,6 +2080,7 @@ class GAMBoostModel(ModelAPIMixin):
         # The fit built each %X% design from the raw columns, ran the recipe,
         # then built the factor by= designs from the encoded columns;
         # prediction replays them in the same order.
+        raw_newdata = newdata
         clamp = _tensor_margin_clamp(self, newdata, extrapolation)
         newdata, buser_newdata = _replay_interactions(
             self, newdata, buser_newdata, stage="raw", unseen_levels=unseen_levels,
@@ -2107,7 +2108,12 @@ class GAMBoostModel(ModelAPIMixin):
         if type not in ("link", "response"):
             raise ValueError(f"type must be 'link' or 'response', got {type!r}")
         if newdata is not None and isinstance(self._family, Multinomial):
-            newdata = self._newdata_under_policy(newdata, extrapolation)
+            # The extrapolation policy reads the rows as the caller gave them:
+            # `newdata` is already encoded here, and encoding a factor column a
+            # second time reads its codes as unseen levels. Apply the policy to
+            # the raw rows, then encode them once.
+            newdata = _replay_transforms(
+                self, self._newdata_under_policy(raw_newdata, extrapolation), unseen_levels)
             if self._learner_store is not None and self._learners_spec is not None:
                 nr = self._family.n_classes - 1
                 # No by= handling here is intentional: Multinomial rejects by=
@@ -5328,7 +5334,8 @@ def gamboost(
     from mboostrs.interactions import expand_by_factors
 
     learners, _by_recipes, _by_display = expand_by_factors(
-        learners, data, _factor_columns
+        learners, data, _factor_columns,
+        keep_indicator_bols=isinstance(family, Multinomial),
     )
     if _by_recipes:
         _interactions = list(_interactions) + _by_recipes

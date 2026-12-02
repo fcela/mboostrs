@@ -54,6 +54,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   count, and ran a mean probe whose Multinomial predictions have one column per
   class (`ValueError: shape mismatch`). A class family follows from the labels,
   so the probe now leaves it unmeasured, as it already did for a 0/1 response.
+- A Multinomial model with a two-level factor predictor fits: a plain
+  `bols(f)` over it stays a `bols` on the factor's 0/1 code instead of being
+  lowered to a treatment-contrast `buser` design, which the Multinomial fit does
+  not wrap. And a Multinomial model with any factor predictor predicts on new
+  rows: the factor was encoded twice, and the second encoding read its codes as
+  unseen levels.
 
 - The partial-effect plot draws a learner over a factor column (`brandom(g)`,
   `bols(g)`, `brandom(g, by=x)`) against the factor's level labels, one effect
