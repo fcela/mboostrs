@@ -129,3 +129,30 @@ def test_multinomial_fits_and_predicts_with_two_and_three_level_factors():
     assert fresh.shape == (n, 3)
     np.testing.assert_allclose(fresh.sum(axis=1), 1.0, atol=1e-10)
     np.testing.assert_allclose(fresh, np.asarray(model.predict(type="response")), atol=1e-10)
+
+
+def test_an_unseen_label_of_a_two_level_factor_bols_follows_the_policy():
+    """`bols(f)` over a two-level factor reads its 0/1 code under Multinomial.
+    A label the fit never saw is predicted as the mean of the two level rows
+    under unseen_levels="average", as the reference level under "zero_effect",
+    and is refused by default, as a treatment-contrast factor is in other
+    families."""
+    import polars as pl
+
+    rng = np.random.default_rng(0)
+    n = 600
+    f = rng.choice(["p", "q"], n)
+    y = np.where(f == "p", rng.choice(CLASSES, n, p=[0.7, 0.2, 0.1]),
+                 rng.choice(CLASSES, n, p=[0.1, 0.2, 0.7]))
+    data = pl.DataFrame({"y": y, "f": f, "x": rng.normal(size=n)}).with_columns(
+        pl.col("y").cast(pl.Categorical))
+    model = mb.gamboost("y ~ bols(f) + bbs(x)", data=data, family=mb.Multinomial(3),
+                        control=mb.boost_control(100))
+    new = pl.DataFrame({"f": ["p", "q", "r"], "x": [0.1, 0.1, 0.1]})
+    average = np.asarray(model.predict(new, type="link", unseen_levels="average"))
+    assert not np.allclose(average[0], average[1])
+    np.testing.assert_allclose(average[2], (average[0] + average[1]) / 2, atol=1e-12)
+    zero = np.asarray(model.predict(new, type="link", unseen_levels="zero_effect"))
+    np.testing.assert_allclose(zero[2], zero[0], atol=1e-12)
+    with pytest.raises(ValueError, match="not present when the model was fitted"):
+        model.predict(new, type="link")
