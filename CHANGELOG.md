@@ -59,7 +59,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   lowered to a treatment-contrast `buser` design, which the Multinomial fit does
   not wrap. And a Multinomial model with any factor predictor predicts on new
   rows: the factor was encoded twice, and the second encoding read its codes as
-  unseen levels.
+  unseen levels. With these and the family probe fix, `mb.fit` runs on 6 of the
+  8 multiclass TabArena tasks. Two cases still fail: a level of a two-level
+  factor that the training rows never contain (the 0/1 code has no average
+  group to fall back on), and a factor with thousands of levels, which the Rust
+  core fits with a compact group learner that the Multinomial dispatch does not
+  handle.
 
 - The partial-effect plot draws a learner over a factor column (`brandom(g)`,
   `bols(g)`, `brandom(g, by=x)`) against the factor's level labels, one effect
