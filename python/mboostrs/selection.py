@@ -1458,7 +1458,7 @@ def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
     if spatial:
         # bspatial's basis is the tensor of two bbs margins with its own knots,
         # degree and differences.
-        from mboostrs.formula import _kwarg_axis_knots
+        from mboostrs.formula import _kwarg_axis_knots, _kwarg_bool
         from mboostrs.learners import _axis_knots_argument
 
         args = {}
@@ -1483,7 +1483,11 @@ def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
                 f"bbs({quote_name(column)}, knots={knots}{', ' + shared if shared else ''})",
                 data)
 
-        return _TensorDesign(margin(columns[0], 0), margin(columns[1], 1), data)
+        # `center=TRUE` centers the tensor as the boosted term is: the surface
+        # is orthogonal over the fitting rows to the unpenalized functions.
+        center = _kwarg_bool(args["center"], "center", "bspatial") if "center" in args else False
+        return _TensorDesign(margin(columns[0], 0), margin(columns[1], 1), data,
+                             center=center, name=term.strip())
     # Model-level or per-term `bins=` is a boosting acceleration option; REML
     # refits build exact design matrices, so strip `bins=...` before delegating
     # to `learner_design`.

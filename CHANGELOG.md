@@ -109,6 +109,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`bspatial(x, z, center=TRUE)` in `gam_refit` and `gamlss_refit`.** The
+  refit ignored `center=TRUE` and built the uncentered bivariate spline. It now
+  uses the centered reparametrization of the boosted term: the design times the
+  centering map `Z` and each margin's penalty `Z' S Z`, so the refit surface is
+  orthogonal over the training rows to the constant, `x`, `z` and `x z`.
 - `mb.fit` and `autospec` no longer crash on a response of three or more class
   labels. The family probe read the label codes as numbers, took them for a
   count, and ran a mean probe whose Multinomial predictions have one column per
