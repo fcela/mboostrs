@@ -58,6 +58,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `mb.fit` and `autospec` no longer crash on a response of three or more class
+  labels. The family probe read the label codes as numbers, took them for a
+  count, and ran a mean probe whose Multinomial predictions have one column per
+  class (`ValueError: shape mismatch`). A class family follows from the labels,
+  so the probe now leaves it unmeasured, as it already did for a 0/1 response.
+- A Multinomial model with a two-level factor predictor fits: a plain
+  `bols(f)` over it stays a `bols` on the factor's 0/1 code instead of being
+  lowered to a treatment-contrast `buser` design, which the Multinomial fit does
+  not wrap. And a Multinomial model with any factor predictor predicts on new
+  rows: the factor was encoded twice, and the second encoding read its codes as
+  unseen levels. With these and the family probe fix, `mb.fit` runs on 6 of the
+  8 multiclass TabArena tasks. Two cases still fail: a level of a two-level
+  factor that the training rows never contain (the 0/1 code has no average
+  group to fall back on), and a factor with thousands of levels, which the Rust
+  core fits with a compact group learner that the Multinomial dispatch does not
+  handle.
+
 - The partial-effect plot draws a learner over a factor column (`brandom(g)`,
   `bols(g)`, `brandom(g, by=x)`) against the factor's level labels, one effect
   per level over the partial residuals. It drew a line through the integer

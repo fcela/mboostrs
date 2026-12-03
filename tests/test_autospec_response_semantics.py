@@ -272,3 +272,31 @@ def test_naval_like_fixture_never_replaces_a_term_on_a_path_still_falling():
         if not row.comparable:
             assert "no shape comparison is made" in row.sentence
             assert "no shape comparison is made" in rec.report()
+
+
+def test_fit_with_a_three_class_label_response_measures_no_family():
+    """A three-class label response infers Multinomial. Its label codes read as
+    numbers look like a count, and the family probe ran a mean probe whose
+    Multinomial predictions have one column per class, which crashed
+    `mb.fit`. The probe now leaves a class family unmeasured."""
+    import numpy as np
+    import polars as pl
+
+    import mboostrs as mb
+    from mboostrs import Multinomial
+    from mboostrs._autospec import probe_family
+
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(450, 3))
+    logits = np.stack([x[:, 0], x[:, 1] - x[:, 0], 0.5 * x[:, 2]], axis=1)
+    p = np.exp(logits) / np.exp(logits).sum(axis=1, keepdims=True)
+    y = np.array(["high", "low", "mid"])[[rng.choice(3, p=row) for row in p]]
+    data = pl.DataFrame({"y": y, "a": x[:, 0], "b": x[:, 1], "c": x[:, 2]}).with_columns(
+        pl.col("y").cast(pl.Categorical))
+    assert probe_family(data, "y", "y ~ bols(a)", Multinomial(), folds=np.ones((450, 2)),
+                        mstop=10, nu=0.1) is None
+    fit = mb.fit(data[:350], "y", seed=0)
+    assert fit.to_dict()["final"]["family"] == "Multinomial"
+    prob = np.asarray(fit.predict(data[350:], type="response"))
+    assert prob.shape == (100, 3)
+    np.testing.assert_allclose(prob.sum(axis=1), 1.0, atol=1e-8)

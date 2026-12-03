@@ -1571,6 +1571,11 @@ def probe_family(data, response, formula, inferred, *, folds, mstop, nu,
     from mboostrs import GammaReg, Gaussian, NBinomial, Poisson
     from mboostrs._frame import read_column
 
+    if type(inferred).__name__ in ("Multinomial", "PropOdds"):
+        # A class family follows from the response's labels; there is no
+        # spread to measure. Its label codes read as numbers look like a count,
+        # and a mean probe of a Multinomial returns one column per class.
+        return None
     observed = _finite(np.asarray(read_column(data, response).values))
     if observed.size == 0:
         return None

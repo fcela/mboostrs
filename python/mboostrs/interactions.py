@@ -749,7 +749,7 @@ def _learner_marginal(learner, data) -> _Marginal:
     )
 
 
-def expand_by_factors(learners, data, factors=(), start=0):
+def expand_by_factors(learners, data, factors=(), start=0, *, keep_indicator_bols=False):
     """Lower learners carrying a factor ``by=`` into tensor ``buser`` terms.
 
     R multiplies a learner's design by its ``by`` column. When that column is a
@@ -790,7 +790,17 @@ def expand_by_factors(learners, data, factors=(), start=0):
     def is_factor_bols(learner):
         # A bols over a factor lowers to its level design, whatever its by=:
         # none, numeric (times the column), or a factor (one cell per pair).
-        return isinstance(learner, Bols) and is_factor(learner.name)
+        # With `keep_indicator_bols`, a plain bols over a two-level factor is
+        # kept: its 0/1 code is already the indicator and `bols` on it spans the
+        # same columns. The Multinomial fit needs this, because it wraps `bols`
+        # per class but not a `buser` design.
+        if not (isinstance(learner, Bols) and is_factor(learner.name)):
+            return False
+        if (keep_indicator_bols and learner.by is None and learner.intercept
+                and learner.df is None and learner.lambda_value is None):
+            raw = _raw_column(data, learner.name)
+            return len({v for v in raw.tolist()}) > 2
+        return True
 
     if not any(
         (getattr(learner, "by", None) is not None and is_factor(learner.by))
