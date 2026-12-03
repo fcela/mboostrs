@@ -1982,9 +1982,12 @@ def _unseen_level_columns(model):
         return frozenset(allowed)
     from mboostrs.learners import Brandom, Btree, Buser
 
-    random_columns, other_columns = set(allowed), set()
+    coded = _multinomial_two_level_bols_columns(model)
+    random_columns, other_columns = set(allowed) | set(coded), set()
     for spec in learners:
         if isinstance(spec, Buser) and getattr(spec, "name", None) in derived_ok:
+            continue
+        if getattr(spec, "name", None) in coded and getattr(spec, "by", None) is None:
             continue
         target = random_columns if isinstance(spec, (Brandom, Btree)) else other_columns
         for attribute in ("name", "name1", "name2"):
@@ -1995,6 +1998,29 @@ def _unseen_level_columns(model):
         if getattr(spec, "by", None) is not None and spec.by not in allowed:
             other_columns.add(spec.by)
     return frozenset(random_columns - other_columns)
+
+
+def _multinomial_two_level_bols_columns(model):
+    """Two-level factor columns that a Multinomial fit reads through ``bols``.
+
+    The Kronecker (Multinomial) path fits ``bols(f)`` over a two-level factor
+    on the factor's 0/1 code, so its design row is ``[1, code]``. A label the
+    fit never saw gets the code the ``unseen_levels`` policy defines: 0.5, the
+    mean of the two level rows, under ``"average"``, and 0, the reference
+    level's row, under ``"zero_effect"``. Other families lower the same term to
+    treatment contrasts and handle unseen labels there."""
+    from mboostrs.families import Multinomial
+    from mboostrs.learners import Bols
+
+    if not isinstance(getattr(model, "_family", None), Multinomial):
+        return frozenset()
+    recipe = getattr(model, "_transform_recipe", None)
+    if not recipe:
+        return frozenset()
+    two_level = {step.name for step in recipe.steps
+                 if step.kind == "factor" and len(step.params[0]) == 2}
+    return frozenset(spec.name for spec in getattr(model, "_learners_spec", None) or ()
+                     if isinstance(spec, Bols) and getattr(spec, "name", None) in two_level)
 
 
 def _brandom_only_columns(learners):

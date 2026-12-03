@@ -3337,8 +3337,9 @@ fn wrap_kronecker_learners(
     let mut kron_learners = Vec::with_capacity(learners.len());
     for (index, learner) in learners.into_iter().enumerate() {
         // A `brandom` (or a categorical `bols`, lowered to one) is a block
-        // learner over level indicators; its replay recipe comes from the
-        // blueprint's basis information.
+        // learner over level indicators, and a block-form `bols(x)` is one over
+        // `[1, x]`; their replay recipe comes from the blueprint's basis
+        // information.
         let levels_rebuild = match basis_info.and_then(|infos| infos.get(index)) {
             Some(BasisInfo::Brandom {
                 level_codes,
@@ -3356,6 +3357,17 @@ fn wrap_kronecker_learners(
                     centering: centering.clone(),
                 })
             }
+            // A `bols(x)` in its block form (the design `[1, x]`, or `[x]`
+            // without an intercept) is rebuilt from the raw column, as the
+            // scalar form below is.
+            Some(BasisInfo::Bols {
+                intercept,
+                by: None,
+            }) => Some(if *intercept {
+                mboostrs_core::KroneckerRebuild::BolsIntercept
+            } else {
+                mboostrs_core::KroneckerRebuild::BolsNoIntercept
+            }),
             _ => None,
         };
         match learner {

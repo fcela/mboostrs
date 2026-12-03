@@ -260,6 +260,23 @@ _RUST_LEARNER_ORDER = (
 )
 
 
+def _unseen_two_level_codes(model, newdata, unseen_levels):
+    """Give an unseen label in a Multinomial two-level factor ``bols`` column
+    the code its policy defines (see `_multinomial_two_level_bols_columns`)."""
+    from mboostrs.glmboost import _multinomial_two_level_bols_columns
+    from mboostrs.transforms import _with_columns
+
+    if unseen_levels not in ("average", "zero_effect"):
+        return newdata
+    fill = 0.5 if unseen_levels == "average" else 0.0
+    replaced = {}
+    for name in _multinomial_two_level_bols_columns(model):
+        codes = np.asarray(_extract_column(newdata, name), dtype=np.float64)
+        if (codes == -1.0).any():
+            replaced[name] = np.where(codes == -1.0, fill, codes)
+    return _with_columns(newdata, replaced) if replaced else newdata
+
+
 @dataclass(frozen=True)
 class _LearnerBlock:
     kind: str
@@ -2114,6 +2131,7 @@ class GAMBoostModel(ModelAPIMixin):
             # the raw rows, then encode them once.
             newdata = _replay_transforms(
                 self, self._newdata_under_policy(raw_newdata, extrapolation), unseen_levels)
+            newdata = _unseen_two_level_codes(self, newdata, unseen_levels)
             if self._learner_store is not None and self._learners_spec is not None:
                 nr = self._family.n_classes - 1
                 # No by= handling here is intentional: Multinomial rejects by=
