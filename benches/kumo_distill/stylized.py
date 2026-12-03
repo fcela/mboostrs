@@ -29,7 +29,10 @@ CRPS everywhere is twice the mean pinball loss over the 99 levels, the same
 estimator applied to Kumo's own quantiles.
 """
 import json
+import os
 import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import polars as pl
@@ -46,6 +49,10 @@ MAX_TERMS = 10
 ROWS = 30000
 NU = 0.3
 STEPS = 8000
+#: Candidate fits run in parallel processes, each with this many Rayon threads.
+WORKERS = 5
+THREADS = 2
+_W = {}
 
 
 def family_misfit(Q):
@@ -111,6 +118,20 @@ def fit_label(terms, label, D, frames):
     pr = lambda X, g: np.asarray(m.predict(X, mstop=g, extrapolation="clip", unseen_levels="average")).ravel()  # noqa: E731
     g = grid[int(np.argmin([np.mean((pr(V, g) - V[label].to_numpy()) ** 2) for g in grid]))]
     return [pr(f, g) for f in frames], g
+
+
+def _init(folder):
+    os.environ["RAYON_NUM_THREADS"] = str(THREADS)
+    _W["D"] = pl.read_parquet(folder / "sel_D.parquet")
+    _W["frames"] = [pl.read_parquet(folder / f"sel_F{i}.parquet") for i in range(3)]
+
+
+def _job(args):
+    terms, label = args
+    try:
+        return fit_label(terms, label, _W["D"], _W["frames"]), None
+    except Exception as exc:  # noqa: BLE001
+        return None, str(exc)[:160]
 
 
 def lss_crps(m, X, y, family, mstop=None):
@@ -189,30 +210,36 @@ def main(tid, seed):
     current = crps(preds["loc"][1], preds["scale"][1], ytr, family)
     frontier = [{"terms": 0, "added": None, "crps_train": current,
                  "crps_test": crps(preds["loc"][2], preds["scale"][2], yte, family)}]
-    while sum(map(len, chosen.values())) < MAX_TERMS:
-        best = None
-        for p, label in (("loc", loc_l), ("scale", ls_l)):
-            taken = {n for n, _ in chosen[p]}
-            for name, terms in pools[p]:
-                if name in taken:
+    D.write_parquet(out / "sel_D.parquet")
+    for i, f in enumerate(frames):
+        f.write_parquet(out / f"sel_F{i}.parquet")
+    t0 = time.perf_counter()
+    with ProcessPoolExecutor(WORKERS, initializer=_init, initargs=(out,)) as pool:
+        while sum(map(len, chosen.values())) < MAX_TERMS:
+            jobs = [(p, label, name, terms) for p, label in (("loc", loc_l), ("scale", ls_l))
+                    for name, terms in pools[p] if name not in {n for n, _ in chosen[p]}]
+            base = {p: [t for _, ts in chosen[p] for t in ts] for p in chosen}
+            best = None
+            for (p, label, name, terms), (fit, err) in zip(
+                    jobs, pool.map(_job, [(base[p] + terms, label) for p, label, _, terms in jobs])):
+                if fit is None:
+                    print(f"skip {p} {name}: {err}", file=sys.stderr)
                     continue
-                try:
-                    pr, g = fit_label([t for _, ts in chosen[p] for t in ts] + terms, label, D, frames)
-                except Exception as exc:  # noqa: BLE001
-                    print(f"skip {p} {name}: {str(exc)[:160]}", file=sys.stderr)
-                    continue
+                pr, g = fit
                 other = preds["scale" if p == "loc" else "loc"]
                 score = crps(pr[1], other[1], ytr, family) if p == "loc" else crps(other[1], pr[1], ytr, family)
                 if best is None or score < best[0]:
                     best = (score, p, name, terms, pr, g)
-        if best is None or (current - best[0]) / current < MIN_GAIN:
-            break
-        score, p, name, terms, pr, g = best
-        chosen[p].append((name, terms))
-        preds[p], current = pr, score
-        frontier.append({"terms": frontier[-1]["terms"] + 1, "added": f"{p}:{name}", "steps": g,
-                         "crps_train": score, "crps_test": crps(preds["loc"][2], preds["scale"][2], yte, family)})
-        print(json.dumps(frontier[-1]), file=sys.stderr, flush=True)
+            if best is None or (current - best[0]) / current < MIN_GAIN:
+                break
+            score, p, name, terms, pr, g = best
+            chosen[p].append((name, terms))
+            preds[p], current = pr, score
+            frontier.append({"terms": frontier[-1]["terms"] + 1, "added": f"{p}:{name}", "steps": g,
+                             "crps_train": score,
+                             "crps_test": crps(preds["loc"][2], preds["scale"][2], yte, family),
+                             "candidates": len(jobs), "seconds": round(time.perf_counter() - t0)})
+            print(json.dumps(frontier[-1]), file=sys.stderr, flush=True)
 
     res = {"task": tid, "seed": seed, "family": family, "family_misfit": misfit,
            "kumo_crps_test": crps_quantiles(test.select(qcols).to_numpy(), yte),
