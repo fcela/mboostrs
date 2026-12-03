@@ -45,7 +45,9 @@ Z = {"normal": stats.norm.ppf(P), "logistic": stats.logistic.ppf(P), "t5": stats
 FITTABLE = ("normal", "logistic")
 SHARE = 0.005
 MIN_GAIN = 0.01
-MAX_TERMS = 10
+MAX_TERMS = 15
+#: Pair surfaces with the largest effect also get a finer (20-knot) version.
+DENSE_PAIRS = 3
 ROWS = 30000
 NU = 0.3
 STEPS = 20000
@@ -88,6 +90,11 @@ def candidates(meta, curves, surfaces, frame, feats, scale, n_index, param):
         if jumps.size > 2 and jumps.max() >= 0.4 * (a.max() - a.min()):
             out.append((f"step:{j}", [f"bols(step_{j})"]))
     out += [(f"index:s{i + 1}", [f"bbs(s{i + 1}, knot_placement='quantile', knots=20)"]) for i in range(n_index)]
+    if n_index == 2:
+        out.append(("index:s1xs2", ["bbs(s1, knots=12, knot_placement='quantile', center=TRUE) %X% "
+                                    "bbs(s2, knots=12, knot_placement='quantile', center=TRUE)"]))
+    dense = sorted((n for n in surfaces if all(scale[v] != "level" for v in n.split("|"))),
+                   key=lambda n: -surfaces[n][key])[:DENSE_PAIRS]
     for name, s in surfaces.items():
         if s[key] ** 2 / max(var, 1e-300) < SHARE:
             continue
@@ -102,6 +109,8 @@ def candidates(meta, curves, surfaces, frame, feats, scale, n_index, param):
             t = (f"bbs({col(j, scale[j])}, knots=10, knot_placement='quantile', center=TRUE) %X% "
                  f"bbs({col(k, scale[k])}, knots=10, knot_placement='quantile', center=TRUE)")
         out.append((f"pair:{j}x{k}", [t]))
+        if name in dense:
+            out.append((f"pair20:{j}x{k}", [t.replace("knots=10", "knots=20")]))
     return out
 
 
@@ -233,7 +242,8 @@ def main(tid, seed):
     with ProcessPoolExecutor(WORKERS, initializer=_init, initargs=(out,)) as pool:
         while sum(map(len, chosen.values())) < MAX_TERMS:
             jobs = [(p, label, name, terms) for p, label in (("loc", loc_l), ("scale", ls_l))
-                    for name, terms in pools[p] if name not in {n for n, _ in chosen[p]}]
+                    for name, terms in pools[p]
+                    if name.replace("pair20:", "pair:") not in {n.replace("pair20:", "pair:") for n, _ in chosen[p]}]
             base = {p: [t for _, ts in chosen[p] for t in ts] for p in chosen}
             best = None
             for (p, label, name, terms), (fit, err) in zip(
