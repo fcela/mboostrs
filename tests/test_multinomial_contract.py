@@ -156,3 +156,30 @@ def test_an_unseen_label_of_a_two_level_factor_bols_follows_the_policy():
     np.testing.assert_allclose(zero[2], zero[0], atol=1e-12)
     with pytest.raises(ValueError, match="not present when the model was fitted"):
         model.predict(new, type="link")
+
+
+@pytest.mark.parametrize("formula, na_action", [
+    ("y ~ bols(x) + bols(z, intercept=FALSE)", "error"),
+    # na_action="impute" adds `bols(x_missing, intercept=FALSE)` beside `bols(x)`
+    ("y ~ bols(x) + bbs(z)", "impute"),
+])
+def test_block_form_bols_predicts_new_rows(formula, na_action):
+    """A `bols` without an intercept puts every `bols(x)` in the block form
+    `[1, x]`; the Multinomial fit must still rebuild that design on new rows."""
+    import polars as pl
+
+    rng = np.random.default_rng(1)
+    n = 500
+    x, z = rng.normal(size=n), rng.normal(size=n)
+    eta = np.column_stack([1.5 * x, -1.5 * z, np.zeros(n)])
+    p = np.exp(eta)
+    p /= p.sum(1, keepdims=True)
+    y = np.array([rng.choice(CLASSES, p=pi) for pi in p])
+    if na_action == "impute":
+        x[:25] = np.nan
+    data = pl.DataFrame({"y": y, "x": x, "z": z}).with_columns(pl.col("y").cast(pl.Categorical))
+    model = mb.gamboost(formula, data=data, family=mb.Multinomial(3),
+                        control=mb.boost_control(150), na_action=na_action)
+    assert len(set(model._selected)) >= 2
+    np.testing.assert_allclose(np.asarray(model.predict(data, type="link")),
+                               np.asarray(model.predict(type="link")), atol=1e-10)
