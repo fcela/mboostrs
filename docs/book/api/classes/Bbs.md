@@ -27,15 +27,27 @@ Bbs(
 Penalized B-spline (P-spline) base-learner (R `bbs`).
 
 Expands the predictor into a B-spline basis over `knots` equally spaced
-inner knots and penalizes the `differences`-order differences between
-adjacent coefficients. The penalty weight is calibrated so the learner's
+inner knots (or at the inner knot positions given as a vector) and
+penalizes the `differences`-order differences between adjacent
+coefficients. The penalty weight is calibrated so the learner's
 hat matrix has trace `df`. This is the default expansion of a bare column
 name in a `gamboost` formula.
 
 Args:
     name: predictor name in the data frame.
-    knots: number of inner knots (default 20). The basis has
-        `knots + degree + 1` columns.
+    knots: number of inner knots (default 20), or a vector of inner knot
+        positions as in R `mboost::bbs`. The basis has
+        `knots + degree + 1` columns. With a vector, the boundary knots
+        are the data range unless `boundary_knots` is given, and the
+        positions must be distinct and strictly inside them. The knots
+        are placed exactly where given; equally spaced positions
+        reproduce `knots=<count>`. Under `knot_placement="equidistant"`
+        the penalty is the difference penalty, which ignores the spacing
+        of the knots, as in R. Under `"quantile"` the positions replace the
+        empirical quantiles and the penalty is the integrated curvature,
+        which does account for the spacing. A vector cannot be combined
+        with `cyclic=True`, with a shape `constraint`, or with a
+        Multinomial family.
     degree: B-spline degree (default 3, cubic).
     differences: order of the difference penalty (default 2). Its null
         space — the polynomial part the penalty cannot shrink — has
@@ -66,6 +78,7 @@ Args:
         `"quantile"` (an O-spline with deduplicated empirical-quantile
         inner knots and an exact integrated second-derivative curvature
         penalty `integral B''(x) B''(x)^T dx` that preserves raw-scale
-        linearity in the penalty null space).
+        linearity in the penalty null space). The curvature penalty has
+        no order, so `"quantile"` requires `differences=2`.
 
-Source: [`python/mboostrs/learners.py` lines 292-398](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L292-L398)
+Source: [`python/mboostrs/learners.py` lines 359-514](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L359-L514)

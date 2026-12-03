@@ -132,6 +132,7 @@ fn prepare_binned_bbs_learners(
                 None,
                 0,
                 bins,
+                None,
             )
             .unwrap()
             .prepare(weights.view())
@@ -674,6 +675,9 @@ fn bench_bspatial_setup(c: &mut Criterion) {
         None,
         None,
         None,
+        None,
+        None,
+        false,
     )
     .unwrap();
     let (design, penalty) = match &blueprint {

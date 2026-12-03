@@ -1,7 +1,7 @@
 use super::reml::{weighted_gram, Problem};
 use super::*;
 use crate::learners::{bspline_basis, bspline_knots, diff_penalty};
-use ndarray::Array1;
+use ndarray::{Array1, Array2};
 
 /// A deterministic pseudo-random sequence in [0, 1).
 fn uniform(n: usize, seed: u64) -> Vec<f64> {
@@ -324,6 +324,8 @@ fn term_basis_rebuilds_the_fitted_design_and_penalties() {
         degree: 3,
         differences: 2,
         cyclic: false,
+        inner_knots: None,
+        ospline: false,
     };
     let tensor = TermBasis::Tensor(Box::new(bbs.clone()), Box::new(bbs.clone()));
     let design = tensor.design(&[a.view(), b.view()], false).unwrap();
@@ -695,4 +697,140 @@ fn numeric_by_checks_overlap_with_the_global_intercept() {
     let model = build_model(vec![term], w.view(), n).unwrap();
     assert_eq!(model.x.ncols(), 2); // x*g = 1 is already the intercept
     assert_eq!(model.blocks[0].kept.as_ref().unwrap().len(), 1);
+}
+
+#[test]
+fn term_basis_with_knot_positions_and_ospline_rebuilds_from_the_recipe() {
+    let x = Array1::from((0..40).map(|i| i as f64 / 40.0).collect::<Vec<_>>());
+    let inner = vec![0.1, 0.3, 0.35, 0.8];
+    let basis = |inner_knots: Option<Vec<f64>>, ospline: bool| TermBasis::Bbs {
+        boundary: (0.0, 1.0),
+        n_knots: 4,
+        degree: 3,
+        differences: 2,
+        cyclic: false,
+        inner_knots,
+        ospline,
+    };
+    let equal = basis(None, false);
+    let given = basis(Some(inner.clone()), false);
+    let curvature = basis(Some(inner), true);
+    let d_equal = equal.design(&[x.view()], false).unwrap();
+    let d_given = given.design(&[x.view()], false).unwrap();
+    assert_eq!(d_equal.dim(), d_given.dim());
+    assert!(d_equal
+        .iter()
+        .zip(d_given.iter())
+        .any(|(a, b)| (a - b).abs() > 1e-3));
+    // The same positions give the O-spline's own knot sequence and penalty.
+    let d_curve = curvature.design(&[x.view()], false).unwrap();
+    assert_eq!(d_curve.dim(), d_given.dim());
+    let k_given = &given.penalties()[0];
+    let k_curve = &curvature.penalties()[0];
+    assert!(k_given
+        .iter()
+        .zip(k_curve.iter())
+        .any(|(a, b)| (a - b).abs() > 1e-3));
+    // A knot on the boundary, or an O-spline without positions, is refused.
+    let on_boundary = basis(Some(vec![0.0, 0.5]), false);
+    assert!(on_boundary.design(&[x.view()], false).is_err());
+    let no_positions = basis(None, true);
+    assert!(no_positions.design(&[x.view()], false).is_err());
+}
+
+#[test]
+fn centering_a_tensor_removes_the_unpenalized_functions_over_the_data() {
+    let margin = TermBasis::Bbs {
+        boundary: (0.0, 1.0),
+        n_knots: 5,
+        degree: 3,
+        differences: 2,
+        cyclic: false,
+        inner_knots: None,
+        ospline: false,
+    };
+    let tensor = TermBasis::Tensor(Box::new(margin.clone()), Box::new(margin));
+    // Rows deliberately not equally spaced, so that orthogonality in
+    // coefficient space and over the data differ.
+    let n = 200;
+    let a = Array1::from_shape_fn(n, |i| ((i as f64 + 0.5) / n as f64).powi(2));
+    let b = Array1::from_shape_fn(n, |i| ((i * 37 % n) as f64 + 0.5) / n as f64);
+    let design = tensor.design(&[a.view(), b.view()], false).unwrap();
+    let penalties = tensor.penalties();
+    let penalty = &penalties[0] + &penalties[1];
+    let p = penalty.nrows();
+    let u = orthogonal_centering_transform(design.view(), penalty.view()).unwrap();
+    // Second differences leave 2 x 2 = 4 directions unpenalized.
+    assert_eq!(u.dim(), (p, p - 4));
+    let centered = design.dot(&u);
+    // The penalty of the centered design is the identity.
+    let centered_penalty = u.t().dot(&penalty).dot(&u);
+    for i in 0..u.ncols() {
+        for j in 0..u.ncols() {
+            let expected = if i == j { 1.0 } else { 0.0 };
+            assert!((centered_penalty[[i, j]] - expected).abs() < 1e-7);
+        }
+    }
+    // No column of the centered design has a component along 1, x, z or x z
+    // over the rows (these are the unpenalized functions of the tensor).
+    let polynomials = Array2::from_shape_fn((n, 4), |(i, j)| match j {
+        0 => 1.0,
+        1 => a[i],
+        2 => b[i],
+        _ => a[i] * b[i],
+    });
+    let cross = polynomials.t().dot(&centered);
+    let scale = centered.iter().map(|v| v.abs()).fold(0.0, f64::max) * n as f64;
+    assert!(
+        cross.iter().all(|value| value.abs() < 1e-8 * scale),
+        "centered design is not orthogonal to the polynomials"
+    );
+    // A projection in coefficient space would not be: the uncentered design
+    // does have a component along them.
+    assert!(polynomials.t().dot(&design).iter().any(|v| v.abs() > 1.0));
+    // Mismatched shapes and an all-zero penalty are refused.
+    assert!(
+        orthogonal_centering_transform(design.view(), Array2::<f64>::zeros((p, p)).view()).is_err()
+    );
+    assert!(
+        orthogonal_centering_transform(design.view(), Array2::<f64>::eye(p - 1).view()).is_err()
+    );
+    // A margin with too few distinct values cannot lose its polynomials.
+    let flat = Array1::from_elem(n, 0.3);
+    let degenerate = tensor.design(&[a.view(), flat.view()], false).unwrap();
+    assert!(orthogonal_centering_transform(degenerate.view(), penalty.view()).is_err());
+}
+
+#[test]
+fn congruence_transform_carries_each_margin_penalty_through_the_centering() {
+    let margin = TermBasis::Bbs {
+        boundary: (0.0, 1.0),
+        n_knots: 4,
+        degree: 3,
+        differences: 2,
+        cyclic: false,
+        inner_knots: None,
+        ospline: false,
+    };
+    let tensor = TermBasis::Tensor(Box::new(margin.clone()), Box::new(margin));
+    let n = 120;
+    let a = Array1::from_shape_fn(n, |i| ((i * 13 % n) as f64 + 0.5) / n as f64);
+    let b = Array1::from_shape_fn(n, |i| ((i * 29 % n) as f64 + 0.5) / n as f64);
+    let design = tensor.design(&[a.view(), b.view()], false).unwrap();
+    let penalties = tensor.penalties();
+    let total = &penalties[0] + &penalties[1];
+    let u = orthogonal_centering_transform(design.view(), total.view()).unwrap();
+    let carried: Vec<Array2<f64>> = penalties
+        .iter()
+        .map(|p| congruence_transform(p.view(), u.view()).unwrap())
+        .collect();
+    // The two carried penalties sum to the identity the centering produced.
+    let sum = &carried[0] + &carried[1];
+    for i in 0..sum.nrows() {
+        for j in 0..sum.ncols() {
+            let expected = if i == j { 1.0 } else { 0.0 };
+            assert!((sum[[i, j]] - expected).abs() < 1e-7);
+        }
+    }
+    assert!(congruence_transform(total.view(), Array2::<f64>::zeros((3, 2)).view()).is_err());
 }

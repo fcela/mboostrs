@@ -35,7 +35,7 @@ import numpy as np
 from mboostrs import _rust
 from mboostrs._names import IDENT_SRC as IDENT
 from mboostrs._names import NAME_SRC as N
-from mboostrs._names import partition_tilde, quote_name, unquote_name
+from mboostrs._names import partition_tilde, quote_name, split_top_level, unquote_name
 from mboostrs._names import split_terms as _split_plus
 from mboostrs._output import export_result, json_safe
 from mboostrs._workflow import call_fit, fit_checkpoint
@@ -1337,26 +1337,47 @@ class _TensorDesign:
 
     Its penalty is the Kronecker sum `K_a (x) I + I (x) K_b`, and the refit
     gives each margin its own smoothing parameter, as mgcv's `te()` does.
+
+    With `center`, the tensor is centered as the boosted term is: the core
+    returns the map `Z` that makes the surface orthogonal over the fitting
+    rows to the unpenalized functions of the summed penalty. The design is
+    `X Z` and each margin's penalty `Z' S_k Z`, so the refit still estimates
+    one smoothing parameter per margin, and new rows are mapped by the same
+    stored `Z`.
     """
 
-    def __init__(self, left, right, data):
+    def __init__(self, left, right, data, center=False, name="a %X% b"):
+        from mboostrs import _rust
         from mboostrs.interactions import _marginal_design, _tensor
 
         self._left, self._right = left, right
         Xl, Kl = _marginal_design(left, data)
         Xr, Kr = _marginal_design(right, data)
         self.design = _tensor(Xl, Xr)
-        from mboostrs import _rust
+        pairs = [np.asarray(_rust.kron(np.ascontiguousarray(Kl, dtype=float),
+                                       np.eye(Kr.shape[0]))),
+                 np.asarray(_rust.kron(np.eye(Kl.shape[0]),
+                                       np.ascontiguousarray(Kr, dtype=float)))]
+        self.penalties = [p for p in pairs if np.any(p)]
+        self._centering = None
+        if center:
+            from mboostrs.interactions import _center_design, check_centerable
 
-        pairs = (_rust.kron(np.ascontiguousarray(Kl, dtype=float), np.eye(Kr.shape[0])),
-                 _rust.kron(np.eye(Kl.shape[0]), np.ascontiguousarray(Kr, dtype=float)))
-        self.penalties = [np.asarray(p) for p in pairs if np.any(np.asarray(p))]
+            check_centerable(name, left, right)
+            total = np.ascontiguousarray(sum(self.penalties), dtype=float)
+            self._centering = np.asarray(_rust.orthogonal_centering_transform(
+                np.ascontiguousarray(self.design, dtype=float), total))
+            self.design = _center_design(self.design, self._centering)
+            self.penalties = [np.asarray(_rust.congruence_transform(
+                np.ascontiguousarray(p, dtype=float), self._centering))
+                for p in self.penalties]
 
     def transform(self, data, *, unseen="error"):
-        from mboostrs.interactions import _marginal_design, _tensor
+        from mboostrs.interactions import _center_design, _marginal_design, _tensor
 
-        return _tensor(_marginal_design(self._left, data, unseen=unseen)[0],
-                       _marginal_design(self._right, data, unseen=unseen)[0])
+        raw = _tensor(_marginal_design(self._left, data, unseen=unseen)[0],
+                      _marginal_design(self._right, data, unseen=unseen)[0])
+        return raw if self._centering is None else _center_design(raw, self._centering)
 
 
 class _LevelDesign:
@@ -1427,27 +1448,46 @@ def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
         return _LevelDesign(unquote_name(bare.group(1)), data, ridge=factor_ridge)
 
     if "%X%" in term:
+        from mboostrs.interactions import centered_term_parts
+
         left, right = term.split("%X%")
-        return _TensorDesign(_parse_marginal(left, data), _parse_marginal(right, data), data)
+        left, right, center = centered_term_parts(term.strip(), left, right)
+        return _TensorDesign(_parse_marginal(left, data), _parse_marginal(right, data), data,
+                             center=center, name=term.strip())
     spatial = _REFIT_SPATIAL.match(term)
     if spatial:
         # bspatial's basis is the tensor of two bbs margins with its own knots,
         # degree and differences.
+        from mboostrs.formula import _kwarg_axis_knots
+        from mboostrs.learners import _axis_knots_argument
+
         args = {}
-        for part in (spatial.group(3) or "").lstrip(",").split(","):
+        for _, part in split_top_level((spatial.group(3) or "").lstrip(","), ","):
             if "=" in part:
                 key, value = (piece.strip() for piece in part.split("=", 1))
                 args[key] = value
-        shared = ", ".join(f"{k}={args[k]}" for k in ("knots", "degree", "differences")
+        columns = (unquote_name(spatial.group(1)), unquote_name(spatial.group(2)))
+        count, positions1, positions2 = _axis_knots_argument(
+            columns, _kwarg_axis_knots(args["knots"], "knots", "bspatial")
+            if "knots" in args else 20)
+        positions = (positions1, positions2)
+        shared = ", ".join(f"{k}={args[k]}" for k in ("degree", "differences", "knot_placement")
                            if k in args)
-        margin = lambda column: _parse_marginal(                            # noqa: E731
-            f"bbs({quote_name(column)}{', ' + shared if shared else ''})", data)  # already quoted text
-        return _TensorDesign(margin(spatial.group(1)), margin(spatial.group(2)), data)
+
+        def margin(column, axis):
+            if positions[axis] is not None:
+                knots = "c(" + ", ".join(repr(v) for v in positions[axis]) + ")"
+            else:
+                knots = str(count)
+            return _parse_marginal(
+                f"bbs({quote_name(column)}, knots={knots}{', ' + shared if shared else ''})",
+                data)
+
+        return _TensorDesign(margin(columns[0], 0), margin(columns[1], 1), data)
     # Model-level or per-term `bins=` is a boosting acceleration option; REML
     # refits build exact design matrices, so strip `bins=...` before delegating
     # to `learner_design`.
     refit_term = re.sub(r",\s*bins\s*=\s*[^,)]+", "", term)
-    refit_term = re.sub(r",\s*knot_placement\s*=\s*[^,)]+", "", refit_term)
     design = learner_design(refit_term, data)
     design.penalties = [np.asarray(design.penalty, dtype=float)]
     return design
@@ -1661,6 +1701,12 @@ def _merge_centred_smooths(terms):
     out = []
     smooths = set()
     for term in terms:
+        if "%X%" in term:
+            # A tensor's `center=TRUE` centers the whole tensor and is kept for
+            # the tensor design; it is not a centred main-effect smooth.
+            if term not in out:
+                out.append(term)
+            continue
         match = _BBS_TERM.match(term)
         if match and _CENTER_ARG.search(term):
             # REML chooses the smoothing, so the boosting df goes too.
@@ -1675,7 +1721,7 @@ def _merge_centred_smooths(terms):
             out.append(term)
     kept = []
     for term in out:
-        match = _BOLS_TERM.match(term)
+        match = None if "%X%" in term else _BOLS_TERM.match(term)
         if match and (match.group(1), by_of(match.group(2))) in smooths:
             continue
         kept.append(term)

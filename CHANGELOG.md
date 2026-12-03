@@ -8,6 +8,45 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`bbs(x, knots=c(...))`: explicit inner knot positions.** `knots` is a count
+  or, as in R `mboost::bbs`, a vector of inner knot positions (Python
+  `Bbs("x", knots=[0.1, 0.5, 2])`, formula `bbs(x, knots=c(0.1, 0.5, 2))`). The
+  boundary knots are the data range unless `boundary_knots` is given, and the
+  positions must be finite, distinct and strictly inside them. With the default
+  equidistant placement the penalty is the difference penalty, as in R; with
+  `knot_placement="quantile"` the positions replace the empirical quantiles of
+  the O-spline and its curvature penalty accounts for their spacing. Equally
+  spaced positions reproduce `knots=<count>` exactly. Prediction, `center=`,
+  `by=`, `bins=`, model serialization and the REML refit rebuild the same basis
+  from the stored positions. A vector is refused with `cyclic=True`, a shape
+  constraint, `bmono`, `bconstrained` and the Multinomial family, whose
+  constructions assume equally spaced knots.
+- **Tensor margins honour `knot_placement` and knot vectors; `center=TRUE` on a
+  tensor.** A `bbs` margin of `a %X% b` takes `knots=c(...)` and
+  `knot_placement="quantile"`. `bbs(x, center=TRUE) %X% bbs(z, center=TRUE)`
+  centers the tensor as a whole. The Kronecker penalty leaves the constant, the
+  two linear functions and their product unpenalized; the centered design is
+  projected so that every surface the term can fit is orthogonal, over the
+  training rows, to those four functions, and its penalty is the identity. The
+  tensor therefore cannot absorb a constant or linear trend that a separate
+  term carries. Smooth non-linear functions of one margin alone stay in the
+  surface. Both margins must carry `center=TRUE`. `bspatial(center=TRUE)` keeps
+  R's removal of the null space in coefficient space, which leaves a component
+  along those functions in the fitted surface; R `mboost` centers each margin of
+  `%X%` before the product, which also removes one margin's polynomials times
+  the other margin's smooth functions. `gam_refit` and `gamlss_refit` fit a
+  centered tensor too: the design is `X Z` for the same centering map `Z` and
+  each margin's penalty is `Z' S Z`, so REML still estimates one smoothing
+  parameter per margin, and prediction applies the stored `Z`. With knots given
+  as positions under equidistant placement, the difference penalty's unpenalized
+  functions are linear in the coefficient index, not in `x`, so the centered
+  surface is orthogonal to those functions; `knot_placement="quantile"` gives
+  exactly linear ones.
+- **`bspatial` takes `knot_placement` and per-axis knot vectors.**
+  `bspatial(x, z, knots=list(x=c(...), z=c(...)), knot_placement="quantile")`
+  (Python: `knots` as a pair or a dict keyed by the coordinate names). Under
+  quantile placement each axis is an O-spline margin with the integrated
+  second-derivative penalty.
 - **Book: Kumo Tabular compared with `mb.fit` and tree boosting.** A benchmark
   page (`benchmarks/kumo_tabular.ipynb`) and the runner for its ablations
   (`benches/bench_kumo_lead.py`). Kumo Tabular, a pretrained network that
@@ -34,6 +73,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Options that had no effect are refused or honoured.** `knot_placement=
+  "quantile"` on a tensor margin was accepted and ignored; it now sets the
+  margin's knots. A `bbs` with a factor `by=` and `knot_placement="quantile"`
+  built the equidistant basis; it now builds the quantile one. The REML refit
+  of a `bbs` with `knot_placement="quantile"` dropped the option; it now uses
+  the same knots as the fit. `knot_placement="quantile"` with `differences`
+  other than 2 (the curvature penalty has no order), a shape-constrained `bbs`
+  with `lambda`, `cyclic`, `deriv` or `boundary_knots` (`bmono` has none of
+  them), and `knot_placement="quantile"` under a Multinomial family (whose
+  Kronecker smooth is equidistant) are now errors. In the R package, a vector
+  `knots=` and a non-equidistant `knot_placement` on `bspatial` are errors
+  instead of being read as `NA`.
 - **Stale page artifacts no longer fail pull requests.** A benchmark artifact a
   book page reads that is older than the code it measures is listed as a
   warning by `docs/book/check_docs.py`, with the pages that read it. It fails

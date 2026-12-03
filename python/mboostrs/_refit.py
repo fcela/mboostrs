@@ -337,7 +337,11 @@ def _guard_formula_constant_bbs(formula: str, sub_data) -> str:
     new_terms = []
     bbs_re = re.compile(r"^\s*bbs\(\s*(?:(log|sqrt)\(\s*([^)]+?)\s*\)|([^,)]+?))(?:\s*,\s*(.*))?\)\s*$")
     for term in terms:
-        if "%X%" in term or "boundary.knots" in term or "boundary_knots" in term:
+        # Knot positions are bounded by the boundary knots; a replacement pair
+        # around a constant column would put them outside, so such a term is
+        # left to refuse with its own message.
+        if ("%X%" in term or "boundary.knots" in term or "boundary_knots" in term
+                or re.search(r"\bknots\s*=\s*c\(", term)):
             new_terms.append(term)
             continue
         m = bbs_re.match(term)
@@ -370,7 +374,8 @@ def _guard_constant_spline_subset(formula, sub_data, arguments: dict) -> tuple[A
     if learners:
         new_learners = None
         for idx, learner in enumerate(learners):
-            if type(learner).__name__ == "Bbs" and getattr(learner, "boundary_knots", None) is None:
+            if (type(learner).__name__ == "Bbs" and getattr(learner, "boundary_knots", None) is None
+                    and getattr(learner, "knot_positions", None) is None):
                 cval = _column_constant_value(sub_data, learner.name)
                 if cval is not None:
                     if new_learners is None:

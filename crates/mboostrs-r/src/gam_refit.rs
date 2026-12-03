@@ -54,6 +54,8 @@ fn parse_basis(robj: &Robj) -> TermBasis {
                 degree: usize_field(&list, "degree"),
                 differences: usize_field(&list, "differences"),
                 cyclic: false,
+                inner_knots: None,
+                ospline: false,
             }
         }
         "bols" => TermBasis::Bols {

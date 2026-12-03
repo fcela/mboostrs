@@ -20,7 +20,7 @@ LssCvRiskResult(
 
 Cross-validated LSS risk over a per-parameter mstop grid.
 
-Source: [`python/mboostrs/gamlss.py` lines 5752-5912](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5752-L5912)
+Source: [`python/mboostrs/gamlss.py` lines 5775-5935](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5775-L5935)
 
 ## Members
 
@@ -51,7 +51,7 @@ fold count. It describes variation across these folds; because the
 folds share training rows, it is not a confidence bound for variation
 across datasets.
 
-Source: [`python/mboostrs/gamlss.py` lines 5782-5794](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5782-L5794)
+Source: [`python/mboostrs/gamlss.py` lines 5805-5817](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5805-L5817)
 
 (lsscvriskresult-mstop_1se)=
 ## `LssCvRiskResult.mstop_1se`
@@ -68,7 +68,7 @@ Adds the standard error at the minimum to the minimum risk, then
 returns the grid point with the smallest total budget whose risk is
 within that threshold.
 
-Source: [`python/mboostrs/gamlss.py` lines 5796-5812](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5796-L5812)
+Source: [`python/mboostrs/gamlss.py` lines 5819-5835](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5819-L5835)
 
 (lsscvriskresult-report)=
 ## `LssCvRiskResult.report`
@@ -83,7 +83,7 @@ Fold design, grid, optimum, held-out score and boundary flag as a
 `mboostrs.cvrisk.CvReport`, the shape a standard result reports
 too; the optimum is `{parameter: steps}`.
 
-Source: [`python/mboostrs/gamlss.py` lines 5814-5830](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5814-L5830)
+Source: [`python/mboostrs/gamlss.py` lines 5837-5853](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5837-L5853)
 
 (lsscvriskresult-at_boundary)=
 ## `LssCvRiskResult.at_boundary`
@@ -99,7 +99,7 @@ Whether the best grid point is the largest budget searched.
 The minimum lies at a grid point with the largest total budget.
 Extend the grid to check whether risk declines further.
 
-Source: [`python/mboostrs/gamlss.py` lines 5832-5842](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5832-L5842)
+Source: [`python/mboostrs/gamlss.py` lines 5855-5865](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5855-L5865)
 
 (lsscvriskresult-grid_cost)=
 ## `LssCvRiskResult.grid_cost`
@@ -124,7 +124,7 @@ So a grid of ten diagonal points costs one path per fold, and a
 10 x 10 product grid costs a hundred. That is the difference this
 reports.
 
-Source: [`python/mboostrs/gamlss.py` lines 5844-5869](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5844-L5869)
+Source: [`python/mboostrs/gamlss.py` lines 5867-5892](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5867-L5892)
 
 (lsscvriskresult-to_frame)=
 ## `LssCvRiskResult.to_frame`
@@ -137,7 +137,7 @@ LssCvRiskResult.to_frame(output='auto')
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 5871-5888](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5871-L5888)
+Source: [`python/mboostrs/gamlss.py` lines 5894-5911](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5894-L5911)
 
 (lsscvriskresult-plot)=
 ## `LssCvRiskResult.plot`
@@ -150,7 +150,7 @@ LssCvRiskResult.plot()
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 5891-5894](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5891-L5894)
+Source: [`python/mboostrs/gamlss.py` lines 5914-5917](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5914-L5917)
 
 (lsscvriskresult-to_dict)=
 ## `LssCvRiskResult.to_dict`
@@ -163,4 +163,4 @@ LssCvRiskResult.to_dict(*, include_arrays=False)
 
 A JSON-safe record; the raw fold-risk matrix only on request.
 
-Source: [`python/mboostrs/gamlss.py` lines 5902-5912](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5902-L5912)
+Source: [`python/mboostrs/gamlss.py` lines 5925-5935](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L5925-L5935)

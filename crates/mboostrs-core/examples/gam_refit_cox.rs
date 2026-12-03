@@ -33,6 +33,8 @@ fn main() {
                 degree: 3,
                 differences: 2,
                 cyclic: false,
+                inner_knots: None,
+                ospline: false,
             };
             RefitTerm {
                 name: format!("x{j}"),

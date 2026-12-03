@@ -497,6 +497,7 @@ mod tests {
                 false,
                 None,
                 0,
+                None,
             )
             .unwrap();
             let binned_blueprint = LearnerBlueprint::bbs_binned(
@@ -513,6 +514,7 @@ mod tests {
                 None,
                 0,
                 6,
+                None,
             )
             .unwrap();
             let (mut exact, _) = exact_blueprint.prepare(weights.view()).unwrap();
@@ -551,6 +553,9 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
+                None,
+                false,
             )
             .unwrap();
             let binned_blueprint = LearnerBlueprint::bspatial_binned(
@@ -567,6 +572,9 @@ mod tests {
                 None,
                 None,
                 4,
+                None,
+                None,
+                false,
             )
             .unwrap();
             let (mut exact, _) = exact_blueprint.prepare(weights.view()).unwrap();
@@ -2246,6 +2254,7 @@ mod tests {
                 None,
                 None,
                 0,
+                None,
             )
             .unwrap();
             let bp_binned = LearnerBlueprint::bbs_ospline_binned(
@@ -2260,6 +2269,7 @@ mod tests {
                 None,
                 0,
                 256,
+                None,
             )
             .unwrap();
 
@@ -2299,6 +2309,7 @@ mod tests {
                 None,
                 0,
                 n,
+                None,
             )
             .unwrap();
             let (mut l_full, _) = bp_full_bins.prepare(w.view()).unwrap();
@@ -3097,6 +3108,7 @@ mod tests {
             false,
             None,
             0,
+            None,
         )
         .unwrap();
         let (from_blueprint, _) = blueprint.prepare(weights.view()).unwrap();
@@ -3238,6 +3250,9 @@ mod tests {
             None,
             None,
             None,
+            None,
+            None,
+            false,
         )
         .unwrap();
         let (mut learner, _) = blueprint.prepare(weights.view()).unwrap();
@@ -3450,6 +3465,9 @@ mod tests {
             Some(by),
             None,
             None,
+            None,
+            None,
+            false,
         )
         .unwrap();
         let (learner, recipe) = blueprint.prepare(weights.view()).unwrap();
@@ -4117,6 +4135,9 @@ mod bspatial_shared_gram_tests {
             None,
             None,
             None,
+            None,
+            None,
+            false,
         )
         .unwrap();
         match &bp {
@@ -4505,7 +4526,7 @@ mod bhinge_tests {
             .expect("prepare bhinge")
             .0;
         let mut spline = LearnerBlueprint::bbs(
-            x, "spline", 20, 3, 2, 4.0, None, false, None, false, None, 0,
+            x, "spline", 20, 3, 2, 4.0, None, false, None, false, None, 0, None,
         )
         .unwrap()
         .prepare(w.view())
@@ -5039,6 +5060,366 @@ mod sparse_rows_parity {
             .enumerate()
         {
             assert_close(*risk_sparse, *risk_dense, 1e-9, &format!("risk[{m}]"));
+        }
+    }
+
+    // ---- explicit inner knot positions -----------------------------------
+
+    /// The `(n, p)` design a prepared `bbs` learner holds, and its penalty.
+    fn prepared_design(blueprint: &LearnerBlueprint, n: usize) -> (Array2<f64>, Array2<f64>) {
+        let weights = Array1::<f64>::ones(n);
+        let (learner, _) = blueprint.prepare(weights.view()).unwrap();
+        let PreparedLearner::BlockBols {
+            design, penalty, ..
+        } = learner
+        else {
+            panic!("expected a block learner");
+        };
+        (design, penalty)
+    }
+
+    fn bbs_with_knots(
+        x: &Array1<f64>,
+        n_knots: usize,
+        center: bool,
+        by: Option<Array1<f64>>,
+        inner: Option<Vec<f64>>,
+    ) -> Result<LearnerBlueprint, MboostrsError> {
+        LearnerBlueprint::bbs(
+            x.clone(),
+            "bbs(x)",
+            n_knots,
+            3,
+            2,
+            4.0,
+            None,
+            center,
+            by,
+            false,
+            None,
+            0,
+            inner,
+        )
+    }
+
+    #[test]
+    fn bbs_knot_vector_at_equidistant_positions_reproduces_the_knot_count() {
+        let n = 60;
+        let x: Array1<f64> = (0..n).map(|i| (i as f64 * 0.37).sin() + 2.0).collect();
+        let lo = x.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = x.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let inner: Vec<f64> = (1..=7).map(|i| lo + (hi - lo) * i as f64 / 8.0).collect();
+        for center in [false, true] {
+            let (d_count, k_count) =
+                prepared_design(&bbs_with_knots(&x, 7, center, None, None).unwrap(), n);
+            let (d_vec, k_vec) = prepared_design(
+                &bbs_with_knots(&x, 7, center, None, Some(inner.clone())).unwrap(),
+                n,
+            );
+            assert_eq!(d_count.dim(), d_vec.dim());
+            for (a, b) in d_count.iter().zip(d_vec.iter()) {
+                assert!((a - b).abs() < 1e-12, "center={center}: {a} vs {b}");
+            }
+            for (a, b) in k_count.iter().zip(k_vec.iter()) {
+                assert!((a - b).abs() < 1e-12);
+            }
+        }
+    }
+
+    #[test]
+    fn bbs_knot_vector_places_knots_where_given_and_replays_new_data() {
+        let n = 80;
+        let x: Array1<f64> = (0..n).map(|i| i as f64 / 8.0).collect();
+        let inner = vec![4.0, 0.5, 1.0, 2.0];
+        let sorted = vec![0.5, 1.0, 2.0, 4.0];
+        let by: Array1<f64> = (0..n).map(|i| 1.0 + (i % 5) as f64 * 0.25).collect();
+        for center in [false, true] {
+            for with_by in [false, true] {
+                let blueprint = bbs_with_knots(
+                    &x,
+                    4,
+                    center,
+                    with_by.then(|| by.clone()),
+                    Some(inner.clone()),
+                )
+                .unwrap();
+                let weights = Array1::<f64>::ones(n);
+                let (learner, recipe) = blueprint.prepare(weights.view()).unwrap();
+                let PreparedLearner::BlockBols { design, .. } = learner else {
+                    panic!("expected a block learner");
+                };
+                match &recipe {
+                    BasisInfo::BbsUncentered { knots, degree, .. }
+                    | BasisInfo::BbsCentered { knots, degree, .. } => {
+                        let start = *degree + 1;
+                        assert_eq!(&knots[start..start + 4], sorted.as_slice());
+                    }
+                    other => panic!("unexpected recipe {other:?}"),
+                }
+                // Replaying the fitted rows through the stored knots gives the
+                // design times any coefficient vector.
+                let p = design.ncols();
+                let coef: Vec<f64> = (0..p).map(|j| 0.3 * j as f64 - 0.7).collect();
+                let mut replay = vec![0.0; n];
+                recipe
+                    .predict_into(&coef, x.as_slice().unwrap(), &mut replay, 1.0, None)
+                    .unwrap();
+                for row in 0..n {
+                    let direct: f64 = (0..p).map(|j| design[[row, j]] * coef[j]).sum();
+                    // A centered design is shifted by the fitted column means.
+                    if !center {
+                        assert!(
+                            (replay[row] - direct).abs() < 1e-10,
+                            "row {row}: {} vs {direct}",
+                            replay[row]
+                        );
+                    }
+                }
+            }
+        }
+        // The knots change the fit: the design differs from equal spacing.
+        let (d_equal, _) = prepared_design(&bbs_with_knots(&x, 4, false, None, None).unwrap(), n);
+        let (d_given, _) =
+            prepared_design(&bbs_with_knots(&x, 4, false, None, Some(inner)).unwrap(), n);
+        let gap: f64 = d_equal
+            .iter()
+            .zip(d_given.iter())
+            .map(|(a, b)| (a - b).abs())
+            .sum();
+        assert!(
+            gap > 1.0,
+            "knot positions must change the design, gap {gap}"
+        );
+    }
+
+    #[test]
+    fn bbs_knot_vector_refuses_invalid_positions_and_cyclic() {
+        let x: Array1<f64> = (0..30).map(|i| i as f64).collect();
+        let refused = |inner: Vec<f64>| match bbs_with_knots(
+            &x,
+            inner.len().max(1),
+            false,
+            None,
+            Some(inner),
+        ) {
+            Err(MboostrsError::LearnerSetup(_, message)) => message,
+            other => panic!("expected a refusal, got {:?}", other.map(|_| ())),
+        };
+        assert!(refused(vec![]).contains("non-empty"));
+        assert!(refused(vec![5.0, f64::NAN]).contains("finite"));
+        assert!(refused(vec![5.0, 5.0]).contains("distinct"));
+        assert!(refused(vec![0.0, 5.0]).contains("strictly inside"));
+        assert!(refused(vec![5.0, 29.0]).contains("strictly inside"));
+        assert!(refused(vec![5.0, 40.0]).contains("strictly inside"));
+        let cyclic = LearnerBlueprint::bbs(
+            x.clone(),
+            "bbs(x)",
+            3,
+            3,
+            2,
+            4.0,
+            None,
+            false,
+            None,
+            true,
+            None,
+            0,
+            Some(vec![5.0, 10.0, 20.0]),
+        );
+        match cyclic {
+            Err(MboostrsError::LearnerSetup(_, message)) => assert!(message.contains("cyclic")),
+            other => panic!("expected a refusal, got {:?}", other.map(|_| ())),
+        }
+        // Boundary knots given explicitly bound the positions instead of the data range.
+        let ok = LearnerBlueprint::bbs(
+            x.clone(),
+            "bbs(x)",
+            1,
+            3,
+            2,
+            4.0,
+            None,
+            false,
+            None,
+            false,
+            Some((-10.0, 50.0)),
+            0,
+            Some(vec![-5.0]),
+        );
+        assert!(ok.is_ok());
+    }
+
+    #[test]
+    fn ospline_knot_vector_uses_the_positions_and_the_curvature_penalty() {
+        let n = 90;
+        let x: Array1<f64> = (0..n).map(|i| (i as f64 / 10.0).powi(2) / 8.0).collect();
+        let hi = x[n - 1];
+        let inner = vec![0.2 * hi, 0.4 * hi, 0.9 * hi];
+        let blueprint = LearnerBlueprint::bbs_ospline(
+            x.clone(),
+            "bbs(x)",
+            3,
+            3,
+            4.0,
+            None,
+            false,
+            None,
+            None,
+            0,
+            Some(inner.clone()),
+        )
+        .unwrap();
+        let quantile = LearnerBlueprint::bbs_ospline(
+            x.clone(),
+            "bbs(x)",
+            3,
+            3,
+            4.0,
+            None,
+            false,
+            None,
+            None,
+            0,
+            None,
+        )
+        .unwrap();
+        let (design, penalty) = prepared_design(&blueprint, n);
+        let (_, penalty_quantile) = prepared_design(&quantile, n);
+        let weights = Array1::<f64>::ones(n);
+        let (_, recipe) = blueprint.prepare(weights.view()).unwrap();
+        let BasisInfo::BbsUncentered { knots, degree, .. } = &recipe else {
+            panic!("expected an uncentered recipe");
+        };
+        assert_eq!(&knots[*degree + 1..*degree + 4], inner.as_slice());
+        // The curvature penalty depends on the knot positions.
+        let gap: f64 = penalty
+            .iter()
+            .zip(penalty_quantile.iter())
+            .map(|(a, b)| (a - b).abs())
+            .sum();
+        assert!(gap > 1e-6);
+        // Linear functions are in the null space of the curvature penalty.
+        let p = design.ncols();
+        let mut max_row = 0.0f64;
+        for row in 0..p {
+            let mut value = 0.0;
+            for col in 0..p {
+                value += penalty[[row, col]] * 1.0;
+            }
+            max_row = max_row.max(value.abs());
+        }
+        assert!(
+            max_row < 1e-8,
+            "constants must be unpenalized, got {max_row}"
+        );
+        let coef: Vec<f64> = (0..p).map(|j| (j as f64).sin()).collect();
+        let mut replay = vec![0.0; n];
+        recipe
+            .predict_into(&coef, x.as_slice().unwrap(), &mut replay, 1.0, None)
+            .unwrap();
+        for row in 0..n {
+            let direct: f64 = (0..p).map(|j| design[[row, j]] * coef[j]).sum();
+            assert!((replay[row] - direct).abs() < 1e-10);
+        }
+    }
+
+    #[test]
+    fn bspatial_per_axis_knot_positions_and_quantile_margins_replay() {
+        let n = 120;
+        let x1: Array1<f64> = (0..n).map(|i| ((i * 7) % 61) as f64 / 6.0).collect();
+        let x2: Array1<f64> = (0..n).map(|i| ((i * 11) % 53) as f64 / 5.0).collect();
+        let hi1 = x1.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let hi2 = x2.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let build =
+            |center: bool, inner1: Option<Vec<f64>>, inner2: Option<Vec<f64>>, quantile: bool| {
+                LearnerBlueprint::bspatial(
+                    x1.clone(),
+                    x2.clone(),
+                    "bspatial(x1, x2)",
+                    4,
+                    3,
+                    2,
+                    6.0,
+                    None,
+                    center,
+                    None,
+                    None,
+                    None,
+                    inner1,
+                    inner2,
+                    quantile,
+                )
+                .unwrap()
+            };
+        let weights = Array1::<f64>::ones(n);
+        let equal = build(false, None, None, false);
+        let given = build(
+            false,
+            Some(vec![0.1 * hi1, 0.2 * hi1, 0.5 * hi1]),
+            Some(vec![0.3 * hi2, 0.6 * hi2, 0.7 * hi2, 0.95 * hi2]),
+            false,
+        );
+        let quant = build(false, None, None, true);
+        for blueprint in [&given, &quant] {
+            let (learner, recipe) = blueprint.prepare(weights.view()).unwrap();
+            let PreparedLearner::BlockBols { design, .. } = learner else {
+                panic!("expected a block learner");
+            };
+            let p = design.ncols();
+            let coef: Vec<f64> = (0..p).map(|j| (0.1 * j as f64).cos()).collect();
+            let mut replay = vec![0.0; n];
+            let mut packed = x1.to_vec();
+            packed.extend(x2.iter());
+            recipe
+                .predict_into(&coef, &packed, &mut replay, 1.0, None)
+                .unwrap();
+            for row in 0..n {
+                let direct: f64 = (0..p).map(|j| design[[row, j]] * coef[j]).sum();
+                assert!((replay[row] - direct).abs() < 1e-9, "row {row}");
+            }
+        }
+        let (d_equal, _) = prepared_design(&equal, n);
+        let (d_given, _) = prepared_design(&given, n);
+        let (d_quant, _) = prepared_design(&quant, n);
+        assert_eq!(
+            d_given.ncols(),
+            7 * 8,
+            "axis widths follow the given counts"
+        );
+        assert_ne!(d_equal.ncols(), d_given.ncols());
+        let gap: f64 = d_equal
+            .iter()
+            .zip(d_quant.iter())
+            .map(|(a, b)| (a - b).abs())
+            .sum();
+        assert!(gap > 1.0, "quantile margins must change the design");
+        // A centered tensor drops the four-dimensional null space.
+        let centered = build(true, None, None, false);
+        let (d_centered, _) = prepared_design(&centered, n);
+        assert_eq!(d_centered.ncols(), d_equal.ncols() - 4);
+        // Invalid positions on one axis are refused and name the axis.
+        let bad = LearnerBlueprint::bspatial(
+            x1.clone(),
+            x2.clone(),
+            "bspatial(x1, x2)",
+            4,
+            3,
+            2,
+            6.0,
+            None,
+            false,
+            None,
+            None,
+            None,
+            None,
+            Some(vec![hi2 + 1.0]),
+            false,
+        );
+        match bad {
+            Err(MboostrsError::LearnerSetup(_, message)) => {
+                assert!(message.contains("second axis") && message.contains("strictly inside"))
+            }
+            other => panic!("expected a refusal, got {:?}", other.map(|_| ())),
         }
     }
 }

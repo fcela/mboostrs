@@ -622,7 +622,7 @@ _BCONSTRAINED_CALL_RE = re.compile(rf"^bconstrained\s*\(\s*({N})\s*(?:,\s*(.*))?
 _BUSER_CALL_RE = re.compile(rf"^buser\s*\(\s*({N})\s*(?:,\s*(.*))?\s*\)$", re.DOTALL)
 
 _KWARG_RE = re.compile(
-    r"""([\w.]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(c\s*\([^)]*\))|([a-zA-Z]\w*\s*\([^)]*\))"""
+    r"""([\w.]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(c\s*\([^)]*\))|([a-zA-Z]\w*\s*\((?:[^()]|\([^()]*\))*\))"""
     r"""|(`(?:[^`\\]|\\.)+`|[^,)]+))""")
 
 
@@ -760,7 +760,7 @@ _LEARNER_PARAMETERS: dict[str, tuple[str, ...]] = {
     "brandom": ("df", "bins", "lambda", "lambda_value", "center", "by"),
     "bspatial": (
         "bins", "knots", "degree", "differences", "df", "lambda",
-        "lambda_value", "center", "by",
+        "lambda_value", "center", "by", "knot_placement",
     ),
     "bns": ("knots", "degree", "df", "center", "by"),
     "bkernel": ("bandwidth", "df", "kernel", "landmarks", "center", "by"),
@@ -822,6 +822,51 @@ def _kwarg_bins(value: str, learner: str):
     return _kwarg_number(value, "bins", learner, int)
 
 
+def _knot_vector(text: str, key: str, learner: str) -> list[float]:
+    """The numbers of an R vector literal ``c(a, b, ...)``."""
+    inner = text.strip()
+    if not (inner.startswith("c(") and inner.endswith(")")):
+        raise ValueError(f"{learner}(..., {key}={text}) is not a vector c(...) of numbers.")
+    pieces = [piece.strip() for piece in inner[2:-1].split(",")]
+    try:
+        return [float(piece) for piece in pieces]
+    except ValueError as exc:
+        raise ValueError(f"{learner}(..., {key}={text}) is not a vector c(...) of numbers.") from exc
+
+
+def _kwarg_knots(value: str, key: str, learner: str):
+    """``knots=``: a count (``20``) or a vector of positions (``c(0.1, 0.5)``)."""
+    if value.strip().startswith("c"):
+        return _knot_vector(value, key, learner)
+    return _kwarg_number(value, key, learner, int)
+
+
+def _kwarg_axis_knots(value: str, key: str, learner: str):
+    """``knots=`` of a two-coordinate term: a count, one vector per axis as
+    ``list(x = c(...), z = c(...))`` (positional entries are read in axis
+    order), or a single count."""
+    text = value.strip()
+    if not text.startswith("list"):
+        return _kwarg_knots(text, key, learner)
+    inner = text[text.index("(") + 1:text.rindex(")")]
+    entries = {}
+    positional = []
+    for _, piece in split_top_level(inner, ","):
+        piece = piece.strip()
+        if not piece:
+            continue
+        name, equals, rest = piece.partition("=")
+        if equals and re.fullmatch(rf"\s*{N}\s*", name):
+            entries[unquote_name(name.strip())] = _kwarg_knots(rest, key, learner)
+        else:
+            positional.append(_kwarg_knots(piece, key, learner))
+    if entries and positional:
+        raise ValueError(
+            f"{learner}(..., {key}=list(...)) mixes named and positional entries."
+        )
+    return entries if entries else positional
+
+
 def _parse_bbs_kwargs(kwargs_str: str) -> dict:
     kwargs = {}
     for m in _kwarg_matches(kwargs_str, "bbs"):
@@ -829,7 +874,9 @@ def _parse_bbs_kwargs(kwargs_str: str) -> dict:
         val = _kwarg_value(m)
         if key == "bins":
             kwargs[key] = _kwarg_bins(val, "bbs")
-        elif key in ("knots", "degree", "differences"):
+        elif key == "knots":
+            kwargs[key] = _kwarg_knots(val, key, "bbs")
+        elif key in ("degree", "differences"):
             kwargs[key] = _kwarg_number(val, key, "bbs", int)
         elif key == "df":
             kwargs[key] = _kwarg_number(val, key, "bbs")
@@ -994,8 +1041,12 @@ def _parse_bspatial_kwargs(kwargs_str: str) -> dict:
         val = _kwarg_value(m)
         if key == "bins":
             kwargs[key] = _kwarg_bins(val, "bspatial")
-        elif key in ("knots", "degree", "differences"):
+        elif key == "knots":
+            kwargs[key] = _kwarg_axis_knots(val, key, "bspatial")
+        elif key in ("degree", "differences"):
             kwargs[key] = _kwarg_number(val, key, "bspatial", int)
+        elif key == "knot_placement":
+            kwargs[key] = val.strip().strip("'\"")
         elif key == "df":
             kwargs[key] = _kwarg_number(val, key, "bspatial")
         elif key in ("lambda", "lambda_value"):

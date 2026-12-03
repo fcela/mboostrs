@@ -6,6 +6,7 @@ from mboostrs._control import boost_control
 from mboostrs._reference_settings import note as _note_setting
 from mboostrs._validate import (
     check_boundary_knots,
+    check_inner_knots,
     check_matrix,
     check_name_list,
 )
@@ -26,6 +27,72 @@ def _count(name, value, minimum=0):
     if value < minimum:
         raise ValueError(f"{name} must be >= {minimum}, got {value!r}")
     return int(value)
+
+
+def _knots_argument(name, value, boundary_knots=None):
+    """Split a ``knots=`` argument into ``(count, positions)``.
+
+    ``knots`` is, as in R ``mboost::bbs``, either the number of equally spaced
+    inner knots or a vector of inner knot positions. A vector gives
+    ``count = len(vector)`` and the sorted ``positions``; a number gives
+    ``positions = None``.
+    """
+    if np.ndim(value) == 0:
+        return _count(name, value), None
+    positions = check_inner_knots(name, value, boundary_knots)
+    return len(positions), positions
+
+
+def _axis_knots_argument(names, value):
+    """Split a `Bspatial` ``knots=`` argument into per-axis settings.
+
+    Returns ``(count, positions1, positions2)``. `value` is a number (the
+    count of equally spaced inner knots on both axes), or a pair or a dict
+    keyed by the two column names whose entries are each a count or a vector
+    of inner knot positions for that axis. An axis left out of a dict, or the
+    axes of a pair that are counts, use the same count; the two axes share one
+    count because the basis is built from a single one.
+    """
+    if isinstance(value, dict):
+        unknown = sorted(set(value) - set(names))
+        if unknown:
+            raise ValueError(
+                f"knots names {unknown!r}, which are not the coordinates "
+                f"{list(names)!r} of this term"
+            )
+        entries = [value.get(n) for n in names]
+    elif np.ndim(value) == 0:
+        count = _count("knots", value)
+        return count, None, None
+    else:
+        entries = list(value)
+        if len(entries) != 2:
+            raise ValueError(
+                "knots for a two-coordinate term is a count, a pair of "
+                "(count or positions) per axis, or a dict keyed by the "
+                f"coordinate names; got {len(entries)} entries"
+            )
+    counts, positions = [], []
+    for axis, entry in zip(names, entries, strict=True):
+        if entry is None:
+            positions.append(None)
+        elif np.ndim(entry) == 0:
+            counts.append(_count(f"knots for {axis!r}", entry))
+            positions.append(None)
+        else:
+            positions.append(check_inner_knots(f"knots for {axis!r}", entry))
+    if len(set(counts)) > 1:
+        raise ValueError(
+            "the two axes of a bspatial term share one number of inner knots; "
+            f"got {counts[0]} and {counts[1]}"
+        )
+    count = counts[0] if counts else (
+        20 if all(p is None for p in positions)
+        else max(len(p) for p in positions if p is not None)
+    )
+    if all(p is None for p in positions):
+        return count, None, None
+    return count, positions[0], positions[1]
 
 
 #: `bins="auto"` before it is resolved against the data.
@@ -293,15 +360,27 @@ class Bbs:
     """Penalized B-spline (P-spline) base-learner (R `bbs`).
 
     Expands the predictor into a B-spline basis over `knots` equally spaced
-    inner knots and penalizes the `differences`-order differences between
-    adjacent coefficients. The penalty weight is calibrated so the learner's
+    inner knots (or at the inner knot positions given as a vector) and
+    penalizes the `differences`-order differences between adjacent
+    coefficients. The penalty weight is calibrated so the learner's
     hat matrix has trace `df`. This is the default expansion of a bare column
     name in a `gamboost` formula.
 
     Args:
         name: predictor name in the data frame.
-        knots: number of inner knots (default 20). The basis has
-            `knots + degree + 1` columns.
+        knots: number of inner knots (default 20), or a vector of inner knot
+            positions as in R `mboost::bbs`. The basis has
+            `knots + degree + 1` columns. With a vector, the boundary knots
+            are the data range unless `boundary_knots` is given, and the
+            positions must be distinct and strictly inside them. The knots
+            are placed exactly where given; equally spaced positions
+            reproduce `knots=<count>`. Under `knot_placement="equidistant"`
+            the penalty is the difference penalty, which ignores the spacing
+            of the knots, as in R. Under `"quantile"` the positions replace the
+            empirical quantiles and the penalty is the integrated curvature,
+            which does account for the spacing. A vector cannot be combined
+            with `cyclic=True`, with a shape `constraint`, or with a
+            Multinomial family.
         degree: B-spline degree (default 3, cubic).
         differences: order of the difference penalty (default 2). Its null
             space — the polynomial part the penalty cannot shrink — has
@@ -332,8 +411,13 @@ class Bbs:
             ``"quantile"`` (an O-spline with deduplicated empirical-quantile
             inner knots and an exact integrated second-derivative curvature
             penalty ``integral B''(x) B''(x)^T dx`` that preserves raw-scale
-            linearity in the penalty null space).
+            linearity in the penalty null space). The curvature penalty has
+            no order, so `"quantile"` requires `differences=2`.
     """
+
+    #: Inner knot positions given as a vector, or None for equally spaced
+    #: (or quantile-placed) knots.
+    knot_positions = None
 
     #: Training range a Multinomial (Kronecker) fit places its knots over,
     #: set by that fit so a loaded model predicts without its data.
@@ -348,7 +432,11 @@ class Bbs:
                  deriv=0, bins=None, knot_placement="equidistant"):
         # Numeric-argument validation, mirroring the checks `mboost::bbs`
         # performs at construction.
-        knots = _count("knots", knots)
+        # A degenerate or reversed pair gives a basis with no support or
+        # one whose knots run backwards -- a design that is silently
+        # wrong rather than an error at fit time.
+        boundary_knots = check_boundary_knots("boundary_knots", boundary_knots)
+        knots, knot_positions = _knots_argument("knots", knots, boundary_knots)
         degree = _count("degree", degree)
         differences = _count("differences", differences)
         deriv = _count("deriv", deriv)
@@ -366,6 +454,25 @@ class Bbs:
                 raise ValueError("knot_placement='quantile' cannot be combined with cyclic=True")
             if constraint is not None:
                 raise ValueError("knot_placement='quantile' does not yet support shape constraints")
+            if differences != 2:
+                raise ValueError(
+                    "knot_placement='quantile' penalizes the integrated second "
+                    f"derivative, which has no order to set; differences={differences} "
+                    "would be ignored. Leave differences at 2."
+                )
+        if knot_positions is not None:
+            if cyclic:
+                raise ValueError(
+                    "knots given as positions cannot be combined with cyclic=True; "
+                    "a cyclic basis places its knots equally spaced"
+                )
+            if constraint is not None:
+                raise ValueError(
+                    "knots given as positions cannot be combined with a shape "
+                    "constraint; the constraint is imposed on coefficient "
+                    "differences, which describe the shape only for equally "
+                    "spaced knots"
+                )
         if df is not None:
             _positive("df", df)
             _df_against_null_space(df, 2 if knot_placement == "quantile" else differences, center)
@@ -373,6 +480,7 @@ class Bbs:
             _nonnegative("lambda_value", lambda_value)
         self.name = _single_column_name("Bbs", name)
         self.knots = knots
+        self.knot_positions = knot_positions
         self.degree = degree
         self.differences = differences
         self.df = df
@@ -380,10 +488,7 @@ class Bbs:
         self.center = center
         self.by = by
         self.cyclic = cyclic
-        # A degenerate or reversed pair gives a basis with no support or
-        # one whose knots run backwards -- a design that is silently
-        # wrong rather than an error at fit time.
-        self.boundary_knots = check_boundary_knots("boundary_knots", boundary_knots)
+        self.boundary_knots = boundary_knots
         self.deriv = deriv
         self.bins = None if bins is None else _bins("bins", bins)
         self.knot_placement = knot_placement
@@ -395,6 +500,17 @@ class Bbs:
             raise ValueError(
                 f"constraint must be one of {self.VALID_CONSTRAINTS} or None, got {constraint!r}"
             )
+        if constraint is not None:
+            ignored = [name for name, given in (
+                ("lambda_value", lambda_value is not None), ("cyclic", cyclic),
+                ("deriv", deriv != 0), ("boundary_knots", boundary_knots is not None),
+            ) if given]
+            if ignored:
+                raise ValueError(
+                    f"a shape-constrained bbs (constraint={constraint!r}) is fitted as "
+                    f"bmono, which has no {', '.join(ignored)}; the argument would be "
+                    "ignored. Remove it, or drop the constraint."
+                )
         self.constraint = constraint
 
 
@@ -530,37 +646,87 @@ class Bspatial:
     Args:
         name1: name of the first coordinate column in the data frame.
         name2: name of the second coordinate column in the data frame.
-        knots: number of inner knots for each marginal (default 20).
+        knots: number of inner knots for each marginal (default 20), or the
+            inner knot positions of each marginal: a pair
+            `([positions on axis 1], [positions on axis 2])`, or a dict keyed
+            by the two column names. Each entry of a pair or dict is either a
+            count or a vector of positions; the counts of the two axes must
+            agree, and an axis left out of a dict uses the shared count.
+            Positions are placed as given, must be distinct and lie strictly
+            inside that axis's data range, and take the difference penalty
+            (equidistant placement) or the integrated curvature penalty
+            (quantile placement) of that axis.
         degree: B-spline degree for each marginal (default 3).
         differences: order of the difference penalty for each marginal
-                     (default 2).
+                     (default 2). Must be 2 under `knot_placement="quantile"`.
         df: degrees of freedom (default 6, matching R `bspatial`).
         lambda_value: optional smoothing parameter lambda. Takes precedence
                       over df when supplied.
-        center: centre the design by spectral projection (default False).
+        center: remove the unpenalized part of the Kronecker penalty from the
+            design by spectral projection (default False). That part is the
+            span of the products of the two margins' polynomials below the
+            penalty order: the constant, both linear functions and their
+            product for second differences. The surface that remains has none
+            of them in its coefficients, so they can be fitted by separate
+            terms; smooth non-linear functions of one coordinate alone stay
+            in the surface.
         by: optional varying-coefficient variable name.
         bins: enable exact compact factor storage. Must be at least the number
             of observed levels; factor levels are never merged.
+        knot_placement: `"equidistant"` (default) places each axis's inner
+            knots equally spaced and penalizes coefficient differences, as R
+            `bspatial` does. `"quantile"` puts them at empirical quantiles of
+            that coordinate and penalizes the integrated squared second
+            derivative of each axis (an O-spline margin, as in `Bbs`).
     """
 
+    VALID_KNOT_PLACEMENTS = ("equidistant", "quantile")
+
+    #: Inner knot positions of each axis as given, `(positions1, positions2)`
+    #: with None for an axis whose knots are not given as positions.
+    knot_positions = None
+
     def __init__(self, name1, name2, *, knots=20, degree=3, differences=2,
-                 df=6, lambda_value=None, center=False, by=None, bins=None):
-        knots = _count("knots", knots)
+                 df=6, lambda_value=None, center=False, by=None, bins=None,
+                 knot_placement="equidistant"):
+        name1 = _single_column_name("Bspatial name1", name1)
+        name2 = _single_column_name("Bspatial name2", name2)
+        knots, positions1, positions2 = _axis_knots_argument((name1, name2), knots)
         degree = _count("degree", degree)
         differences = _count("differences", differences)
+        if knot_placement not in self.VALID_KNOT_PLACEMENTS:
+            raise ValueError(
+                f"knot_placement must be one of {self.VALID_KNOT_PLACEMENTS}, "
+                f"got {knot_placement!r}"
+            )
+        if knot_placement == "quantile":
+            if degree < 2:
+                raise ValueError(
+                    f"knot_placement='quantile' (O-spline) requires degree >= 2, got {degree}"
+                )
+            if differences != 2:
+                raise ValueError(
+                    "knot_placement='quantile' penalizes the integrated second "
+                    f"derivative, which has no order to set; differences={differences} "
+                    "would be ignored. Leave differences at 2."
+                )
         if df is not None:
             _positive("df", df)
             # The additive Kronecker penalty K1 (x) I + I (x) K2 has a null
             # space of dimension `differences ** 2` — the tensor product of the
             # two marginal null spaces. Verified against `mboost::bspatial`,
             # which accepts df = 4 and rejects df = 3.99 at the default
-            # differences = 2.
-            _df_against_null_space(df, differences**2, center)
+            # differences = 2. The curvature penalty has a two-dimensional
+            # null space per axis.
+            _df_against_null_space(
+                df, 4 if knot_placement == "quantile" else differences**2, center)
         if lambda_value is not None:
             _nonnegative("lambda_value", lambda_value)
-        self.name1 = _single_column_name("Bspatial name1", name1)
-        self.name2 = _single_column_name("Bspatial name2", name2)
+        self.name1 = name1
+        self.name2 = name2
         self.knots = knots
+        self.knot_positions = None if positions1 is None and positions2 is None else (
+            positions1, positions2)
         self.degree = degree
         self.differences = differences
         self.df = df
@@ -568,6 +734,7 @@ class Bspatial:
         self.center = center
         self.by = by
         self.bins = None if bins is None else _bins("bins", bins)
+        self.knot_placement = knot_placement
         if self.bins is not None and by is not None:
             raise ValueError("binned Bspatial with by= is not implemented; omit bins to use the exact learner")
 

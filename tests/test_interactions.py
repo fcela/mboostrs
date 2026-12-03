@@ -375,7 +375,7 @@ def test_marginal_argument_the_tensor_would_drop_is_rejected():
     read that off.
     """
     data = _group_slope_data(n=50)
-    with pytest.raises(ValueError, match="does not carry 'center'"):
+    with pytest.raises(ValueError, match="center=TRUE centers the tensor as a whole"):
         expand_interactions("y ~ bbs(x, center=True) %X% brandom(g)", data)
     with pytest.raises(ValueError, match="does not carry 'nonsense'"):
         expand_interactions("y ~ bbs(x, df=4, nonsense=2) %X% brandom(g)", data)

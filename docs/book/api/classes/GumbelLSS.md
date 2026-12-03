@@ -19,7 +19,7 @@ for *minima*, and its `RG` is the right-skewed form usually meant by
 `mu = 0.5, sigma = 2`, the risk is 9.042800226406863, matching
 `-sum(dRG(..., log = TRUE))`; `dGU` gives 9.161943.
 
-Source: [`python/mboostrs/gamlss.py` lines 2197-2248](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2197-L2248)
+Source: [`python/mboostrs/gamlss.py` lines 2220-2271](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2220-L2271)
 
 ## Members
 
@@ -48,7 +48,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2213-2219](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2213-L2219)
+Source: [`python/mboostrs/gamlss.py` lines 2236-2242](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2236-L2242)
 
 (gumbellss-mean)=
 ## `GumbelLSS.mean`
@@ -61,7 +61,7 @@ GumbelLSS.mean(params) -> ndarray
 
 Conditional response mean, `mu + EulerGamma * sigma`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2221-2223](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2221-L2223)
+Source: [`python/mboostrs/gamlss.py` lines 2244-2246](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2244-L2246)
 
 (gumbellss-cdf)=
 ## `GumbelLSS.cdf`
@@ -81,7 +81,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2225-2233](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2225-L2233)
+Source: [`python/mboostrs/gamlss.py` lines 2248-2256](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2248-L2256)
 
 (gumbellss-quantile)=
 ## `GumbelLSS.quantile`
@@ -94,7 +94,7 @@ GumbelLSS.quantile(p, params) -> ndarray
 
 Gumbel (maxima) quantile, `mu - sigma * log(-log(p))`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2235-2237](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2235-L2237)
+Source: [`python/mboostrs/gamlss.py` lines 2258-2260](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2258-L2260)
 
 (gumbellss-pdf)=
 ## `GumbelLSS.pdf`
@@ -114,4 +114,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2239-2248](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2239-L2248)
+Source: [`python/mboostrs/gamlss.py` lines 2262-2271](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2262-L2271)
