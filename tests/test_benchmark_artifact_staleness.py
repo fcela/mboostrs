@@ -173,10 +173,23 @@ def test_predating_artifacts_warn_even_when_a_page_reads_them(repo, capsys):
     assert "1 benchmark artifact(s) predate the public history" in capsys.readouterr().err
 
 
-def test_stale_read_by_page_artifact_fails_and_is_named(repo, capsys):
+def test_stale_read_by_page_artifact_is_a_warning_outside_a_release(repo, capsys):
+    """A pull request is not stopped by a page artifact older than the code: it is
+    listed with the pages that read it, and the check passes."""
     _policy(repo, ["bench_current.json", "bench_old.json", "bench_none.json"],
             ["bench_missing.json"])
-    assert check_docs.main([]) == 1
+    assert check_docs.main([]) == 0
+    err = capsys.readouterr().err
+    assert "Benchmark artifacts read by pages that are older than the code" in err
+    assert "- cases/bench_old.json: older than code changes" in err
+    assert "- cases/bench_none.json: no commit recorded" in err
+    assert "bench_current.json" not in err
+
+
+def test_stale_read_by_page_artifact_fails_a_release_and_is_named(repo, capsys):
+    _policy(repo, ["bench_current.json", "bench_old.json", "bench_none.json"],
+            ["bench_missing.json"])
+    assert check_docs.main(["--release"]) == 1
     err = capsys.readouterr().err
     failures = [line for line in err.splitlines()
                 if line.startswith("- benchmark artifact read by a page is not current")]

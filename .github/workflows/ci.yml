@@ -342,7 +342,7 @@ jobs:
       - name: Validate documentation sources
         run: |
           python docs/book/check_cells.py
-          python docs/book/check_docs.py
+          python docs/book/check_docs.py ${{ startsWith(github.head_ref, 'release/') && '--release' || '' }}
           python docs/book/check_register.py
 
       - name: Check the generated API manual is current
