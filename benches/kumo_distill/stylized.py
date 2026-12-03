@@ -144,7 +144,7 @@ def _log(msg, t0):
     print(f"real: {msg} at {time.perf_counter() - t0:.0f}s", file=sys.stderr, flush=True)
 
 
-def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=20000):
+def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=20000, nu=None):
     import mboostrs as mb
     t0 = time.perf_counter()
     lss = mb.LogisticLSS() if family == "logistic" else mb.GaussianLSS()
@@ -154,12 +154,12 @@ def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=20000):
     res = {"formulas": forms}
     try:
         _log("start boosted", t0)
-        m = mb.gamboostLSS(forms, TR.filter(pl.Series(~hold)), families=lss, mstop=max_steps, method="noncyclic")
+        m = mb.gamboostLSS(forms, TR.filter(pl.Series(~hold)), families=lss, mstop=max_steps, method="noncyclic", nu=nu)
         _log("boosted on 80%", t0)
         grid = sorted({int(g) for g in np.geomspace(20, max_steps, 20)})
         g = grid[int(np.argmin([lss_crps(m, TR.filter(pl.Series(hold)), ytr[hold], family, g) for g in grid]))]
         _log(f"step count {g} chosen", t0)
-        full = mb.gamboostLSS(forms, TR, families=lss, mstop=g, method="noncyclic")
+        full = mb.gamboostLSS(forms, TR, families=lss, mstop=g, method="noncyclic", nu=nu)
         _log("boosted on all rows", t0)
         res.update({"boosted_steps": g, "boosted_crps_test": lss_crps(full, TE, yte, family)})
     except Exception as exc:  # noqa: BLE001
