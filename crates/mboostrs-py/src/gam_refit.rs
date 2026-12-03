@@ -894,6 +894,16 @@ fn basis_from_dict(recipe: &Bound<'_, PyDict>) -> PyResult<mboostrs_core::gam::T
                 degree: get("degree")?.extract()?,
                 differences: get("differences")?.extract()?,
                 cyclic,
+                inner_knots: recipe
+                    .get_item("inner_knots")?
+                    .filter(|v| !v.is_none())
+                    .map(|v| v.extract::<Vec<f64>>())
+                    .transpose()?,
+                ospline: recipe
+                    .get_item("ospline")?
+                    .map(|v| v.extract::<bool>())
+                    .transpose()?
+                    .unwrap_or(false),
             }
         }
         "bols" => TermBasis::Bols {
@@ -921,6 +931,7 @@ fn basis_from_dict(recipe: &Bound<'_, PyDict>) -> PyResult<mboostrs_core::gam::T
 /// A term's raw design at the given variable values and its penalties,
 /// built by the core from a basis recipe (`{"kind": "bbs", "boundary": (lo,
 /// hi), "n_knots", "degree", "differences", "cyclic" (optional, default
+/// false), "inner_knots" (optional positions), "ospline" (optional, default
 /// false)}`, `{"kind": "bols",
 /// "intercept", "ridge"}`, `{"kind": "brandom" | "byfactor", "levels"}` with
 /// level codes, or `{"kind": "tensor", "left", "right"}`).
@@ -968,4 +979,39 @@ pub fn kron<'py>(
     b: PyReadonlyArray2<'py, f64>,
 ) -> Bound<'py, PyArray2<f64>> {
     mboostrs_core::gam::kron(&a.as_array().to_owned(), &b.as_array().to_owned()).into_pyarray(py)
+}
+
+/// The map `U` that removes a penalty's null space from a design over its
+/// rows: `design @ U` is orthogonal over the rows to the unpenalized
+/// functions and carries an identity penalty (see
+/// `mboostrs_core::gam::orthogonal_centering_transform`).
+#[pyfunction]
+pub fn orthogonal_centering_transform<'py>(
+    py: Python<'py>,
+    design: PyReadonlyArray2<'py, f64>,
+    penalty: PyReadonlyArray2<'py, f64>,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    mboostrs_core::gam::orthogonal_centering_transform(design.as_array(), penalty.as_array())
+        .map(|transform| transform.into_pyarray(py))
+        .map_err(mboostrs_error_to_pyerr)
+}
+
+/// A design times a transform, `design @ transform`.
+#[pyfunction]
+pub fn apply_transform<'py>(
+    py: Python<'py>,
+    design: PyReadonlyArray2<'py, f64>,
+    transform: PyReadonlyArray2<'py, f64>,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    if design.as_array().ncols() != transform.as_array().nrows() {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "the design has {} columns but the transform has {} rows",
+            design.as_array().ncols(),
+            transform.as_array().nrows()
+        )));
+    }
+    Ok(design
+        .as_array()
+        .dot(&transform.as_array())
+        .into_pyarray(py))
 }

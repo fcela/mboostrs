@@ -3381,11 +3381,11 @@ mod tests {
             let w = Array1::ones(n);
             let fmat = folds(n);
             let bp1 = LearnerBlueprint::bbs_ospline_binned(
-                x1, "x1", 12, 3, 4.0, None, false, None, None, 0, 64,
+                x1, "x1", 12, 3, 4.0, None, false, None, None, 0, 64, None,
             )
             .unwrap();
             let bp2 = LearnerBlueprint::bbs_ospline_binned(
-                x2, "x2", 12, 3, 4.0, None, false, None, None, 0, 64,
+                x2, "x2", 12, 3, 4.0, None, false, None, None, 0, 64, None,
             )
             .unwrap();
             let prep = BlueprintPrep(vec![bp1, bp2]);

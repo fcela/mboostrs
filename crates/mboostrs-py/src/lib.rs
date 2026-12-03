@@ -1237,6 +1237,26 @@ where
     }
 }
 
+/// Refuse a learner specification that sets an option the learner kind does
+/// not implement, instead of building the learner without it.
+fn refuse_spec_option(spec: &Bound<'_, PyDict>, kind: &str, name: &str, key: &str) -> PyResult<()> {
+    match spec.get_item(key)? {
+        Some(value) if !value.is_none() => {
+            let is_default_placement = key == "knot_placement"
+                && value
+                    .extract::<String>()
+                    .is_ok_and(|text| text == "equidistant");
+            if is_default_placement {
+                return Ok(());
+            }
+            Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "{kind} {name:?} does not support {key}"
+            )))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Convert the compact language-level learner dictionaries into core-owned,
 /// weight-independent blueprints. Fitting, CV, and stability selection all use
 /// this function and [`LearnerBlueprint::prepare`], preventing their learner
@@ -1319,30 +1339,34 @@ fn parse_learner_blueprint_list(
                     let knot_placement = optional_spec_value::<String>(spec, "knot_placement")?
                         .unwrap_or_else(|| "equidistant".to_string());
                     let bins = optional_spec_value::<usize>(spec, "bins")?;
+                    let knot_positions = optional_spec_value::<Vec<f64>>(spec, "knot_positions")?;
                     if knot_placement == "quantile" {
                         if let Some(bins) = bins.filter(|_| by.is_none() && !cyclic) {
                             LearnerBlueprint::bbs_ospline_binned(
                                 x, name, knots, degree, df, lambda, center, by, boundary, deriv,
-                                bins,
+                                bins, knot_positions,
                             )
                         } else {
                             LearnerBlueprint::bbs_ospline(
                                 x, name, knots, degree, df, lambda, center, by, boundary, deriv,
+                                knot_positions,
                             )
                         }
                     } else if let Some(bins) = bins {
                         LearnerBlueprint::bbs_binned(
                             x, name, knots, degree, differences, df, lambda, center, by,
-                            cyclic, boundary, deriv, bins,
+                            cyclic, boundary, deriv, bins, knot_positions,
                         )
                     } else {
                         LearnerBlueprint::bbs(
                             x, name, knots, degree, differences, df, lambda, center, by,
-                            cyclic, boundary, deriv,
+                            cyclic, boundary, deriv, knot_positions,
                         )
                     }
                 },
                 "kronecker_bbs" => {
+                    refuse_spec_option(spec, "kronecker_bbs", &name, "knot_positions")?;
+                    refuse_spec_option(spec, "kronecker_bbs", &name, "knot_placement")?;
                     let knots = optional_spec_value::<usize>(spec, "knots")?.unwrap_or(20);
                     let degree = optional_spec_value::<usize>(spec, "degree")?.unwrap_or(3);
                     let differences =
@@ -1415,19 +1439,37 @@ fn parse_learner_blueprint_list(
                         optional_spec_value::<(f64, f64)>(spec, "boundary_knots1")?;
                     let boundary2 =
                         optional_spec_value::<(f64, f64)>(spec, "boundary_knots2")?;
+                    let knot_positions1 =
+                        optional_spec_value::<Vec<f64>>(spec, "knot_positions1")?;
+                    let knot_positions2 =
+                        optional_spec_value::<Vec<f64>>(spec, "knot_positions2")?;
+                    let quantile = match optional_spec_value::<String>(spec, "knot_placement")?
+                        .as_deref()
+                    {
+                        None | Some("equidistant") => false,
+                        Some("quantile") => true,
+                        Some(other) => {
+                            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                                "bspatial {name}: knot_placement must be 'equidistant' or \
+                                 'quantile', got {other:?}"
+                            )))
+                        }
+                    };
                     if let Some(bins) = optional_spec_value::<usize>(spec, "bins")? {
                         LearnerBlueprint::bspatial_binned(
                             x, x2, name, knots, degree, differences, df, lambda, center, by,
-                            boundary1, boundary2, bins,
+                            boundary1, boundary2, bins, knot_positions1, knot_positions2,
+                            quantile,
                         )
                     } else {
                         LearnerBlueprint::bspatial(
                             x, x2, name, knots, degree, differences, df, lambda, center, by,
-                            boundary1, boundary2,
+                            boundary1, boundary2, knot_positions1, knot_positions2, quantile,
                         )
                     }
                 }
                 "bmono" => {
+                    refuse_spec_option(spec, "bmono", &name, "knot_positions")?;
                     let constraint_name = optional_spec_value::<String>(spec, "constraint")?
                         .unwrap_or_else(|| "increasing".to_string());
                     let constraint = match constraint_name.as_str() {
@@ -1461,6 +1503,7 @@ fn parse_learner_blueprint_list(
                     )
                 }
                 "bconstrained" => {
+                    refuse_spec_option(spec, "bconstrained", &name, "knot_positions")?;
                     let c_obj = required_spec_item(spec, "C")?;
                     let c: PyReadonlyArray2<'_, f64> = c_obj.extract().map_err(|_| {
                         pyo3::exceptions::PyTypeError::new_err(format!(
@@ -4818,18 +4861,50 @@ fn coef_glmboost_py(
     Ok((result.indices, result.values))
 }
 
+/// Inner knots at the empirical quantiles of `x`, strictly inside the
+/// boundary knots, ties and zero-inflated clusters removed. These are the
+/// inner knots of `bbs(..., knot_placement="quantile")`.
+#[pyfunction]
+fn quantile_inner_knots(
+    x: PyReadonlyArray1<'_, f64>,
+    boundary_knots: (f64, f64),
+    n_inner: usize,
+) -> PyResult<Vec<f64>> {
+    if !boundary_knots.0.is_finite()
+        || !boundary_knots.1.is_finite()
+        || boundary_knots.0 >= boundary_knots.1
+    {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "boundary_knots must contain two finite increasing values",
+        ));
+    }
+    let values = x.as_array().to_owned();
+    Ok(mboostrs_core::learners::quantile_inner_knots(
+        values.as_slice().expect("owned x is contiguous"),
+        boundary_knots,
+        n_inner,
+    ))
+}
+
 /// Raw (un-centered) B-spline basis at `x` using the training boundary knots,
 /// matching the design `prepare_kronecker_bbs` builds. Returned row-major as a
 /// flat `(n * p)` vector with `p = n_knots + degree + 1`. Used by the Python
 /// Multinomial newdata predictor to evaluate bbs learners on new x.
+///
+/// `inner_knots` places the inner knots at those positions (`n_knots` is then
+/// ignored). With `quantile`, the basis is the O-spline basis: its inner knots
+/// are `inner_knots`, or the empirical quantiles of `x` when none are given.
 #[pyfunction]
+#[pyo3(signature = (x, boundary_knots, n_knots, degree, inner_knots=None, quantile=false))]
 fn bbs_raw_design(
     x: PyReadonlyArray1<'_, f64>,
     boundary_knots: (f64, f64),
     n_knots: usize,
     degree: usize,
+    inner_knots: Option<Vec<f64>>,
+    quantile: bool,
 ) -> PyResult<(Vec<f64>, usize)> {
-    if n_knots == 0 {
+    if n_knots == 0 && inner_knots.is_none() {
         return Err(pyo3::exceptions::PyValueError::new_err(
             "n_knots must be a positive integer",
         ));
@@ -4848,13 +4923,27 @@ fn bbs_raw_design(
             "x must contain at least one finite value and no NaN or infinity",
         ));
     }
-    let knots = bspline_knots(boundary_knots, n_knots, degree);
-    let basis = bspline_basis_extrap(
-        xv.as_slice().expect("owned x is contiguous"),
-        &knots,
-        degree,
-        boundary_knots,
-    );
+    let xs = xv.as_slice().expect("owned x is contiguous");
+    let inner = match inner_knots {
+        Some(values) => Some(
+            mboostrs_core::learners::validate_inner_knots(&values, boundary_knots)
+                .map_err(pyo3::exceptions::PyValueError::new_err)?,
+        ),
+        None => None,
+    };
+    let knots = match (inner, quantile) {
+        (Some(inner), true) => {
+            mboostrs_core::learners::ospline_knots_from_inner(boundary_knots, &inner, degree)
+        }
+        (Some(inner), false) => {
+            mboostrs_core::learners::bspline_knots_from_inner(boundary_knots, &inner, degree)
+        }
+        (None, true) => {
+            mboostrs_core::learners::bspline_quantile_knots(xs, boundary_knots, n_knots, degree)
+        }
+        (None, false) => bspline_knots(boundary_knots, n_knots, degree),
+    };
+    let basis = bspline_basis_extrap(xs, &knots, degree, boundary_knots);
     let p = basis.ncols();
     Ok((basis.iter().copied().collect(), p))
 }
@@ -10620,6 +10709,11 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<gam_refit::GamlssRefitCore>()?;
     m.add_function(wrap_pyfunction!(gam_refit::term_basis_design, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::row_tensor, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        gam_refit::orthogonal_centering_transform,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(gam_refit::apply_transform, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::kron, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::gam_refit_core_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::gamlss_refit_core_from_json, m)?)?;
@@ -10636,6 +10730,7 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(coef_glmboost_py, m)?)?;
     m.add_function(wrap_pyfunction!(predict_gamboost, m)?)?;
     m.add_function(wrap_pyfunction!(bbs_raw_design, m)?)?;
+    m.add_function(wrap_pyfunction!(quantile_inner_knots, m)?)?;
     m.add_function(wrap_pyfunction!(family_diagnostics, m)?)?;
     m.add_function(wrap_pyfunction!(family_class, m)?)?;
     m.add_function(wrap_pyfunction!(glmboost_design, m)?)?;

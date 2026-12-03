@@ -68,4 +68,4 @@ Example:
 True
 ```
 
-Source: [`python/mboostrs/learners.py` lines 1353-1424](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1353-L1424)
+Source: [`python/mboostrs/learners.py` lines 1520-1591](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1520-L1591)

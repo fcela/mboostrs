@@ -165,7 +165,7 @@ def test_a_numeric_argument_names_the_learner_when_it_will_not_convert():
 
 def test_an_integer_argument_says_it_wants_an_integer():
     with pytest.raises(ValueError, match="is not an integer"):
-        _parse("y ~ bbs(x, knots=c(1,2,3))")
+        _parse("y ~ bbs(x, degree=c(1,2,3))")
 
 
 def test_an_unknown_keyword_is_still_rejected():

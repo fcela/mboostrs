@@ -1101,6 +1101,12 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
   differences <- as.integer(args$named$differences %||% 2)
   # mboost's bbs default is center = FALSE; match it.
   center <- as.logical(args$named$center %||% FALSE)
+  if (!is.null(args$named$knots) &&
+      is.na(suppressWarnings(as.numeric(as.character(args$named$knots))))) {
+    stop("bbs knots must be a number of inner knots; a vector of knot positions ",
+         "(mboost's bbs(x, knots = c(...))) is available in the Python interface only",
+         call. = FALSE)
+  }
   knots <- as.integer(args$named$knots %||% 20)   # inner knots (mboost default)
   lambda <- args$named$lambda  # NULL means use df
   deriv <- as.integer(args$named$deriv %||% 0)
@@ -1628,6 +1634,16 @@ gamboost <- function(formula, data, family = Gaussian(), control = boost_control
   # FALSE. This frontend used 10 and TRUE, so a default bspatial fitted a
   # different, smaller and null-space-free surface.
   center <- as.logical(args$named$center %||% FALSE)
+  if (!is.null(args$named$knots) &&
+      is.na(suppressWarnings(as.numeric(as.character(args$named$knots))))) {
+    stop("bspatial knots must be a number of inner knots; knot positions per axis ",
+         "are available in the Python interface only", call. = FALSE)
+  }
+  if (!is.null(args$named$knot_placement) &&
+      !identical(gsub("[\"']", "", as.character(args$named$knot_placement)), "equidistant")) {
+    stop("bspatial knot_placement other than 'equidistant' is available in the Python ",
+         "interface only", call. = FALSE)
+  }
   knots <- as.integer(args$named$knots %||% 20)
   lambda <- args$named$lambda
 

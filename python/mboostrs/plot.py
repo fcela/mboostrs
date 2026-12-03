@@ -2335,9 +2335,12 @@ def _plot_lss_bbs(model, k, p, n_points):
     for li, ln in enumerate(learners):
         x_train = np.asarray(getattr(data, ln.name, data[ln.name]), dtype=np.float64)
         bk = (float(x_train.min()), float(x_train.max()))
+        positions = getattr(ln, "knot_positions", None)
         flat, pcols = bbs_raw_design(
             np.ascontiguousarray(x_train, dtype=np.float64),
             bk, int(ln.knots), int(ln.degree),
+            None if positions is None else list(positions),
+            getattr(ln, "knot_placement", "equidistant") == "quantile",
         )
         bases_cache[li] = np.asarray(flat, dtype=np.float64).reshape(len(x_train), pcols)
 

@@ -1514,6 +1514,7 @@ impl LearnerBlueprint {
         cyclic: bool,
         boundary_knots: Option<(f64, f64)>,
         deriv: usize,
+        inner_knots: Option<Vec<f64>>,
     ) -> Result<Self, MboostrsError> {
         let name = name.into();
         validate_blueprint_vector(&x, &name, "x")?;
@@ -1593,21 +1594,40 @@ impl LearnerBlueprint {
             ));
         }
 
+        let inner_knots = match inner_knots {
+            Some(_) if cyclic => {
+                return Err(MboostrsError::LearnerSetup(
+                    name,
+                    "knot positions cannot be combined with cyclic=TRUE; a cyclic basis \
+                     places its knots equidistantly"
+                        .to_string(),
+                ))
+            }
+            Some(values) => Some(
+                validate_inner_knots(&values, boundary_knots)
+                    .map_err(|message| MboostrsError::LearnerSetup(name.clone(), message))?,
+            ),
+            None => None,
+        };
+        let knots = match (&inner_knots, cyclic) {
+            (Some(inner), _) => bspline_knots_from_inner(boundary_knots, inner, degree),
+            (None, true) => cyclic_bspline_knots(boundary_knots, n_knots, degree),
+            (None, false) => bspline_knots(boundary_knots, n_knots, degree),
+        };
         let by_view = by.as_ref().map(|values| values.view());
-        let (design, penalty) = build_bbs_template(
+        let (design, penalty) = build_bbs_template_from_knots(
             x.view(),
-            n_knots,
+            &knots,
             degree,
             differences,
             center,
             by_view,
             cyclic,
-            Some(boundary_knots),
+            boundary_knots,
             deriv,
         );
         let by_values = by.as_ref().map(|values| values.to_vec());
         let basis_info = if center {
-            let knots = bspline_knots(boundary_knots, n_knots, degree);
             let p = knots.len() - degree - 1;
             // Same differenceMatrix transform the fit path applies
             // (build_bbs_template), so replayed designs match fitted ones.
@@ -1624,22 +1644,13 @@ impl LearnerBlueprint {
                 by: by_values,
                 deriv,
             }
-        } else if cyclic {
-            BasisInfo::BbsUncentered {
-                knots: cyclic_bspline_knots(boundary_knots, n_knots, degree),
-                degree,
-                boundary_knots,
-                by: by_values,
-                cyclic: true,
-                deriv,
-            }
         } else {
             BasisInfo::BbsUncentered {
-                knots: bspline_knots(boundary_knots, n_knots, degree),
+                knots,
                 degree,
                 boundary_knots,
                 by: by_values,
-                cyclic: false,
+                cyclic,
                 deriv,
             }
         };
@@ -1675,6 +1686,7 @@ impl LearnerBlueprint {
         by: Option<Array1<f64>>,
         boundary_knots: Option<(f64, f64)>,
         deriv: usize,
+        inner_knots: Option<Vec<f64>>,
     ) -> Result<Self, MboostrsError> {
         let name = name.into();
         validate_blueprint_vector(&x, &name, "x")?;
@@ -1742,7 +1754,8 @@ impl LearnerBlueprint {
         }
 
         let x_slice = x.as_slice().expect("x contiguous");
-        let knots = bspline_quantile_knots(x_slice, boundary_knots, n_knots, degree);
+        let knots =
+            ospline_blueprint_knots(&name, x_slice, boundary_knots, n_knots, degree, inner_knots)?;
         let mut design = if deriv > 0 {
             bspline_basis_with_deriv(x_slice, &knots, degree, deriv)
         } else {
@@ -1819,6 +1832,7 @@ impl LearnerBlueprint {
         boundary_knots: Option<(f64, f64)>,
         deriv: usize,
         bins: usize,
+        inner_knots: Option<Vec<f64>>,
     ) -> Result<Self, MboostrsError> {
         let name = name.into();
         validate_blueprint_vector(&x, &name, "x")?;
@@ -1885,7 +1899,8 @@ impl LearnerBlueprint {
         }
 
         let x_slice = x.as_slice().expect("x contiguous");
-        let knots = bspline_quantile_knots(x_slice, boundary_knots, n_knots, degree);
+        let knots =
+            ospline_blueprint_knots(&name, x_slice, boundary_knots, n_knots, degree, inner_knots)?;
         let penalty_raw = ospline_curvature_penalty(&knots, boundary_knots, degree);
         let binning = quantile_bin_column(x.view(), bins)
             .map_err(|error| MboostrsError::LearnerSetup(name.clone(), error.to_string()))?;
@@ -2030,6 +2045,7 @@ impl LearnerBlueprint {
         boundary_knots: Option<(f64, f64)>,
         deriv: usize,
         bins: usize,
+        inner_knots: Option<Vec<f64>>,
     ) -> Result<Self, MboostrsError> {
         let name = name.into();
         validate_blueprint_vector(&x, &name, "x")?;
@@ -2095,22 +2111,41 @@ impl LearnerBlueprint {
                 "boundary_knots must contain two finite increasing values".to_string(),
             ));
         }
+        let inner_knots = match inner_knots {
+            Some(_) if cyclic => {
+                return Err(MboostrsError::LearnerSetup(
+                    name,
+                    "knot positions cannot be combined with cyclic=TRUE; a cyclic basis \
+                     places its knots equidistantly"
+                        .to_string(),
+                ))
+            }
+            Some(values) => Some(
+                validate_inner_knots(&values, boundary_knots)
+                    .map_err(|message| MboostrsError::LearnerSetup(name.clone(), message))?,
+            ),
+            None => None,
+        };
+        let knots = match (&inner_knots, cyclic) {
+            (Some(inner), _) => bspline_knots_from_inner(boundary_knots, inner, degree),
+            (None, true) => cyclic_bspline_knots(boundary_knots, n_knots, degree),
+            (None, false) => bspline_knots(boundary_knots, n_knots, degree),
+        };
         let binning = quantile_bin_column(x.view(), bins)
             .map_err(|error| MboostrsError::LearnerSetup(name.clone(), error.to_string()))?;
         let representatives = ArrayView1::from(binning.values.as_ref());
-        let (basis, penalty) = build_bbs_template(
+        let (basis, penalty) = build_bbs_template_from_knots(
             representatives,
-            n_knots,
+            &knots,
             degree,
             differences,
             center,
             None,
             cyclic,
-            Some(boundary_knots),
+            boundary_knots,
             deriv,
         );
         let inner_basis_info = if center {
-            let knots = bspline_knots(boundary_knots, n_knots, degree);
             let p = knots.len() - degree - 1;
             let (centering_mat, centering_cols) = raw_diff_matrix(p, differences)
                 .and_then(|matrix| compute_centering_transform_diff(&matrix, p))
@@ -2125,22 +2160,13 @@ impl LearnerBlueprint {
                 by: None,
                 deriv,
             }
-        } else if cyclic {
-            BasisInfo::BbsUncentered {
-                knots: cyclic_bspline_knots(boundary_knots, n_knots, degree),
-                degree,
-                boundary_knots,
-                by: None,
-                cyclic: true,
-                deriv,
-            }
         } else {
             BasisInfo::BbsUncentered {
-                knots: bspline_knots(boundary_knots, n_knots, degree),
+                knots,
                 degree,
                 boundary_knots,
                 by: None,
-                cyclic: false,
+                cyclic,
                 deriv,
             }
         };
@@ -2510,6 +2536,9 @@ impl LearnerBlueprint {
         by: Option<Array1<f64>>,
         boundary_knots1: Option<(f64, f64)>,
         boundary_knots2: Option<(f64, f64)>,
+        inner_knots1: Option<Vec<f64>>,
+        inner_knots2: Option<Vec<f64>>,
+        quantile: bool,
     ) -> Result<Self, MboostrsError> {
         let name = name.into();
         validate_blueprint_vector(&x1, &name, "x1")?;
@@ -2584,8 +2613,28 @@ impl LearnerBlueprint {
             }
         }
 
-        let knots1 = bspline_knots(boundary_knots1, n_knots, degree);
-        let knots2 = bspline_knots(boundary_knots2, n_knots, degree);
+        let (knots1, k1) = spatial_margin(
+            &name,
+            "knots for the first axis",
+            &x1,
+            boundary_knots1,
+            n_knots,
+            degree,
+            differences,
+            inner_knots1,
+            quantile,
+        )?;
+        let (knots2, k2) = spatial_margin(
+            &name,
+            "knots for the second axis",
+            &x2,
+            boundary_knots2,
+            n_knots,
+            degree,
+            differences,
+            inner_knots2,
+            quantile,
+        )?;
         let b1 = bspline_basis_extrap(
             x1.as_slice().expect("validated Array1 is contiguous"),
             &knots1,
@@ -2616,8 +2665,6 @@ impl LearnerBlueprint {
                 }
             }
         }
-        let k1 = diff_penalty(p1, differences);
-        let k2 = diff_penalty(p2, differences);
         let raw_penalty = kron(&k1, &Array2::eye(p2)) + kron(&Array2::eye(p1), &k2);
         let (design, penalty, centering_mat) = if center {
             let (transform, columns) = compute_centering_transform(&raw_penalty, raw_columns);
@@ -2671,6 +2718,9 @@ impl LearnerBlueprint {
         boundary_knots1: Option<(f64, f64)>,
         boundary_knots2: Option<(f64, f64)>,
         bins_per_axis: usize,
+        inner_knots1: Option<Vec<f64>>,
+        inner_knots2: Option<Vec<f64>>,
+        quantile: bool,
     ) -> Result<Self, MboostrsError> {
         let name = name.into();
         validate_blueprint_vector(&x1, &name, "x1")?;
@@ -2729,8 +2779,28 @@ impl LearnerBlueprint {
         }
         let grid = quantile_bin_grid(x1.view(), x2.view(), bins_per_axis)
             .map_err(|error| MboostrsError::LearnerSetup(name.clone(), error.to_string()))?;
-        let knots1 = bspline_knots(boundary_knots1, n_knots, degree);
-        let knots2 = bspline_knots(boundary_knots2, n_knots, degree);
+        let (knots1, k1) = spatial_margin(
+            &name,
+            "knots for the first axis",
+            &x1,
+            boundary_knots1,
+            n_knots,
+            degree,
+            differences,
+            inner_knots1,
+            quantile,
+        )?;
+        let (knots2, k2) = spatial_margin(
+            &name,
+            "knots for the second axis",
+            &x2,
+            boundary_knots2,
+            n_knots,
+            degree,
+            differences,
+            inner_knots2,
+            quantile,
+        )?;
         let b1 = bspline_basis_extrap(&grid.values1, &knots1, degree, boundary_knots1);
         let b2 = bspline_basis_extrap(&grid.values2, &knots2, degree, boundary_knots2);
         let p1 = b1.ncols();
@@ -2744,8 +2814,6 @@ impl LearnerBlueprint {
                 }
             }
         }
-        let k1 = diff_penalty(p1, differences);
-        let k2 = diff_penalty(p2, differences);
         let raw_penalty = kron(&k1, &Array2::eye(p2)) + kron(&Array2::eye(p1), &k2);
         let (basis, penalty, centering_mat) = if center {
             let (transform, columns) = compute_centering_transform(&raw_penalty, raw_columns);
@@ -10796,18 +10864,164 @@ pub fn bspline_knots(boundary_knots: (f64, f64), n_inner: usize, degree: usize) 
     knots
 }
 
-/// Build a clamped quantile-spaced B-spline knot sequence for O-splines.
+/// Check explicit inner knot positions against the boundary knots and return
+/// them sorted.
 ///
-/// Places up to `n_inner` interior knots at empirical quantiles of `x` strictly
-/// inside `(bk_lo, bk_hi)` (deduplicating ties and zero-inflated clusters) and
-/// clamps `degree + 1` knots at each boundary so the basis forms a partition of
-/// unity and reproduces all polynomials up to `degree` on `[bk_lo, bk_hi]`.
-pub fn bspline_quantile_knots(
+/// The positions must be finite, distinct, and strictly inside the open
+/// interval between the boundary knots; a knot on a boundary or outside it
+/// would give a basis function with no support, or a repeated knot. Order is
+/// free, as in R `mboost::bbs`, where `knots` is a set of positions.
+pub fn validate_inner_knots(inner: &[f64], boundary_knots: (f64, f64)) -> Result<Vec<f64>, String> {
+    if inner.is_empty() {
+        return Err(
+            "knots must be a positive count or a non-empty vector of positions".to_string(),
+        );
+    }
+    if let Some(bad) = inner.iter().find(|value| !value.is_finite()) {
+        return Err(format!("knot positions must be finite; got {bad}"));
+    }
+    let mut sorted = inner.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    if let Some(pair) = sorted.windows(2).find(|pair| pair[0] >= pair[1]) {
+        return Err(format!(
+            "knot positions must be distinct; {} appears more than once",
+            pair[0]
+        ));
+    }
+    let (lo, hi) = boundary_knots;
+    if sorted[0] <= lo || sorted[sorted.len() - 1] >= hi {
+        return Err(format!(
+            "knot positions must lie strictly inside the boundary knots ({lo}, {hi});              got values from {} to {}",
+            sorted[0],
+            sorted[sorted.len() - 1]
+        ));
+    }
+    Ok(sorted)
+}
+
+/// Full O-spline knot sequence of a blueprint: the given inner positions
+/// (validated against the boundary knots), or empirical quantiles of `x`.
+fn ospline_blueprint_knots(
+    name: &str,
     x: &[f64],
     boundary_knots: (f64, f64),
-    n_inner: usize,
+    n_knots: usize,
+    degree: usize,
+    inner_knots: Option<Vec<f64>>,
+) -> Result<Vec<f64>, MboostrsError> {
+    match inner_knots {
+        Some(values) => {
+            let inner = validate_inner_knots(&values, boundary_knots)
+                .map_err(|message| MboostrsError::LearnerSetup(name.to_string(), message))?;
+            Ok(ospline_knots_from_inner(boundary_knots, &inner, degree))
+        }
+        None => Ok(bspline_quantile_knots(x, boundary_knots, n_knots, degree)),
+    }
+}
+
+/// One axis of a `bspatial` surface: its full knot sequence and its
+/// roughness penalty on the raw basis.
+///
+/// With `quantile` the axis is an O-spline: inner knots at empirical
+/// quantiles of `x` (or the given positions) and the integrated
+/// second-derivative penalty. Otherwise the knots are equidistant (or the
+/// given positions) and the penalty is the `differences`-order difference
+/// penalty, as R `mboost` builds a `bbs` margin.
+#[allow(clippy::too_many_arguments)]
+fn spatial_margin(
+    name: &str,
+    label: &str,
+    x: &Array1<f64>,
+    boundary_knots: (f64, f64),
+    n_knots: usize,
+    degree: usize,
+    differences: usize,
+    inner_knots: Option<Vec<f64>>,
+    quantile: bool,
+) -> Result<(Vec<f64>, Array2<f64>), MboostrsError> {
+    let fail = |message: String| MboostrsError::LearnerSetup(name.to_string(), message);
+    if quantile {
+        if degree < 2 {
+            return Err(fail(format!(
+                "quantile O-spline requires degree >= 2, got {degree}"
+            )));
+        }
+        let knots = ospline_blueprint_knots(
+            name,
+            x.as_slice().expect("validated Array1 is contiguous"),
+            boundary_knots,
+            n_knots,
+            degree,
+            inner_knots,
+        )
+        .map_err(|error| match error {
+            MboostrsError::LearnerSetup(_, message) => fail(format!("{label}: {message}")),
+            other => other,
+        })?;
+        let penalty = ospline_curvature_penalty(&knots, boundary_knots, degree);
+        return Ok((knots, penalty));
+    }
+    let knots = match inner_knots {
+        Some(values) => {
+            let inner = validate_inner_knots(&values, boundary_knots)
+                .map_err(|message| fail(format!("{label}: {message}")))?;
+            bspline_knots_from_inner(boundary_knots, &inner, degree)
+        }
+        None => bspline_knots(boundary_knots, n_knots, degree),
+    };
+    let width = knots.len() - degree - 1;
+    Ok((knots, diff_penalty(width, differences)))
+}
+
+/// Full knot sequence of an equidistant-style B-spline basis with the given
+/// inner knot positions, matching R `mboost::bbs` when `knots` is a vector.
+///
+/// R extends the inner knots by `degree` knots beyond each boundary knot, at
+/// a spacing of `diff(boundary_knots) / (n_inner + 1)`, so equally spaced
+/// inner knots give the sequence of [`bspline_knots`].
+pub fn bspline_knots_from_inner(
+    boundary_knots: (f64, f64),
+    inner: &[f64],
     degree: usize,
 ) -> Vec<f64> {
+    let (bk_lo, bk_hi) = boundary_knots;
+    let dx = (bk_hi - bk_lo) / (inner.len() + 1) as f64;
+    let mut knots = Vec::with_capacity(2 * (degree + 1) + inner.len());
+    for i in 0..=degree {
+        knots.push(bk_lo - (degree - i) as f64 * dx);
+    }
+    knots.extend_from_slice(inner);
+    for i in 0..=degree {
+        knots.push(bk_hi + i as f64 * dx);
+    }
+    knots
+}
+
+/// Full knot sequence of an O-spline basis with the given inner knot
+/// positions: `degree` knots beyond each boundary knot, spaced like the
+/// first and the last interval between knots.
+pub fn ospline_knots_from_inner(
+    boundary_knots: (f64, f64),
+    inner: &[f64],
+    degree: usize,
+) -> Vec<f64> {
+    let (bk_lo, bk_hi) = boundary_knots;
+    let dx_lo = inner.first().map(|&k| k - bk_lo).unwrap_or(bk_hi - bk_lo);
+    let dx_hi = inner.last().map(|&k| bk_hi - k).unwrap_or(bk_hi - bk_lo);
+    let mut knots = Vec::with_capacity(2 * (degree + 1) + inner.len());
+    for i in 0..=degree {
+        knots.push(bk_lo - (degree - i) as f64 * dx_lo);
+    }
+    knots.extend_from_slice(inner);
+    for i in 0..=degree {
+        knots.push(bk_hi + i as f64 * dx_hi);
+    }
+    knots
+}
+
+/// Inner knots at the empirical quantiles of `x`, strictly inside the
+/// boundary knots, with ties and zero-inflated clusters removed.
+pub fn quantile_inner_knots(x: &[f64], boundary_knots: (f64, f64), n_inner: usize) -> Vec<f64> {
     let (bk_lo, bk_hi) = boundary_knots;
     let mut sorted: Vec<f64> = x.iter().copied().filter(|v| v.is_finite()).collect();
     sorted.sort_by(|a, b| a.total_cmp(b));
@@ -10829,17 +11043,23 @@ pub fn bspline_quantile_knots(
             }
         }
     }
-    let dx_lo = inner.first().map(|&k| k - bk_lo).unwrap_or(bk_hi - bk_lo);
-    let dx_hi = inner.last().map(|&k| bk_hi - k).unwrap_or(bk_hi - bk_lo);
-    let mut knots = Vec::with_capacity(2 * (degree + 1) + inner.len());
-    for i in 0..=degree {
-        knots.push(bk_lo - (degree - i) as f64 * dx_lo);
-    }
-    knots.extend(inner);
-    for i in 0..=degree {
-        knots.push(bk_hi + i as f64 * dx_hi);
-    }
-    knots
+    inner
+}
+
+/// Build a clamped quantile-spaced B-spline knot sequence for O-splines.
+///
+/// Places up to `n_inner` interior knots at empirical quantiles of `x` strictly
+/// inside `(bk_lo, bk_hi)` (deduplicating ties and zero-inflated clusters) and
+/// extends the sequence by `degree` knots beyond each boundary knot, so the
+/// basis is a partition of unity on `[bk_lo, bk_hi]`.
+pub fn bspline_quantile_knots(
+    x: &[f64],
+    boundary_knots: (f64, f64),
+    n_inner: usize,
+    degree: usize,
+) -> Vec<f64> {
+    let inner = quantile_inner_knots(x, boundary_knots, n_inner);
+    ospline_knots_from_inner(boundary_knots, &inner, degree)
 }
 
 /// Exact integrated second-derivative curvature penalty
@@ -12274,23 +12494,48 @@ pub fn build_bbs_template(
             x.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
         )
     });
+    let knots = if cyclic {
+        cyclic_bspline_knots(bk, n_knots, degree)
+    } else {
+        bspline_knots(bk, n_knots, degree)
+    };
+    build_bbs_template_from_knots(
+        x,
+        &knots,
+        degree,
+        differences,
+        center,
+        by,
+        cyclic,
+        bk,
+        deriv,
+    )
+}
 
+/// Design and difference penalty of a `bbs` term over an explicit full knot
+/// sequence (see [`build_bbs_template`] for the equidistant construction).
+#[allow(clippy::too_many_arguments)]
+pub fn build_bbs_template_from_knots(
+    x: ArrayView1<f64>,
+    knots: &[f64],
+    degree: usize,
+    differences: usize,
+    center: bool,
+    by: Option<ArrayView1<f64>>,
+    cyclic: bool,
+    bk: (f64, f64),
+    deriv: usize,
+) -> (Array2<f64>, Array2<f64>) {
     let (design, penalty_mat) = if cyclic {
-        let knots = cyclic_bspline_knots(bk, n_knots, degree);
-        let basis = cyclic_bspline_basis_from_knots(
-            x.as_slice().expect("x contiguous"),
-            &knots,
-            degree,
-            bk,
-        );
+        let basis =
+            cyclic_bspline_basis_from_knots(x.as_slice().expect("x contiguous"), knots, degree, bk);
         let k = cyclic_diff_penalty(basis.ncols(), differences);
         (basis, k)
     } else {
-        let knots = bspline_knots(bk, n_knots, degree);
         let basis = if deriv > 0 {
-            bspline_basis_with_deriv(x.as_slice().expect("x contiguous"), &knots, degree, deriv)
+            bspline_basis_with_deriv(x.as_slice().expect("x contiguous"), knots, degree, deriv)
         } else {
-            bspline_basis(x.as_slice().expect("x contiguous"), &knots, degree)
+            bspline_basis(x.as_slice().expect("x contiguous"), knots, degree)
         };
         let k = diff_penalty(basis.ncols(), differences);
         (basis, k)

@@ -16,7 +16,7 @@ A plain positive response is treated as uncensored (every status 1). Its
 risk is the negative log-likelihood of the response on its own scale,
 comparable with the other `realplus` families.
 
-Source: [`python/mboostrs/gamlss.py` lines 2904-2930](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2904-L2930)
+Source: [`python/mboostrs/gamlss.py` lines 2927-2953](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2927-L2953)
 
 ## Members
 
@@ -41,4 +41,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2914-2920](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2914-L2920)
+Source: [`python/mboostrs/gamlss.py` lines 2937-2943](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2937-L2943)

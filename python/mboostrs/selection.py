@@ -35,7 +35,7 @@ import numpy as np
 from mboostrs import _rust
 from mboostrs._names import IDENT_SRC as IDENT
 from mboostrs._names import NAME_SRC as N
-from mboostrs._names import partition_tilde, quote_name, unquote_name
+from mboostrs._names import partition_tilde, quote_name, split_top_level, unquote_name
 from mboostrs._names import split_terms as _split_plus
 from mboostrs._output import export_result, json_safe
 from mboostrs._workflow import call_fit, fit_checkpoint
@@ -1433,21 +1433,36 @@ def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
     if spatial:
         # bspatial's basis is the tensor of two bbs margins with its own knots,
         # degree and differences.
+        from mboostrs.formula import _kwarg_axis_knots
+        from mboostrs.learners import _axis_knots_argument
+
         args = {}
-        for part in (spatial.group(3) or "").lstrip(",").split(","):
+        for _, part in split_top_level((spatial.group(3) or "").lstrip(","), ","):
             if "=" in part:
                 key, value = (piece.strip() for piece in part.split("=", 1))
                 args[key] = value
-        shared = ", ".join(f"{k}={args[k]}" for k in ("knots", "degree", "differences")
+        columns = (unquote_name(spatial.group(1)), unquote_name(spatial.group(2)))
+        count, positions1, positions2 = _axis_knots_argument(
+            columns, _kwarg_axis_knots(args["knots"], "knots", "bspatial")
+            if "knots" in args else 20)
+        positions = (positions1, positions2)
+        shared = ", ".join(f"{k}={args[k]}" for k in ("degree", "differences", "knot_placement")
                            if k in args)
-        margin = lambda column: _parse_marginal(                            # noqa: E731
-            f"bbs({quote_name(column)}{', ' + shared if shared else ''})", data)  # already quoted text
-        return _TensorDesign(margin(spatial.group(1)), margin(spatial.group(2)), data)
+
+        def margin(column, axis):
+            if positions[axis] is not None:
+                knots = "c(" + ", ".join(repr(v) for v in positions[axis]) + ")"
+            else:
+                knots = str(count)
+            return _parse_marginal(
+                f"bbs({quote_name(column)}, knots={knots}{', ' + shared if shared else ''})",
+                data)
+
+        return _TensorDesign(margin(columns[0], 0), margin(columns[1], 1), data)
     # Model-level or per-term `bins=` is a boosting acceleration option; REML
     # refits build exact design matrices, so strip `bins=...` before delegating
     # to `learner_design`.
     refit_term = re.sub(r",\s*bins\s*=\s*[^,)]+", "", term)
-    refit_term = re.sub(r",\s*knot_placement\s*=\s*[^,)]+", "", refit_term)
     design = learner_design(refit_term, data)
     design.penalties = [np.asarray(design.penalty, dtype=float)]
     return design

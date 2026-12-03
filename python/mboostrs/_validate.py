@@ -214,6 +214,39 @@ def check_boundary_knots(name: str, value, *, allow_none: bool = True):
     return (lower, upper)
 
 
+def check_inner_knots(name: str, value, boundary_knots=None):
+    """Explicit inner knot positions, as a sorted tuple of floats.
+
+    R `mboost::bbs` takes `knots` as a set of positions, so the order given is
+    free. The positions must be finite, distinct and, when the boundary knots
+    are known, strictly inside them: a knot on a boundary or outside it gives
+    a basis function with no support, and a repeated knot a zero-width
+    interval.
+    """
+    positions = np.asarray(value, dtype=np.float64).ravel()
+    if positions.size == 0:
+        raise ValueError(
+            f"{name} must be a positive count or a non-empty vector of knot positions"
+        )
+    if not np.all(np.isfinite(positions)):
+        raise ValueError(f"{name} positions must be finite, got {value!r}")
+    ordered = np.sort(positions)
+    repeated = ordered[:-1][np.diff(ordered) <= 0]
+    if repeated.size:
+        raise ValueError(
+            f"{name} positions must be distinct; {float(repeated[0])!r} appears more than once"
+        )
+    if boundary_knots is not None:
+        lower, upper = boundary_knots
+        if ordered[0] <= lower or ordered[-1] >= upper:
+            raise ValueError(
+                f"{name} positions must lie strictly inside the boundary knots "
+                f"({lower!r}, {upper!r}); got values from {float(ordered[0])!r} "
+                f"to {float(ordered[-1])!r}"
+            )
+    return tuple(float(v) for v in ordered)
+
+
 def check_fit_budget(needed: int, fit_budget, what: str, *, detail: str = "",
                      remedy: str) -> None:
     """Refuse a call whose planned number of model fits exceeds ``fit_budget``.

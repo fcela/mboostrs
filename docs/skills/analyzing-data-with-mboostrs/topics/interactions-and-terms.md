@@ -134,3 +134,7 @@ consume the rest. Three alternatives exist, each with different geometry:
   `cpu_activity`); reserve for strictly rank-driven or heavily zero-inflated
   curves.
 
+
+## Knot positions and centered tensors
+
+`bbs(x, knots=...)` takes a count or, as in R, a vector of inner knot positions. With `knot_placement="quantile"` the positions replace the quantiles. A vector is refused with `cyclic`, shape constraints and Multinomial. `%X%` margins and `bspatial` accept both options. `center=TRUE` on both margins of `%X%` removes the constant, linear and bilinear functions from the surface over the training rows; nonlinear main effects stay. `bspatial(center=TRUE)` removes the null space in coefficient space.

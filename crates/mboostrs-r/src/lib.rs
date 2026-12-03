@@ -1510,6 +1510,7 @@ fn build_r_bbs_blueprint(
             cyclic,
             boundary_knots,
             deriv,
+            None,
         ),
         ("equidistant", Some(b)) => LearnerBlueprint::bbs_binned(
             x,
@@ -1525,6 +1526,7 @@ fn build_r_bbs_blueprint(
             boundary_knots,
             deriv,
             b,
+            None,
         ),
         ("quantile", None) => LearnerBlueprint::bbs_ospline(
             x,
@@ -1537,6 +1539,7 @@ fn build_r_bbs_blueprint(
             by,
             boundary_knots,
             deriv,
+            None,
         ),
         ("quantile", Some(b)) => LearnerBlueprint::bbs_ospline_binned(
             x,
@@ -1550,6 +1553,7 @@ fn build_r_bbs_blueprint(
             boundary_knots,
             deriv,
             b,
+            None,
         ),
         _ => unreachable!(),
     }
@@ -3554,7 +3558,7 @@ fn parse_lss_learner_blueprints_r(learner_specs: &List) -> Vec<Vec<LearnerBluepr
                             .filter(|values| !values.is_empty())
                             .map(ndarray::Array1::from_vec),
                         boundary_knots1,
-                        boundary_knots2,
+                        boundary_knots2, None, None, false,
                     )
                 }
                 "bmono" => {

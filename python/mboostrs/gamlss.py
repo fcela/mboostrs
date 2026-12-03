@@ -592,6 +592,18 @@ def learner_spec(learner, data, *, bols_form="block", kronecker_n_resp=None):
         # (`prepare_kronecker_bbs`, raw basis + I+K1 penalty) the array
         # boundary built directly. The spec is tagged "kronecker_bbs" so the
         # core folds it into `KroneckerBols` with x2 = I_{K-1}.
+        if getattr(learner, "knot_positions", None) is not None:
+            raise NotImplementedError(
+                f"bbs({learner.name!r}, knots=<positions>) under Multinomial: the "
+                "Kronecker smooth places its knots equally spaced over the "
+                "training range. Use a knot count."
+            )
+        if getattr(learner, "knot_placement", "equidistant") != "equidistant":
+            raise NotImplementedError(
+                f"bbs({learner.name!r}, knot_placement={learner.knot_placement!r}) "
+                "under Multinomial: the Kronecker smooth places its knots equally "
+                "spaced over the training range."
+            )
         spec["kind"] = "kronecker_bbs"
         spec["x"] = np.ascontiguousarray(
             _extract_column(data, learner.name), dtype=np.float64,
@@ -621,6 +633,11 @@ def learner_spec(learner, data, *, bols_form="block", kronecker_n_resp=None):
             deriv=int(learner.deriv),
             bins=learner.bins,
             knot_placement=getattr(learner, "knot_placement", "equidistant"),
+            knot_positions=(
+                None
+                if getattr(learner, "knot_positions", None) is None
+                else [float(value) for value in learner.knot_positions]
+            ),
         )
     elif isinstance(learner, Bns):
         x_values = np.asarray(_extract_column(data, learner.name), dtype=np.float64)
@@ -666,7 +683,13 @@ def learner_spec(learner, data, *, bols_form="block", kronecker_n_resp=None):
             bins=learner.bins,
             boundary_knots1=(float(x1_values.min()), float(x1_values.max())),
             boundary_knots2=(float(x2_values.min()), float(x2_values.max())),
+            knot_placement=getattr(learner, "knot_placement", "equidistant"),
         )
+        positions = getattr(learner, "knot_positions", None)
+        if positions is not None:
+            for axis, values in enumerate(positions, start=1):
+                if values is not None:
+                    spec[f"knot_positions{axis}"] = [float(v) for v in values]
     elif isinstance(learner, Bmono):
         spec.update(
             knots=int(learner.knots),

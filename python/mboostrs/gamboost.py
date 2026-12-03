@@ -5448,6 +5448,14 @@ def gamboost(
                         f"bbs({quote_name(learner.name)}, boundary_knots=...) under Multinomial: "
                         "the Kronecker smooth places its knots over the training "
                         "range and would ignore the boundary. Drop boundary_knots.")
+                if isinstance(learner, Bbs) and (
+                        learner.knot_positions is not None
+                        or learner.knot_placement != "equidistant"):
+                    raise NotImplementedError(
+                        f"bbs({quote_name(learner.name)}, knots=<positions> or "
+                        "knot_placement='quantile') under Multinomial: the Kronecker "
+                        "smooth places its knots equally spaced over the training "
+                        "range. Use a knot count with equidistant placement.")
                 if isinstance(learner, Bbs):
                     xtr = np.asarray(_extract_column(data, learner.name), dtype=np.float64)
                     learner.kronecker_boundary = (float(xtr.min()), float(xtr.max()))

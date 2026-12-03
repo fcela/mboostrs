@@ -39,4 +39,4 @@ Args:
     center: centre the design by spectral projection (default False).
     by: optional varying-coefficient variable name.
 
-Source: [`python/mboostrs/learners.py` lines 925-982](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L925-L982)
+Source: [`python/mboostrs/learners.py` lines 1092-1149](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1092-L1149)

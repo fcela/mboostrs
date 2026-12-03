@@ -54,7 +54,7 @@ Note this will not reproduce R's `brad` to machine precision: R selects
 centres with `fields::cover.design` and this uses greedy farthest-point
 selection. Both are space-filling; neither choice is canonical.
 
-Source: [`python/mboostrs/learners.py` lines 1127-1226](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1127-L1226)
+Source: [`python/mboostrs/learners.py` lines 1294-1393](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1294-L1393)
 
 ## Members
 
@@ -84,7 +84,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/learners.py` lines 1201-1210](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1201-L1210)
+Source: [`python/mboostrs/learners.py` lines 1368-1377](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1368-L1377)
 
 (brad-name)=
 ## `Brad.name`
@@ -97,7 +97,7 @@ Brad.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 1212-1214](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1212-L1214)
+Source: [`python/mboostrs/learners.py` lines 1379-1381](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1379-L1381)
 
 (brad-as_buser)=
 ## `Brad.as_buser`
@@ -116,4 +116,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/learners.py` lines 1216-1226](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1216-L1226)
+Source: [`python/mboostrs/learners.py` lines 1383-1393](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1383-L1393)

@@ -51,4 +51,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 ('y', ['Bbs', 'Bols'])
 ```
 
-Source: [`python/mboostrs/formula.py` lines 1120-1298](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/formula.py#L1120-L1298)
+Source: [`python/mboostrs/formula.py` lines 1171-1349](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/formula.py#L1171-L1349)

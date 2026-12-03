@@ -34,6 +34,27 @@ and factor marginals from their recorded encoding — then forms the tensor
 again. The marginal recipes are stored on the fitted model so a reloaded or
 sliced model predicts identically.
 
+A ``bbs`` margin takes ``knots`` as a count or as a vector of inner knot
+positions, ``c(0.1, 0.5, 2)``, and ``knot_placement = "quantile"``. The latter
+puts the margin's inner knots at empirical quantiles of its column and
+penalizes the integrated squared second derivative, as ``bbs`` does outside a
+tensor. The knot positions are recorded in the margin's recipe, so prediction
+rebuilds the same basis.
+
+``center = TRUE`` on both ``bbs`` margins centers the tensor as a whole. The
+Kronecker penalty leaves the products of the margins' polynomials below the
+penalty order unpenalized: for second differences, the constant, the two
+linear functions and their product. Centering removes them from the surface
+over the training rows: the design is projected so that every surface the
+term can fit is orthogonal, over those rows, to 1, x, z and x z, and the
+projected design carries an identity penalty. The surface can therefore not
+absorb a constant or linear trend that a separate term carries. Smooth
+non-linear functions of one margin alone are not unpenalized and stay in the
+surface; the tensor is not a pure interaction. The tensor ``df`` calibrates the
+identity penalty as for any other, with no floor. The orthogonality is exact
+for equal row weights and approximate under observation weights, since the
+design does not depend on the weights.
+
 Supported marginals: ``bbs``, ``bols``, ``brandom``. Each side may be either.
 """
 
@@ -80,6 +101,12 @@ class TensorInteraction:
     derived: str
     left: _Marginal
     right: _Marginal
+    #: Whether the tensor is centered: the null space of its Kronecker penalty
+    #: is removed from the design by `centering`.
+    center: bool = False
+    #: The `(p, r)` map of a centered tensor, `design @ centering`; None when
+    #: the tensor is not centered.
+    centering: np.ndarray | None = None
 
     def describe(self) -> dict:
         return {
@@ -87,6 +114,7 @@ class TensorInteraction:
             "derived": self.derived,
             "left": {"kind": self.left.kind, "column": self.left.column},
             "right": {"kind": self.right.kind, "column": self.right.column},
+            "center": self.center,
         }
 
 
@@ -137,13 +165,15 @@ _MARGINAL_HYPER_DEFAULTS = {
 #: outside the set would be parsed and then dropped, so the fit would differ
 #: from what the formula says and nothing would report it.
 _MARGINAL_ARGUMENTS = {
-    "bbs": ("knots", "degree", "differences", "df", "lambda", "boundary.knots", "lambda_value"),
+    "bbs": ("knots", "degree", "differences", "df", "lambda", "boundary.knots", "lambda_value",
+            "knot_placement"),
     "bols": ("intercept", "df", "lambda", "lambda_value"),
     "brandom": ("df", "lambda", "lambda_value"),
 }
 
 
-_NAMED_ARG_RE = re.compile(r"([\w.]+)\s*=\s*(c\([^()]*\)|[\w.+-]+)")
+_NAMED_ARG_RE = re.compile(
+    r"""([\w.]+)\s*=\s*(c\([^()]*\)|"[^"]*"|'[^']*'|[\w.+-]+)""")
 
 
 def _boundary_knots_arg(args: str | None):
@@ -174,12 +204,47 @@ def _parse_args(args: str | None, kind: str | None = None) -> dict:
         accepted = _MARGINAL_ARGUMENTS[kind]
         unknown = [key for key in parsed if key not in accepted]
         if unknown:
+            hint = ""
+            if "center" in unknown:
+                hint = (
+                    " ('center' belongs to the tensor as a whole: write center=TRUE "
+                    "on both margins of a gamboost `a %X% b` term; terms fitted "
+                    "margin by margin, such as the REML refit, do not center)"
+                )
             raise ValueError(
                 f"{kind}() marginal of an interaction does not carry "
                 f"{', '.join(repr(key) for key in sorted(unknown))} into the "
-                f"tensor; it accepts {', '.join(accepted[:-1])}"
+                f"tensor; it accepts {', '.join(accepted[:-1])}" + hint
             )
     return parsed
+
+
+def _vector_arg(value: str, key: str) -> list[float]:
+    """The numbers of an R vector literal ``c(a, b, ...)``."""
+    text = value.strip()
+    if not (text.startswith("c(") and text.endswith(")")):
+        raise ValueError(f"{key}={value} is not a vector c(...) of numbers")
+    try:
+        return [float(piece) for piece in text[2:-1].split(",")]
+    except ValueError as exc:
+        raise ValueError(f"{key}={value} is not a vector c(...) of numbers") from exc
+
+
+_CENTER_ARG_RE = re.compile(r",\s*center\s*=\s*(\w+)")
+
+
+def _split_center_argument(text: str) -> tuple[str, bool | None]:
+    """A margin's text without its ``center=`` argument, and that argument.
+
+    The argument is ``None`` when the margin does not write it. A value other
+    than a boolean is refused, as `bbs(center=)` refuses it.
+    """
+    from mboostrs.formula import _kwarg_bool
+
+    match = _CENTER_ARG_RE.search(text)
+    if match is None:
+        return text, None
+    return text[:match.start()] + text[match.end():], _kwarg_bool(match.group(1), "center", "bbs")
 
 
 def _marginal_hyper(kind: str, args: str | None) -> dict:
@@ -196,15 +261,68 @@ def _marginal_hyper(kind: str, args: str | None) -> dict:
 
 
 def _bbs_defaults(args: str | None) -> dict:
+    """The basis shape a `bbs` margin's arguments ask for.
+
+    `knots` is a count or, as in R, a vector `c(...)` of inner knot positions;
+    `knot_placement` is `"equidistant"` or `"quantile"`.
+    """
     knots, degree, differences = 20, 3, 2
+    inner_knots = None
     parsed = _parse_args(args)
     if "knots" in parsed:
-        knots = int(parsed["knots"])
+        if parsed["knots"].strip().startswith("c("):
+            inner_knots = _vector_arg(parsed["knots"], "knots")
+            knots = len(inner_knots)
+        else:
+            knots = int(parsed["knots"])
     if "degree" in parsed:
         degree = int(parsed["degree"])
     if "differences" in parsed:
         differences = int(parsed["differences"])
-    return {"n_knots": knots, "degree": degree, "differences": differences}
+    placement = parsed.get("knot_placement", "equidistant").strip("'\"")
+    if placement not in ("equidistant", "quantile"):
+        raise ValueError(
+            f"knot_placement must be 'equidistant' or 'quantile', got {placement!r}")
+    return {"n_knots": knots, "degree": degree, "differences": differences,
+            "inner_knots": inner_knots, "placement": placement}
+
+
+def _bbs_margin_basis(values, boundary, cfg: dict, label: str) -> dict:
+    """The basis parameters of a `bbs` margin fitted on `values`.
+
+    Equally spaced knots record only their count. Knots given as positions, or
+    placed at quantiles of `values`, are recorded as positions (and the margin
+    as an O-spline for quantile placement), so prediction rebuilds the same
+    basis without the fitting data.
+    """
+    from mboostrs import _rust
+    from mboostrs._validate import check_inner_knots
+
+    inner = cfg["inner_knots"]
+    quantile = cfg["placement"] == "quantile"
+    if quantile:
+        if cfg["degree"] < 2:
+            raise ValueError(
+                f"{label}: knot_placement='quantile' (O-spline) requires degree >= 2, "
+                f"got {cfg['degree']}")
+        if cfg["differences"] != 2:
+            raise ValueError(
+                f"{label}: knot_placement='quantile' penalizes the integrated second "
+                f"derivative, which has no order to set; differences={cfg['differences']} "
+                "would be ignored. Leave differences at 2.")
+    if inner is not None:
+        inner = check_inner_knots(f"{label} knots", inner, boundary)
+    elif quantile:
+        inner = tuple(float(v) for v in _rust.quantile_inner_knots(
+            np.ascontiguousarray(values, dtype=float), boundary, int(cfg["n_knots"])))
+    return {
+        "boundary_knots": boundary,
+        "n_knots": cfg["n_knots"] if inner is None else len(inner),
+        "degree": cfg["degree"],
+        "differences": cfg["differences"],
+        "inner_knots": inner,
+        "ospline": quantile,
+    }
 
 
 def _raw_column(data, column):
@@ -289,16 +407,8 @@ def _fit_marginal(kind: str, column: str, args: str | None, data,
         # A declared boundary.knots pair is the basis's range, as in the boosted
         # fit; the refit must rebuild the same basis.
         boundary = _boundary_knots_arg(args) or (float(np.min(observed)), float(np.max(observed)))
-        return _Marginal(
-            kind, column,
-            {
-                "boundary_knots": boundary,
-                "n_knots": cfg["n_knots"],
-                "degree": cfg["degree"],
-                "differences": cfg["differences"],
-                **hyper,
-            },
-        )
+        basis = _bbs_margin_basis(observed, boundary, cfg, f"bbs({quote_name(column)})")
+        return _Marginal(kind, column, {**basis, **hyper})
     if kind == "bols":
         parsed = _parse_args(args)
         intercept = parsed.get("intercept", "True") not in ("False", "FALSE", "false")
@@ -399,7 +509,9 @@ def _raw_marginal_design(marginal: _Marginal, data, *, unseen: str = "error") ->
         recipe = {"kind": "bbs", "boundary": tuple(float(v) for v in p["boundary_knots"]),
                   "n_knots": int(p["n_knots"]), "degree": int(p["degree"]),
                   "differences": int(p.get("differences", 2)),
-                  "cyclic": bool(p.get("cyclic", False))}
+                  "cyclic": bool(p.get("cyclic", False)),
+                  "inner_knots": p.get("inner_knots"),
+                  "ospline": bool(p.get("ospline", False))}
         values = np.ascontiguousarray(
             _transformed(_margin_values(marginal, data), p.get("transform")), dtype=float)
     elif marginal.kind == "bols":
@@ -625,7 +737,48 @@ def build_tensor_design(interaction: TensorInteraction, data, *, unseen="error")
     """
     Xl, _ = _marginal_design(interaction.left, data, unseen=unseen)
     Xr, _ = _marginal_design(interaction.right, data, unseen=unseen)
-    return _tensor(Xl, Xr)
+    design = _tensor(Xl, Xr)
+    if interaction.centering is not None:
+        design = _center_design(design, interaction.centering)
+    return design
+
+
+def _center_design(design: np.ndarray, centering: np.ndarray) -> np.ndarray:
+    """`design @ centering`, computed by the Rust core."""
+    from mboostrs import _rust
+
+    return np.asarray(_rust.apply_transform(
+        np.ascontiguousarray(design, dtype=float),
+        np.ascontiguousarray(centering, dtype=float)))
+
+
+def _centered_tensor(interaction: TensorInteraction, design: np.ndarray,
+                     penalty: np.ndarray) -> tuple[TensorInteraction, np.ndarray, np.ndarray]:
+    """Center a tensor: remove the unpenalized functions of its Kronecker
+    penalty from the design over the training rows.
+
+    The core returns the map `U` with `design @ U` orthogonal over the rows to
+    the unpenalized functions and carrying an identity penalty. Returns the
+    interaction with `U` recorded (prediction applies it to the rebuilt tensor
+    design), the centered design and its penalty.
+    """
+    from dataclasses import replace
+
+    from mboostrs import _rust
+
+    for margin in (interaction.left, interaction.right):
+        if margin.kind != "bbs" or margin.params.get("lambda_value") == 0.0:
+            raise ValueError(
+                f"{interaction.name}: center=TRUE centers a tensor of two penalized "
+                f"bbs margins; the {margin.kind}({quote_name(margin.column)}) margin "
+                "has no penalty to remove unpenalized functions from"
+            )
+    transform = np.asarray(_rust.orthogonal_centering_transform(
+        np.ascontiguousarray(design, dtype=float),
+        np.ascontiguousarray(penalty, dtype=float)))
+    centered = _center_design(design, transform)
+    return (replace(interaction, center=True, centering=transform), centered,
+            np.eye(transform.shape[1]))
 
 
 # --------------------------------------------------------------------------
@@ -725,14 +878,18 @@ def _learner_marginal(learner, data) -> _Marginal:
             if learner.boundary_knots is not None
             else (float(np.min(x)), float(np.max(x)))
         )
+        basis = _bbs_margin_basis(
+            x, boundary,
+            {"n_knots": int(learner.knots), "degree": int(learner.degree),
+             "differences": int(learner.differences),
+             "inner_knots": getattr(learner, "knot_positions", None),
+             "placement": getattr(learner, "knot_placement", "equidistant")},
+            f"bbs({quote_name(learner.name)}, by={quote_name(learner.by)})")
         return _Marginal(
             "bbs",
             learner.name,
             {
-                "boundary_knots": boundary,
-                "n_knots": int(learner.knots),
-                "degree": int(learner.degree),
-                "differences": int(learner.differences),
+                **basis,
                 "df": learner.df,
                 "lambda_value": learner.lambda_value,
                 # Carried into the Rust TermBasis::Bbs recipe by
@@ -1003,8 +1160,17 @@ def expand_interactions(formula: str, data, *, na_action: str = "error"):
             raise ValueError(
                 f"interaction term {term.strip()!r} must be exactly 'a %X% b'"
             )
-        left = _with_training_fill(_parse_marginal(parts[0], data, na_action=na_action), data, na_action)
-        right = _with_training_fill(_parse_marginal(parts[1], data, na_action=na_action), data, na_action)
+        left_text, left_center = _split_center_argument(parts[0])
+        right_text, right_center = _split_center_argument(parts[1])
+        if bool(left_center) != bool(right_center):
+            raise ValueError(
+                f"interaction term {term.strip()!r}: center=TRUE centers the tensor as a "
+                "whole, so write it on both margins (the null space of the Kronecker "
+                "penalty is removed, which is not the product of two centered margins)"
+            )
+        center = bool(left_center)
+        left = _with_training_fill(_parse_marginal(left_text, data, na_action=na_action), data, na_action)
+        right = _with_training_fill(_parse_marginal(right_text, data, na_action=na_action), data, na_action)
 
         k = len(interactions)
         derived = f"__ix{k}"
@@ -1014,10 +1180,12 @@ def expand_interactions(formula: str, data, *, na_action: str = "error"):
             derived=derived, left=left, right=right,
         )
         design, penalty = build_tensor(interaction, data)
+        if center:
+            interaction, design, penalty = _centered_tensor(interaction, design, penalty)
         env[x_name] = design
         env[k_name] = penalty
         df, lambda_value = _tensor_hyper(left, right)
-        if df is not None:
+        if df is not None and not center:
             _warn_if_df_is_at_the_floor(interaction.name, df, left, right)
         hyper = f"df={df}" if df is not None else f"lambda={lambda_value}"
         out_terms.append(f"buser({quote_name(derived)}, X={x_name}, K={k_name}, {hyper})")

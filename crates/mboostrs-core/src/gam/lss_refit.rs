@@ -1243,6 +1243,8 @@ mod tests {
             degree: 3,
             differences: 2,
             cyclic: false,
+            inner_knots: None,
+            ospline: false,
         };
         let xa = Array1::from(x.to_vec());
         RefitTerm {
@@ -1364,6 +1366,8 @@ mod tests {
             degree: 3,
             differences: 2,
             cyclic: false,
+            inner_knots: None,
+            ospline: false,
         }
         .design(&[Array1::from(grid.clone()).view()], false)
         .unwrap();
@@ -1407,6 +1411,8 @@ mod tests {
             degree: 3,
             differences: 2,
             cyclic: false,
+            inner_knots: None,
+            ospline: false,
         };
         let raw = basis.design(&[grid.view()], false).unwrap();
         let new = |r: &Array2<f64>| NewRowsTerm {
@@ -1485,6 +1491,8 @@ mod tests {
                     degree: 3,
                     differences: 2,
                     cyclic: false,
+                    inner_knots: None,
+                    ospline: false,
                 }
                 .design(&[grid.view()], false)
                 .unwrap();

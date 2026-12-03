@@ -28,4 +28,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/interactions.py` lines 966-1031](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L966-L1031)
+Source: [`python/mboostrs/interactions.py` lines 1123-1199](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L1123-L1199)

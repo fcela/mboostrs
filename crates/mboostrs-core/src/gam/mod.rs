@@ -48,7 +48,7 @@ pub use bootstrap::{bootstrap_linear_predictor, refit_row_bootstrap};
 pub use concurvity::{
     boosted_concurvity, concurvity, model_concurvity, Concurvity, ModelConcurvity,
 };
-pub use design::{kron, row_tensor, TermBasis};
+pub use design::{kron, orthogonal_centering_transform, row_tensor, TermBasis};
 pub use lss_refit::{try_gamlss_refit, LssRefitParam, LssRefitResult, NewRowsTerm};
 pub use pirls::breslow_cumulative_hazard;
 
