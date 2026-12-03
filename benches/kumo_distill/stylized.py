@@ -48,7 +48,7 @@ MIN_GAIN = 0.01
 MAX_TERMS = 10
 ROWS = 30000
 NU = 0.3
-STEPS = 8000
+STEPS = 20000
 #: Candidate fits run in parallel processes, each with this many Rayon threads.
 WORKERS = 5
 THREADS = 2
@@ -140,24 +140,36 @@ def lss_crps(m, X, y, family, mstop=None):
     return crps(np.asarray(pr["mu"]).ravel(), np.log(np.asarray(pr["sigma"]).ravel()), y, family)
 
 
-def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=5000):
+def _log(msg, t0):
+    print(f"real: {msg} at {time.perf_counter() - t0:.0f}s", file=sys.stderr, flush=True)
+
+
+def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=20000):
     import mboostrs as mb
+    t0 = time.perf_counter()
     lss = mb.LogisticLSS() if family == "logistic" else mb.GaussianLSS()
     forms = {"mu": "y ~ " + (" + ".join(t for _, ts in chosen["loc"] for t in ts) or "1"),
              "sigma": "y ~ " + (" + ".join(t for _, ts in chosen["scale"] for t in ts) or "1")}
     hold = np.random.default_rng(seed + 11).random(TR.height) < 0.2
     res = {"formulas": forms}
     try:
+        _log("start boosted", t0)
         m = mb.gamboostLSS(forms, TR.filter(pl.Series(~hold)), families=lss, mstop=max_steps, method="noncyclic")
+        _log("boosted on 80%", t0)
         grid = sorted({int(g) for g in np.geomspace(20, max_steps, 20)})
         g = grid[int(np.argmin([lss_crps(m, TR.filter(pl.Series(hold)), ytr[hold], family, g) for g in grid]))]
+        _log(f"step count {g} chosen", t0)
         full = mb.gamboostLSS(forms, TR, families=lss, mstop=g, method="noncyclic")
+        _log("boosted on all rows", t0)
         res.update({"boosted_steps": g, "boosted_crps_test": lss_crps(full, TE, yte, family)})
     except Exception as exc:  # noqa: BLE001
         res["boosted_error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
         return res
+    if os.environ.get("KUMO_DISTILL_REML", "1") == "0":
+        return res
     try:
         res["reml_crps_test"] = lss_crps(mb.gamlss_refit(full, which="all"), TE, yte, family)
+        _log("reml done", t0)
     except Exception as exc:  # noqa: BLE001
         res["reml_error"] = f"{type(exc).__name__}: {str(exc)[:300]}"
     return res
@@ -241,6 +253,8 @@ def main(tid, seed):
                              "candidates": len(jobs), "seconds": round(time.perf_counter() - t0)})
             print(json.dumps(frontier[-1]), file=sys.stderr, flush=True)
 
+    (out / "selection.json").write_text(json.dumps({"family": family, "frontier": frontier,
+                                                    "chosen": chosen}, indent=1))
     res = {"task": tid, "seed": seed, "family": family, "family_misfit": misfit,
            "kumo_crps_test": crps_quantiles(test.select(qcols).to_numpy(), yte),
            "kumo_mse_test": meta["kumo_test_mse"],
