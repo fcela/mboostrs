@@ -69,11 +69,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   not wrap. And a Multinomial model with any factor predictor predicts on new
   rows: the factor was encoded twice, and the second encoding read its codes as
   unseen levels. With these and the family probe fix, `mb.fit` runs on 6 of the
-  8 multiclass TabArena tasks. Two cases still fail: a level of a two-level
-  factor that the training rows never contain (the 0/1 code has no average
-  group to fall back on), and a factor with thousands of levels, which the Rust
-  core fits with a compact group learner that the Multinomial dispatch does not
-  handle.
+  8 multiclass TabArena tasks. A factor with thousands of levels still fails:
+  the Rust core fits it with a compact group learner that the Multinomial
+  dispatch does not handle.
+- A Multinomial model predicts a level of a two-level factor `bols` term that
+  the training rows never contained under `unseen_levels="average"` (the mean
+  of the two level effects) and `"zero_effect"` (the reference level's
+  effect), as the treatment-contrast term of other families does. It raised
+  under every policy, because the term reads the factor's 0/1 code and the
+  policy only applied to factor terms.
+- A Multinomial model predicts new rows when a `bols(x)` term is in its block
+  form, the design `[1, x]`. That form is used whenever another `bols` has no
+  intercept, which includes every fit with `na_action="impute"` (its
+  missing-value indicators are `bols(x_missing, intercept=FALSE)`).
+  Prediction raised `KroneckerBols learner has no x1_rebuild metadata`: the
+  Kronecker path recorded how to rebuild a block learner's design only for
+  factor levels. MIC on TabArena failed on this.
 
 - The partial-effect plot draws a learner over a factor column (`brandom(g)`,
   `bols(g)`, `brandom(g, by=x)`) against the factor's level labels, one effect
