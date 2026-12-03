@@ -1,0 +1,14 @@
+{
+ "task": "44957",
+ "seed": 5000,
+ "nu": 0.1,
+ "family": "logistic",
+ "real": {
+  "formulas": {
+   "mu": "y ~ bols(one, intercept=FALSE) + bbs(s1, knot_placement='quantile', knots=20) + bbs(l_c0, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(l_c4, knots=10, knot_placement='quantile', center=TRUE) + bbs(l_c0, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c1, knots=10, knot_placement='quantile', center=TRUE) + bbs(l_c4, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c1, knots=10, knot_placement='quantile', center=TRUE) + bbs(l_c0, by=f_c2, df=12) + bbs(s2, knot_placement='quantile', knots=20) + bbs(l_c4, by=f_c3, df=8) + bbs(l_c0, by=f_c3, df=8) + bols(f_c2, by=f_c3)",
+   "sigma": "y ~ bols(one, intercept=FALSE) + bols(c1) + bbs(c1, center=TRUE, df=1)"
+  },
+  "boosted_steps": 20000,
+  "boosted_crps_test": 1.2702864562489904
+ }
+}

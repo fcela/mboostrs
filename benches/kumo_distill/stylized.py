@@ -148,8 +148,12 @@ def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=20000, nu=None):
     import mboostrs as mb
     t0 = time.perf_counter()
     lss = mb.LogisticLSS() if family == "logistic" else mb.GaussianLSS()
-    forms = {"mu": "y ~ " + (" + ".join(t for _, ts in chosen["loc"] for t in ts) or "1"),
-             "sigma": "y ~ " + (" + ".join(t for _, ts in chosen["scale"] for t in ts) or "1")}
+    # Each parameter gets an intercept learner: a centered term cannot move a
+    # parameter's overall level away from its offset, which gamboostLSS sets
+    # from the marginal distribution of y.
+    TR, TE = TR.with_columns(one=pl.lit(1.0)), TE.with_columns(one=pl.lit(1.0))
+    forms = {p: " + ".join(["y ~ bols(one, intercept=FALSE)"] + [t for _, ts in chosen[k] for t in ts])
+             for p, k in (("mu", "loc"), ("sigma", "scale"))}
     hold = np.random.default_rng(seed + 11).random(TR.height) < 0.2
     res = {"formulas": forms}
     try:
