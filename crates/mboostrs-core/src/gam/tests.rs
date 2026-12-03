@@ -800,3 +800,37 @@ fn centering_a_tensor_removes_the_unpenalized_functions_over_the_data() {
     let degenerate = tensor.design(&[a.view(), flat.view()], false).unwrap();
     assert!(orthogonal_centering_transform(degenerate.view(), penalty.view()).is_err());
 }
+
+#[test]
+fn congruence_transform_carries_each_margin_penalty_through_the_centering() {
+    let margin = TermBasis::Bbs {
+        boundary: (0.0, 1.0),
+        n_knots: 4,
+        degree: 3,
+        differences: 2,
+        cyclic: false,
+        inner_knots: None,
+        ospline: false,
+    };
+    let tensor = TermBasis::Tensor(Box::new(margin.clone()), Box::new(margin));
+    let n = 120;
+    let a = Array1::from_shape_fn(n, |i| ((i * 13 % n) as f64 + 0.5) / n as f64);
+    let b = Array1::from_shape_fn(n, |i| ((i * 29 % n) as f64 + 0.5) / n as f64);
+    let design = tensor.design(&[a.view(), b.view()], false).unwrap();
+    let penalties = tensor.penalties();
+    let total = &penalties[0] + &penalties[1];
+    let u = orthogonal_centering_transform(design.view(), total.view()).unwrap();
+    let carried: Vec<Array2<f64>> = penalties
+        .iter()
+        .map(|p| congruence_transform(p.view(), u.view()).unwrap())
+        .collect();
+    // The two carried penalties sum to the identity the centering produced.
+    let sum = &carried[0] + &carried[1];
+    for i in 0..sum.nrows() {
+        for j in 0..sum.ncols() {
+            let expected = if i == j { 1.0 } else { 0.0 };
+            assert!((sum[[i, j]] - expected).abs() < 1e-7);
+        }
+    }
+    assert!(congruence_transform(total.view(), Array2::<f64>::zeros((3, 2)).view()).is_err());
+}

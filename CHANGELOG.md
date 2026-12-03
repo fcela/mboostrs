@@ -34,7 +34,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   R's removal of the null space in coefficient space, which leaves a component
   along those functions in the fitted surface; R `mboost` centers each margin of
   `%X%` before the product, which also removes one margin's polynomials times
-  the other margin's smooth functions.
+  the other margin's smooth functions. `gam_refit` and `gamlss_refit` fit a
+  centered tensor too: the design is `X Z` for the same centering map `Z` and
+  each margin's penalty is `Z' S Z`, so REML still estimates one smoothing
+  parameter per margin, and prediction applies the stored `Z`. With knots given
+  as positions under equidistant placement, the difference penalty's unpenalized
+  functions are linear in the coefficient index, not in `x`, so the centered
+  surface is orthogonal to those functions; `knot_placement="quantile"` gives
+  exactly linear ones.
 - **`bspatial` takes `knot_placement` and per-axis knot vectors.**
   `bspatial(x, z, knots=list(x=c(...), z=c(...)), knot_placement="quantile")`
   (Python: `knots` as a pair or a dict keyed by the coordinate names). Under

@@ -752,6 +752,31 @@ def _center_design(design: np.ndarray, centering: np.ndarray) -> np.ndarray:
         np.ascontiguousarray(centering, dtype=float)))
 
 
+def check_centerable(name: str, left: _Marginal, right: _Marginal) -> None:
+    """Refuse `center=TRUE` unless both margins are penalized `bbs` margins."""
+    for margin in (left, right):
+        if margin.kind != "bbs" or margin.params.get("lambda_value") == 0.0:
+            raise ValueError(
+                f"{name}: center=TRUE centers a tensor of two penalized "
+                f"bbs margins; the {margin.kind}({quote_name(margin.column)}) margin "
+                "has no penalty to remove unpenalized functions from"
+            )
+
+
+def centered_term_parts(name: str, left_text: str, right_text: str):
+    """The margin texts of a `%X%` term without their `center=`, and whether
+    the tensor is centered. Both margins must agree."""
+    left_text, left_center = _split_center_argument(left_text)
+    right_text, right_center = _split_center_argument(right_text)
+    if bool(left_center) != bool(right_center):
+        raise ValueError(
+            f"interaction term {name!r}: center=TRUE centers the tensor as a "
+            "whole, so write it on both margins (the null space of the Kronecker "
+            "penalty is removed, which is not the product of two centered margins)"
+        )
+    return left_text, right_text, bool(left_center)
+
+
 def _centered_tensor(interaction: TensorInteraction, design: np.ndarray,
                      penalty: np.ndarray) -> tuple[TensorInteraction, np.ndarray, np.ndarray]:
     """Center a tensor: remove the unpenalized functions of its Kronecker
@@ -766,13 +791,7 @@ def _centered_tensor(interaction: TensorInteraction, design: np.ndarray,
 
     from mboostrs import _rust
 
-    for margin in (interaction.left, interaction.right):
-        if margin.kind != "bbs" or margin.params.get("lambda_value") == 0.0:
-            raise ValueError(
-                f"{interaction.name}: center=TRUE centers a tensor of two penalized "
-                f"bbs margins; the {margin.kind}({quote_name(margin.column)}) margin "
-                "has no penalty to remove unpenalized functions from"
-            )
+    check_centerable(interaction.name, interaction.left, interaction.right)
     transform = np.asarray(_rust.orthogonal_centering_transform(
         np.ascontiguousarray(design, dtype=float),
         np.ascontiguousarray(penalty, dtype=float)))
@@ -1160,15 +1179,7 @@ def expand_interactions(formula: str, data, *, na_action: str = "error"):
             raise ValueError(
                 f"interaction term {term.strip()!r} must be exactly 'a %X% b'"
             )
-        left_text, left_center = _split_center_argument(parts[0])
-        right_text, right_center = _split_center_argument(parts[1])
-        if bool(left_center) != bool(right_center):
-            raise ValueError(
-                f"interaction term {term.strip()!r}: center=TRUE centers the tensor as a "
-                "whole, so write it on both margins (the null space of the Kronecker "
-                "penalty is removed, which is not the product of two centered margins)"
-            )
-        center = bool(left_center)
+        left_text, right_text, center = centered_term_parts(term.strip(), parts[0], parts[1])
         left = _with_training_fill(_parse_marginal(left_text, data, na_action=na_action), data, na_action)
         right = _with_training_fill(_parse_marginal(right_text, data, na_action=na_action), data, na_action)
 

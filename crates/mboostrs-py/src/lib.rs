@@ -10714,6 +10714,7 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m
     )?)?;
     m.add_function(wrap_pyfunction!(gam_refit::apply_transform, m)?)?;
+    m.add_function(wrap_pyfunction!(gam_refit::congruence_transform, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::kron, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::gam_refit_core_from_json, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::gamlss_refit_core_from_json, m)?)?;

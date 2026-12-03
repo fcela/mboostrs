@@ -1015,3 +1015,15 @@ pub fn apply_transform<'py>(
         .dot(&transform.as_array())
         .into_pyarray(py))
 }
+
+/// `transform.T @ penalty @ transform`, the penalty of a reparametrized term.
+#[pyfunction]
+pub fn congruence_transform<'py>(
+    py: Python<'py>,
+    penalty: PyReadonlyArray2<'py, f64>,
+    transform: PyReadonlyArray2<'py, f64>,
+) -> PyResult<Bound<'py, PyArray2<f64>>> {
+    mboostrs_core::gam::congruence_transform(penalty.as_array(), transform.as_array())
+        .map(|out| out.into_pyarray(py))
+        .map_err(mboostrs_error_to_pyerr)
+}

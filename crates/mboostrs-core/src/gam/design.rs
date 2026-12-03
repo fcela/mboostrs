@@ -419,3 +419,23 @@ fn symmetric_eigen(matrix: &Array2<f64>) -> (Vec<f64>, Array2<f64>) {
         Array2::from_shape_fn((n, n), |(i, j)| vectors.read(i, j)),
     )
 }
+
+/// `transform' * penalty * transform`: a penalty on the coordinates of a
+/// reparametrized term. A centered tensor keeps one penalty per margin, each
+/// carried through the centering map this way.
+pub fn congruence_transform(
+    penalty: ArrayView2<f64>,
+    transform: ArrayView2<f64>,
+) -> Result<Array2<f64>, MboostrsError> {
+    if penalty.nrows() != penalty.ncols() || penalty.nrows() != transform.nrows() {
+        return Err(MboostrsError::Shape(format!(
+            "a {} x {} penalty cannot be carried through a transform with {} rows",
+            penalty.nrows(),
+            penalty.ncols(),
+            transform.nrows()
+        )));
+    }
+    let out = transform.t().dot(&penalty).dot(&transform);
+    // Symmetrize against rounding.
+    Ok((&out + &out.t()) * 0.5)
+}
