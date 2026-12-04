@@ -174,14 +174,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   path had lowered the risk by less than 1.2%, and the tree challengers stopped
   after two doublings at 1,600 steps. Each doubling refitted every fold from
   the first step; the paths are now resumed, so a candidate costs one fit per
-  fold however far it grows. On the six tables below the chosen specifications
-  did not change, and the search spent 10 to 35 fewer fits on five of them
-  (airfoil and sarcos no longer reached the 64-fit budget).
+  fold however far it grows. On the six tables below, compared with the old
+  doubling rule (both with the final tuning above), the chosen specifications
+  did not change and the search spent 10 to 35 fewer fits on five of them;
+  airfoil and sarcos no longer reached the 64-fit budget.
 
   Test RMSE of `mb.fit(train, "y", seed=0)` on the held-out split of
   `benches/bench_kumo_lead.py` (`split(tid, 5000)`), measured with
-  `benches/bench_mbfit_mstop.py` on a heavily loaded machine (before: five of
-  six searches hit the time limit):
+  `benches/bench_mbfit_mstop.py` on a machine with load average 60-110 and
+  `RAYON_NUM_THREADS=4` (before: five of six searches hit the time limit).
+  The records, with wall and CPU seconds, are in
+  `docs/benchmarks/mbfit_mstop/`:
 
   | table (OpenML) | before | after | final step count |
   |---|---|---|---|
