@@ -99,9 +99,10 @@ def test_the_distributional_family_argument_has_one_documented_spelling(data):
 def test_boost_control_is_a_named_record_that_is_still_a_tuple():
     control = mb.boost_control(50, 0.05)
     assert isinstance(control, tuple)
-    # The step rule grew the record by two defaulted fields; the first four
-    # are the positions every existing `control[0]`-style reader uses.
-    assert control == (50, 0.05, "inbag", False, "fixed", 4)
+    # The step rule grew the record by two defaulted fields and the
+    # base-learner selection rule by three more; the first four are the
+    # positions every existing `control[0]`-style reader uses.
+    assert control == (50, 0.05, "inbag", False, "fixed", 4, "inbag", 5, None)
     assert (control.mstop, control.nu, control.risk, control.trace) == (
         50, 0.05, "inbag", False)
     assert mb.boost_control.__doc__

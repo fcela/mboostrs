@@ -122,10 +122,12 @@ def test_a_binned_model_still_uses_the_spec_boundary(data, folds):
 
 
 def test_the_array_surface_is_as_wide_as_recorded():
-    """91 and 92 arguments, against P3.1's "roughly 75". The number is the
+    """94 and 95 arguments, against P3.1's "roughly 75". The number is the
     argument for retiring it, so it is worth pinning: a boundary that grows
-    is going the wrong way. (Raised from 89/90 once, deliberately: the E1
-    step rule added `step` and `step_iterations` to every fit entry.)"""
+    is going the wrong way. (Raised deliberately twice: from 89/90 when the
+    E1 step rule added `step` and `step_iterations` to every fit entry, and
+    from 91/92 when base-learner selection added `selection`,
+    `selection_folds` and `selection_seed` beside them.)"""
     import re
     from pathlib import Path
 
@@ -136,5 +138,5 @@ def test_the_array_surface_is_as_wide_as_recorded():
         match = re.search(rf"fn {name}\((.*?)\n\) ->", source, re.S)
         widths[name] = sum(1 for line in match.group(1).split("\n")
                            if ":" in line)
-    assert widths["fit_gamboost"] <= 91, widths
-    assert widths["cvrisk_gamboost"] <= 92, widths
+    assert widths["fit_gamboost"] <= 94, widths
+    assert widths["cvrisk_gamboost"] <= 95, widths
