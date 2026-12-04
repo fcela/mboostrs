@@ -1,0 +1,104 @@
+[
+ {
+  "task": "44980",
+  "rmse": 0.09426400621520084,
+  "sd_y": 0.26243040681597657,
+  "family": "Gaussian",
+  "mstop": 2882,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 37.0,
+  "degradations": [],
+  "formula": "y ~ btree(c2, c4, c5, c6, c3, c0, c1, c7, random_seed=0)",
+  "wall_s": 103.45550599999842,
+  "cpu_s": 166.67809200000002,
+  "tuning_wall_s": 51.20277191599598,
+  "tuning_cpu_s": 95.487317
+ },
+ {
+  "task": "44957",
+  "rmse": 1.2802242373312347,
+  "sd_y": 7.174225661342785,
+  "family": "Gaussian",
+  "mstop": 10000,
+  "at_cap": true,
+  "nu": 0.1,
+  "spent": 42.0,
+  "degradations": [
+   "the final step count reached the cap of 10,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ btree(c0, c4, c2, c3, c1, random_seed=0)",
+  "wall_s": 50.77181762499822,
+  "cpu_s": 79.98979599999998,
+  "tuning_wall_s": 23.52176862500346,
+  "tuning_cpu_s": 39.719651999999996
+ },
+ {
+  "task": "44977",
+  "rmse": 50365.00016935803,
+  "sd_y": 111538.75237711231,
+  "family": "Gaussian",
+  "mstop": 893,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 42.0,
+  "degradations": [],
+  "formula": "y ~ btree(c7, c0, c1, c5, c2, c4, c3, c6, random_seed=0)",
+  "wall_s": 41.89630579200457,
+  "cpu_s": 65.76852599999998,
+  "tuning_wall_s": 13.569199624995235,
+  "tuning_cpu_s": 22.561878999999976
+ },
+ {
+  "task": "44971",
+  "rmse": 0.6497556012403098,
+  "sd_y": 0.8648457333193301,
+  "family": "Gaussian",
+  "mstop": 527,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 57.0,
+  "degradations": [],
+  "formula": "y ~ btree(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, maxdepth=5, selection=sse, split_method=histogram, preset='classic')",
+  "wall_s": 19.746261457999935,
+  "cpu_s": 25.801075000000026,
+  "tuning_wall_s": 6.488073083994095,
+  "tuning_cpu_s": 9.636686999999995
+ },
+ {
+  "task": "44973",
+  "rmse": 0.007028833824917001,
+  "sd_y": 0.03714644677664305,
+  "family": "Gaussian",
+  "mstop": 9866,
+  "at_cap": true,
+  "nu": 0.1,
+  "spent": 37.0,
+  "degradations": [
+   "the final step count reached the cap of 10,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ btree(c0, c2, c3, c10, c1, c9, c8, c11, random_seed=0)",
+  "wall_s": 212.65389570799744,
+  "cpu_s": 352.467045,
+  "tuning_wall_s": 115.75799712500157,
+  "tuning_cpu_s": 223.68733700000007
+ },
+ {
+  "task": "44976",
+  "rmse": 4.594825771080172,
+  "sd_y": 20.994536612518502,
+  "family": "Gaussian",
+  "mstop": 9980,
+  "at_cap": true,
+  "nu": 0.3,
+  "spent": 52.0,
+  "degradations": [
+   "the final step count reached the cap of 10,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ bbs(c3, df=4) + bols(c14) + bspatial(c4, c17, knots=6, df=6) + bspatial(c0, c20, knots=6, df=6) + bspatial(c4, c20, knots=6, df=6)",
+  "wall_s": 76.23413995800365,
+  "cpu_s": 147.68040799999994,
+  "tuning_wall_s": 11.509905250000884,
+  "tuning_cpu_s": 29.890892000000008
+ }
+]

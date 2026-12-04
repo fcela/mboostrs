@@ -901,7 +901,12 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
     shared_scheme = None      # the FoldScheme, when the design carries a judge set
     shared_judge = None        # its judge mask, if it has one
     held_out_group: str | None = None
+    # The fold design in a form a caller can rebuild on other rows of the same
+    # table: `fit` tunes the final step count on all rows after a search on a
+    # subsample, and needs the folds the search judged by.
+    fold_rule: dict = {"kind": "kfold", "B": 5}
     if folds is not None:
+        fold_rule = {"kind": "supplied"}
         folds_description = (f"supplied by the caller ({folds.scheme})"
                               if hasattr(folds, "scheme") else "supplied by the caller")
         if hasattr(folds, "scheme"):
@@ -967,6 +972,7 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
                 shared_scheme = _scheme_rows(scheme, np.argsort(order, kind="stable"))
                 shared_judge = shared_scheme.judge
                 shared_folds = np.asarray(shared_scheme, dtype=float)
+                fold_rule = {"kind": "rolling", "column": detected_time, "B": 5}
                 folds_description = (
                     f"rolling-origin 5-fold ordered by {detected_time}: the "
                     f"past predicts the future, and only rows after the first "
@@ -984,6 +990,7 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
                 scheme = grouped_folds(labels, B=min(5, distinct), seed=seed)
                 shared_folds = np.asarray(scheme, dtype=float)
                 held_out_group = declared_groups[0] if len(declared_groups) == 1 else None
+                fold_rule = {"kind": "grouped", "columns": tuple(declared_groups)}
                 folds_description = (
                     f"{shared_folds.shape[1]} grouped folds holding whole "
                     f"groups of {', '.join(declared_groups)} out (declare "
@@ -1004,6 +1011,7 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
                 scheme = grouped_folds(labels, B=min(5, distinct), seed=seed)
                 shared_folds = np.asarray(scheme, dtype=float)
                 held_out_group = unit
+                fold_rule = {"kind": "grouped", "columns": (unit,)}
                 split = [name for name in group_terms if name != unit]
                 note = (f"; {', '.join(split)} are also fitted as groups "
                         f"but their rows are split, not held out whole"
@@ -1070,7 +1078,7 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
             held_out_group=held_out_group,
         )
         if fast_rec is not None:
-            return fast_rec
+            return replace(fast_rec, fold_rule=fold_rule)
 
     cache = _FitCache()
     screen_reused = 0
@@ -1261,6 +1269,7 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
             reused=cache.reused,
             treatment=treatment_columns,
             control=boost_control(int(lss_mstop), route["nu"], step=step),
+            fold_rule=fold_rule,
         )
 
     def start_lss(lss_family, family_evidence, fit_formula, mean_family,
@@ -2308,6 +2317,7 @@ def _autospec_body(data, response, *, family, mstop, df, smooth, budget, folds, 
         reused=reused,
         treatment=treatment_columns,
         control=boost_control(chosen_mstop, nu, step=step),
+        fold_rule=fold_rule,
     )
 
 

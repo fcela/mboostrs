@@ -1,0 +1,96 @@
+[
+ {
+  "task": "44980",
+  "rmse": 0.2529879159976519,
+  "sd_y": 0.26243040681597657,
+  "family": "GammaReg",
+  "mstop": 100,
+  "at_cap": null,
+  "nu": null,
+  "spent": 0.0,
+  "degradations": [
+   "search exceeded its 120 s limit and could not keep a partial result; the specification is autospec's default with nothing measured (budget 0)"
+  ],
+  "formula": "y ~ bbs(c0, df=4.0) + bbs(c1, df=4.0) + bbs(c2, df=4.0) + bbs(c3, df=4.0) + bbs(c4, df=4.0) + bbs(c5, df=4.0) + bbs(c6, df=4.0) + bbs(c7, df=4.0)",
+  "wall_s": 122.37780941699748,
+  "cpu_s": 57.866828999999996
+ },
+ {
+  "task": "44957",
+  "rmse": 4.949219437267849,
+  "sd_y": 7.174225661342785,
+  "family": "Gaussian",
+  "mstop": 100,
+  "at_cap": null,
+  "nu": null,
+  "spent": 0.0,
+  "degradations": [
+   "search exceeded its 120 s limit and could not keep a partial result; the specification is autospec's default with nothing measured (budget 0)"
+  ],
+  "formula": "y ~ bbs(log(c0), df=4.0) + bbs(c1, df=4.0) + bbs(c2, df=4.0) + bbs(c3, df=4.0) + bbs(c4, df=4.0)",
+  "wall_s": 155.50597866699536,
+  "cpu_s": 14.267116999999999
+ },
+ {
+  "task": "44977",
+  "rmse": 72221.55348368066,
+  "sd_y": 111538.75237711231,
+  "family": "GammaReg",
+  "mstop": 100,
+  "at_cap": null,
+  "nu": null,
+  "spent": 0.0,
+  "degradations": [
+   "search exceeded its 120 s limit and could not keep a partial result; the specification is autospec's default with nothing measured (budget 0)"
+  ],
+  "formula": "y ~ bbs(c0, df=4.0) + bbs(c1, df=4.0) + bbs(c2, df=4.0) + bbs(log(c3), df=4.0) + bbs(log(c4), df=4.0) + bbs(log(c5), df=4.0) + bbs(log(c6), df=4.0) + bbs(c7, df=4.0)",
+  "wall_s": 218.75386341600097,
+  "cpu_s": 16.430408999999997
+ },
+ {
+  "task": "44971",
+  "rmse": 0.6493472201709078,
+  "sd_y": 0.8648457333193301,
+  "family": "Gaussian",
+  "mstop": 551,
+  "at_cap": null,
+  "nu": null,
+  "spent": 50.0,
+  "degradations": [],
+  "formula": "y ~ btree(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, maxdepth=5, selection=sse, split_method=histogram, preset='classic')",
+  "wall_s": 22.623476249995292,
+  "cpu_s": 18.677419999999998
+ },
+ {
+  "task": "44973",
+  "rmse": 0.016893494063574366,
+  "sd_y": 0.03714644677664305,
+  "family": "Gaussian",
+  "mstop": 100,
+  "at_cap": null,
+  "nu": null,
+  "spent": 0.0,
+  "degradations": [
+   "search exceeded its 120 s limit and could not keep a partial result; the specification is autospec's default with nothing measured (budget 0)"
+  ],
+  "formula": "y ~ bbs(c0, df=4.0) + bbs(c1, df=4.0) + bbs(c2, df=4.0) + bbs(c3, df=4.0) + bbs(c4, df=4.0) + bbs(c5, df=4.0) + bbs(c6, df=4.0) + bbs(c7, df=4.0) + bbs(c8, df=4.0) + bbs(c9, df=4.0) + bbs(c10, df=4.0) + bbs(c11, df=4.0)",
+  "wall_s": 147.66267745799996,
+  "cpu_s": 16.459564
+ },
+ {
+  "task": "44976",
+  "rmse": 5.8371957207242655,
+  "sd_y": 20.994536612518502,
+  "family": "Gaussian",
+  "mstop": 100,
+  "at_cap": null,
+  "nu": null,
+  "spent": 0.0,
+  "degradations": [
+   "search exceeded its 120 s limit and could not keep a partial result; the specification is autospec's default with nothing measured (budget 0)"
+  ],
+  "formula": "y ~ bbs(c0, df=4.0) + bbs(c1, df=4.0) + bbs(c2, df=4.0) + bbs(c3, df=4.0) + bbs(c4, df=4.0) + bbs(c5, df=4.0) + bbs(c6, df=4.0) + bbs(c7, df=4.0) + bbs(c8, df=4.0) + bbs(c9, df=4.0) + bbs(c10, df=4.0) + bbs(c11, df=4.0) + bbs(c12, df=4.0) + bbs(c13, df=4.0) + bbs(c14, df=4.0) + bbs(c15, df=4.0) + bbs(c16, df=4.0) + bbs(c17, df=4.0) + bbs(c18, df=4.0) + bbs(c19, df=4.0) + bbs(c20, df=4.0)",
+  "wall_s": 131.47493829099403,
+  "cpu_s": 83.660134
+ }
+]

@@ -1,0 +1,94 @@
+[
+ {
+  "task": "44980",
+  "rmse": 0.09426400621520084,
+  "sd_y": 0.26243040681597657,
+  "family": "Gaussian",
+  "mstop": 2882,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 47.0,
+  "degradations": [],
+  "formula": "y ~ btree(c2, c4, c5, c6, c3, c0, c1, c7, random_seed=0)",
+  "wall_s": 117.73927600000025,
+  "cpu_s": 193.47298
+ },
+ {
+  "task": "44957",
+  "rmse": 1.2802242373312347,
+  "sd_y": 7.174225661342785,
+  "family": "Gaussian",
+  "mstop": 10000,
+  "at_cap": true,
+  "nu": 0.1,
+  "spent": 72.0,
+  "degradations": [
+   "search stopped at the budget of 64 model fits; decisions it could not pay for kept their default learner (see rec.report())",
+   "the final step count reached the cap of 10,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ btree(c0, c4, c2, c3, c1, random_seed=0)",
+  "wall_s": 42.043481458000315,
+  "cpu_s": 66.51622400000002
+ },
+ {
+  "task": "44977",
+  "rmse": 50365.00016935803,
+  "sd_y": 111538.75237711231,
+  "family": "Gaussian",
+  "mstop": 893,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 52.0,
+  "degradations": [],
+  "formula": "y ~ btree(c7, c0, c1, c5, c2, c4, c3, c6, random_seed=0)",
+  "wall_s": 44.169679040998744,
+  "cpu_s": 70.238178
+ },
+ {
+  "task": "44971",
+  "rmse": 0.6497556012403098,
+  "sd_y": 0.8648457333193301,
+  "family": "Gaussian",
+  "mstop": 527,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 57.0,
+  "degradations": [],
+  "formula": "y ~ btree(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, maxdepth=5, selection=sse, split_method=histogram, preset='classic')",
+  "wall_s": 20.031503625003097,
+  "cpu_s": 25.869640000000004
+ },
+ {
+  "task": "44973",
+  "rmse": 0.007028833824917001,
+  "sd_y": 0.03714644677664305,
+  "family": "Gaussian",
+  "mstop": 9866,
+  "at_cap": true,
+  "nu": 0.1,
+  "spent": 57.0,
+  "degradations": [
+   "the final step count reached the cap of 10,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ btree(c0, c2, c3, c10, c1, c9, c8, c11, random_seed=0)",
+  "wall_s": 227.75815950000106,
+  "cpu_s": 342.83529
+ },
+ {
+  "task": "44976",
+  "rmse": 4.594825771080172,
+  "sd_y": 20.994536612518502,
+  "family": "Gaussian",
+  "mstop": 9980,
+  "at_cap": true,
+  "nu": 0.3,
+  "spent": 87.0,
+  "degradations": [
+   "search stopped at the budget of 64 model fits; decisions it could not pay for kept their default learner (see rec.report())",
+   "the final step count reached the cap of 10,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ bbs(c3, df=4) + bols(c14) + bspatial(c4, c17, knots=6, df=6) + bspatial(c0, c20, knots=6, df=6) + bspatial(c4, c20, knots=6, df=6)",
+  "wall_s": 109.80385245900106,
+  "cpu_s": 158.13264100000004
+ }
+]

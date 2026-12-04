@@ -434,6 +434,16 @@ def _screen_interaction_pairs(
     return tuple((a, b) for _, a, b in kept_scored)
 
 
+#: OpenMP threads the screen's scikit-learn models may use. The screen fits
+#: gradient-boosted trees on at most 2,000 rows, where one thread is enough: a
+#: 1,600-row, 8-column fit took 0.06 s on one thread. With scikit-learn's
+#: default of one thread per core, the same fit took 15-40 s on a 10-core
+#: machine whose other processes kept every core busy, because each tree level
+#: waits for all threads; the screen then used up `mb.fit`'s 120 s time limit
+#: before the search made its first model fit.
+_RADAR_OPENMP_THREADS = 1
+
+
 def fast_radar(
     data: Any,
     response: str,
@@ -444,7 +454,33 @@ def fast_radar(
     max_rows: int = 2_000,
     protected: set[str] | frozenset[str] = frozenset(),
 ) -> FastRadarResult | None:
-    """Run the fast 80/20 screening pass (uses sklearn HGB if installed, else NumPy)."""
+    """Run the fast 80/20 screening pass (uses sklearn HGB if installed, else NumPy).
+
+    scikit-learn's models run on `_RADAR_OPENMP_THREADS` OpenMP threads.
+    """
+    try:
+        # A thread limit reaches only the libraries already loaded, so the
+        # estimators (and with them the OpenMP runtime) are imported first.
+        import sklearn.ensemble  # noqa: F401
+        from threadpoolctl import threadpool_limits
+    except ImportError:
+        return _fast_radar(data, response, columns, is_binary=is_binary, seed=seed,
+                           max_rows=max_rows, protected=protected)
+    with threadpool_limits(limits=_RADAR_OPENMP_THREADS, user_api="openmp"):
+        return _fast_radar(data, response, columns, is_binary=is_binary, seed=seed,
+                           max_rows=max_rows, protected=protected)
+
+
+def _fast_radar(
+    data: Any,
+    response: str,
+    columns: list[Any],
+    *,
+    is_binary: bool = False,
+    seed: int = 0,
+    max_rows: int = 2_000,
+    protected: set[str] | frozenset[str] = frozenset(),
+) -> FastRadarResult | None:
     import time
 
     t0 = time.perf_counter()

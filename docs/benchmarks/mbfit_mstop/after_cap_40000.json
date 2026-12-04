@@ -1,0 +1,54 @@
+[
+ {
+  "task": "44957",
+  "rmse": 1.2618128527269146,
+  "sd_y": 7.174225661342785,
+  "family": "Gaussian",
+  "mstop": 39871,
+  "at_cap": true,
+  "nu": 0.1,
+  "spent": 42.0,
+  "degradations": [
+   "the final step count reached the cap of 40,000 steps with the cross-validated risk still falling"
+  ],
+  "formula": "y ~ btree(c0, c4, c2, c3, c1, random_seed=0)",
+  "wall_s": 153.71468962500512,
+  "cpu_s": 195.031455,
+  "tuning_wall_s": 116.03364904200134,
+  "tuning_cpu_s": 152.53419
+ },
+ {
+  "task": "44973",
+  "rmse": 0.007028669641918715,
+  "sd_y": 0.03714644677664305,
+  "family": "Gaussian",
+  "mstop": 12002,
+  "at_cap": false,
+  "nu": 0.1,
+  "spent": 32.0,
+  "degradations": [
+   "search reached its 120 s limit; decisions after that point kept their default learner"
+  ],
+  "formula": "y ~ btree(c0, c2, c3, c10, c1, c9, c8, c11, random_seed=0)",
+  "wall_s": 548.0002366249973,
+  "cpu_s": 707.2014839999999,
+  "tuning_wall_s": 422.1531948330012,
+  "tuning_cpu_s": 584.384629
+ },
+ {
+  "task": "44976",
+  "rmse": 4.5753015933294705,
+  "sd_y": 20.994536612518502,
+  "family": "Gaussian",
+  "mstop": 16699,
+  "at_cap": false,
+  "nu": 0.3,
+  "spent": 52.0,
+  "degradations": [],
+  "formula": "y ~ bbs(c3, df=4) + bols(c14) + bspatial(c4, c17, knots=6, df=6) + bspatial(c0, c20, knots=6, df=6) + bspatial(c4, c20, knots=6, df=6)",
+  "wall_s": 188.62682895799662,
+  "cpu_s": 226.47809500000005,
+  "tuning_wall_s": 82.73355195899785,
+  "tuning_cpu_s": 91.76493800000003
+ }
+]

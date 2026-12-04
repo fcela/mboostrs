@@ -214,7 +214,8 @@ def test_fit_returns_a_valid_trail_and_predict_matches_the_model():
     assert isinstance(fitted, mb.Fit)
     assert fitted.trail.validate()
     record = fitted.trail.to_dict()
-    assert [s["decision"] for s in record["steps"]] == ["inputs", "autospec_delegate"]
+    assert [s["decision"] for s in record["steps"]] == [
+        "inputs", "autospec_delegate", "final_mstop"]
     assert record["final"]["family"] == "Gaussian"
     new = {"x1": data["x1"][:5], "x2": data["x2"][:5], "x3": data["x3"][:5]}
     assert np.allclose(fitted.predict(new), fitted.model.predict(new))
@@ -273,8 +274,11 @@ def test_budget_setting_sets_the_autospec_fit_limit_and_is_recorded():
     for record in (quick, standard, thorough):
         spent = record["budget"]["spent"]
         assert spent > 0
-        assert record["steps"][1]["fits"] == spent
-        stopped = spent >= record["budget"]["limit"]
+        search_fits = record["steps"][1]["fits"]
+        # The final step count's tuning is counted in `spent`, outside the
+        # search's fit limit.
+        assert search_fits + record["steps"][2]["fits"] == spent
+        stopped = search_fits >= record["budget"]["limit"]
         assert bool(record["budget"]["degradations"]) == stopped
     assert thorough["budget"]["spent"] > quick["budget"]["spent"]
 
@@ -292,7 +296,11 @@ def test_time_limit_falls_back_to_the_budget_zero_specification(monkeypatch):
     assert "could not keep a partial result" in reasons
     baseline = mb.autospec(data, "y", seed=0, budget=0)
     assert record["final"]["formula"] == str(baseline.formula)
-    assert record["budget"]["spent"] == 0
+    # Nothing in the search was measured; the final step count was
+    # cross-validated after it, and those fits are what was spent.
+    final = record["steps"][-1]
+    assert final["decision"] == "final_mstop" and final["search_mstop"] == 100
+    assert record["budget"]["spent"] == final["fits"] > 0
 
 
 def test_time_limit_defers_to_an_outer_workflow():

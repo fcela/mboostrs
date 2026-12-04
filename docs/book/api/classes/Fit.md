@@ -27,7 +27,7 @@ attached to `stability`, `bootstrap`, or `conformal` depending on
 computes conformal prediction intervals (defaulting to `"adaptive"` when
 fitted with `time=`).
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 43-219](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L43-L219)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 48-224](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L48-L224)
 
 ## Members
 
@@ -60,7 +60,7 @@ distributional (`LSSModel`) fit whose family has a mean. Pass an
 explicit `type=`, `parameter=`, or `extrapolation=` to override;
 `type="link"` gives the linear predictor.
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 74-94](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L74-L94)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 79-99](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L79-L99)
 
 (fit-predict_interval)=
 ## `Fit.predict_interval`
@@ -81,7 +81,7 @@ Compute conformal prediction intervals on `newdata`.
 Defaults `method="adaptive"` when `fit(..., time=...)` was used
 and `method="split"` otherwise.
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 96-129](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L96-L129)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 101-134](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L101-L134)
 
 (fit-to_dict)=
 ## `Fit.to_dict`
@@ -94,7 +94,7 @@ Fit.to_dict(*, include_arrays: bool = False) -> dict[str, Any]
 
 The wrapping record: the decision trail as a JSON-safe dict.
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 131-134](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L131-L134)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 136-139](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L136-L139)
 
 (fit-reproduce)=
 ## `Fit.reproduce`
@@ -107,7 +107,7 @@ Fit.reproduce(data: Any, **kwargs: Any) -> Any
 
 Replay this fit's decision trail on `data` and verify agreement.
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 136-140](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L136-L140)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 141-145](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L141-L145)
 
 (fit-digest)=
 ## `Fit.digest`
@@ -120,4 +120,4 @@ Fit.digest() -> str
 
 Return a concise, deterministic summary card of this Fit.
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 148-219](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L148-L219)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 153-224](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L153-L224)

@@ -38,6 +38,11 @@ _SEARCH_MAX_ROWS = 3_000
 #: Minimum share of risk reduction (or effect variance for LSS) a
 #: term must carry to remain in the final reported formula.
 _ACTIVE_TERM_SHARE = 0.01
+#: Largest step count the final model's cross-validated tuning grows to. The
+#: tuning starts at the search's step count and doubles the path while the
+#: held-out risk is still falling at its end; at this cap it stops and the
+#: trail records that the risk had not turned.
+_FINAL_MSTOP_CAP = 10_000
 
 
 class Fit:
@@ -245,6 +250,169 @@ def _timed_search(data: Any, response: str, limit: int, seconds: float,
     except BudgetExhausted:
         return autospec(data, response, budget=0, **kwargs), "fallback"
     return spec, ("partial" if tracker.stopped else None)
+
+
+def _final_folds(spec: Any, data: Any, folds: Any, seed: int) -> tuple[Any, str]:
+    """The folds the final step count is tuned on, and how they were built.
+
+    They follow the design the search judged by, rebuilt on every row of
+    ``data``: the caller's folds (or the rolling-origin folds of ``time=``)
+    as given, whole groups held out when the search held out groups, rolling
+    origin when it detected a time column, and otherwise five random row
+    folds drawn from ``seed``.
+    """
+    import numpy as np
+
+    from mboostrs._frame import read_column
+    from mboostrs.cvrisk import cv_weights
+
+    if folds is not None:
+        return folds, "the folds the search used (supplied by the caller or built from time=)"
+    rule = getattr(spec, "fold_rule", None) or {"kind": "kfold", "B": 5}
+    n = _row_count(data)
+    if rule.get("kind") == "grouped":
+        from mboostrs.autospec import _group_labels
+        from mboostrs.folds import grouped_folds
+
+        columns = list(rule["columns"])
+        labels = _group_labels(data, columns)
+        distinct = int(np.unique(labels).size)
+        if distinct >= 2:
+            count = min(5, distinct)
+            return (grouped_folds(labels, B=count, seed=seed),
+                    f"{count} grouped folds holding whole groups of {', '.join(columns)} out")
+    elif rule.get("kind") == "rolling":
+        from mboostrs.folds import rolling_folds
+
+        column = str(rule["column"])
+        count = int(rule.get("B", 5))
+        return (rolling_folds(n, B=count, time=read_column(data, column).values),
+                f"{count} rolling-origin folds ordered by {column}")
+    count = min(5, max(2, n))
+    return cv_weights(n, type="kfold", B=count, seed=seed), f"{count} random row folds"
+
+
+def _tune_final_mstop(spec: Any, data: Any, folds: Any, fit_extra: dict[str, Any],
+                      step: str | None = None) -> Any:
+    """Cross-validate the step count of the chosen specification on all rows.
+
+    The path of each fold starts at the search's step count and is doubled
+    while the held-out risk is still falling at its end, up to
+    `_FINAL_MSTOP_CAP` steps; every grid resumes the paths already fitted, so
+    the cost is one fit per fold plus the full-data fit (see `tune_mstop`).
+    The step length is the one the search chose, and so is the step rule
+    unless ``step`` names another. Returns the `MstopTuning`, whose ``model``
+    is the full-data fit at the chosen count.
+    """
+    import warnings
+
+    import numpy as np
+
+    from mboostrs._autospec import _SEARCH_ENDED_FALLING
+    from mboostrs.explore import tune_mstop
+
+    control = spec.control
+    nu = float(control.nu) if control is not None else 0.1
+    is_lss = getattr(spec.family, "param_names", None) is not None
+    if step is None:
+        step = "fixed" if (is_lss or control is None) else control.step
+    kwargs = dict(fit_extra)
+    if spec.na_action is not None:
+        kwargs["na_action"] = spec.na_action
+    elif spec.incomplete_rows:
+        kwargs["na_action"] = "omit"
+    if spec.env:
+        kwargs["env"] = spec.env
+    if spec.exposure is not None:
+        from mboostrs._frame import read_column
+
+        exposure = np.asarray(read_column(data, spec.exposure).values, dtype=float)
+        kwargs["offset"] = np.log(exposure)
+    if is_lss and spec.method is not None:
+        kwargs["method"] = spec.method
+    start = max(1, min(int(spec.mstop), _FINAL_MSTOP_CAP))
+    with warnings.catch_warnings():
+        # The trail records whether the cap stopped the search and the
+        # risk at the chosen count; the warnings would repeat it.
+        warnings.filterwarnings("ignore", message=_SEARCH_ENDED_FALLING)
+        warnings.filterwarnings("ignore", message="tune_mstop: the chosen mstop=")
+        warnings.filterwarnings("ignore", message="bins= was not applied")
+        return tune_mstop(spec.formula, data, spec.family, folds=folds, start=start,
+                          nu=nu, step=step, max_mstop=_FINAL_MSTOP_CAP, **kwargs)
+
+
+def _tuned_risk(tuning: Any) -> float:
+    """The cross-validated risk at the tuning's chosen step count.
+
+    A distributional tuning's curve is read on a grid that need not have one
+    entry per step, so its lowest value stands for the chosen count.
+    """
+    risk = tuning.risk
+    if 0 <= int(tuning.mstop) < len(risk) and len(risk) == int(tuning.largest) + 1:
+        return float(risk[int(tuning.mstop)])
+    return float(min(risk))
+
+
+def _final_tuning(spec: Any, data: Any, folds: Any, fit_extra: dict[str, Any]) -> dict[str, Any]:
+    """Tune the final step count, and the step rule where nothing measured it.
+
+    A log-link family (GammaReg, Poisson, NBinomial) fitted with the fixed step
+    can overshoot: GammaReg's gradient is scaled by its shape parameter, which
+    grows as the fit improves, and Poisson's grows with the fitted mean.
+    `autospec` therefore compares the fixed step with the line search for these
+    families whenever it has a budget. A specification whose step count was
+    never measured (the default `autospec` returns when the search's time
+    limit leaves nothing measured) had no such comparison, so both step rules
+    are tuned here on the same folds and the lower cross-validated risk is
+    kept. On kin8nm (OpenML 44980) the unmeasured GammaReg at the fixed step
+    0.3 rose in training risk on 50 of its first 100 steps, and its
+    cross-validated optimum was one step.
+
+    Returns ``tuning`` (an `MstopTuning`, or None when no tuning succeeded),
+    ``fits``, ``step`` (the rule of the returned tuning), ``step_risks`` (the
+    cross-validated risk of each rule compared, or None) and ``error``.
+    """
+    import warnings
+
+    from mboostrs._errors import MboostrsRuntimeError
+    from mboostrs._workflow import BudgetExhausted
+    from mboostrs.autospec import _LOG_LINK_NAMES
+
+    control = spec.control
+    is_lss = getattr(spec.family, "param_names", None) is not None
+    own_step = "fixed" if (is_lss or control is None) else control.step
+    rules = [own_step]
+    if (type(spec.family).__name__ in _LOG_LINK_NAMES and own_step == "fixed"
+            and "mstop" not in tuple(spec.measured or ())):
+        rules.append("line_search")
+    results: dict[str, Any] = {}
+    errors: dict[str, str] = {}
+    caught: dict[str, list] = {}
+    fits = 0
+    for rule in rules:
+        try:
+            with warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter("always")
+                tuning = _tune_final_mstop(spec, data, folds, fit_extra, step=rule)
+        except BudgetExhausted:
+            raise
+        except (ValueError, NotImplementedError, MboostrsRuntimeError) as exc:
+            errors[rule] = str(exc)
+            continue
+        results[rule] = tuning
+        caught[rule] = list(seen)
+        fits += int(tuning.total_fits)
+    if not results:
+        return {"tuning": None, "fits": fits, "step": own_step, "step_risks": None,
+                "error": "; ".join(f"{rule}: {text}" for rule, text in errors.items())}
+    chosen = min(results, key=lambda rule: _tuned_risk(results[rule]))
+    # The warnings of the tuning that was kept are the ones about the model returned.
+    for record in caught[chosen]:
+        warnings.warn_explicit(record.message, record.category, record.filename, record.lineno)
+    step_risks = ({rule: _tuned_risk(t) for rule, t in results.items()}
+                  if len(rules) > 1 else None)
+    return {"tuning": results[chosen], "fits": fits, "step": chosen,
+            "step_risks": step_risks, "error": None}
 
 
 def _formula_text(formula: Any) -> str:
@@ -794,7 +962,8 @@ def fit(
     returns the fitted model with a trail containing the input declarations,
     specification decision, active final formula (terms carrying at least 1%
     of risk reduction or effect variance, or intercept-only when the CV curve
-    is flat), family, and stopping iteration.
+    is flat), family, and stopping iteration. The stopping iteration is
+    cross-validated on all rows after the search (see ``budget``).
 
     The returned model predicts unseen categorical or ``brandom`` levels as
     the average group by default (override per call with
@@ -838,6 +1007,18 @@ def fit(
         measured). The trail's ``budget`` records both limits and the fits
         spent, and ``degradations`` says when a limit stopped the search and
         which of those outcomes occurred.
+
+        After the search, the step count of the final model is
+        cross-validated on all rows (trail step ``final_mstop``), on folds
+        that follow the search's design: random row folds, whole groups held
+        out, or rolling origin. The path starts at the search's step count and
+        doubles while the held-out risk is still falling at its end, up to
+        10,000 steps; the trail records the chosen count, the path length and
+        whether the cap stopped it. This tuning runs whichever limit stopped
+        the search, so a search cut short by its time limit still yields a
+        model whose step count was measured. Its fits (one per fold and one on
+        all rows) are added to the trail's ``spent`` and are not charged
+        against the search's fit limit.
     uncertainty : {"none", "stability", "bootstrap", "conformal"}
         Post-fit uncertainty quantification computed and attached to the
         returned :class:`Fit` (``fit.stability``, ``fit.bootstrap``, or
@@ -931,14 +1112,35 @@ def fit(
     fit_extra: dict[str, Any] = {}
     if not isinstance(spec.family, _Gaussian) and _row_count(data) >= 1500:
         fit_extra["bins"] = 256
-    if fit_extra:
+    # The final step count is cross-validated on all rows, whatever the search
+    # measured: the search may have run on a subsample, stopped at a time or
+    # fit limit, or fallen back to the unmeasured default of 100 steps.
+    final_folds, final_folds_text = _final_folds(spec, data, effective_folds, seed)
+    final = _final_tuning(spec, data, final_folds, fit_extra)
+    tuning, tuning_error, tune_fits = final["tuning"], final["error"], int(final["fits"])
+    search_mstop = int(spec.mstop)
+    if tuning is not None:
+        from dataclasses import replace as _dc_replace
+
+        from mboostrs._autospec import MstopEvidence
+
+        model = tuning.model
+        final_mstop = int(tuning.mstop)
+        # Pruning reads the flat-curve test off the evidence's risk path, so it
+        # judges the tuned curve on all rows rather than the search's.
+        spec = _dc_replace(spec, mstop=final_mstop, evidence={
+            **(spec.evidence or {}),
+            "mstop": MstopEvidence(
+                chosen=final_mstop, grid=tuple(range(len(tuning.risk))), risk=tuning.risk,
+                at_boundary=bool(tuning.at_boundary), fits=int(tuning.fits),
+                sentence=tuning.sentence)})
+    else:
         import warnings
 
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message="bins= was not applied")
             model = spec.fit(data, **fit_extra)
-    else:
-        model = spec.fit(data)
+        final_mstop = search_mstop
     # A group code the training rows never saw is predicted as the average
     # group rather than refused: a model fitted automatically meets new codes
     # (a new store, a new source video) as routinely as new values. A caller
@@ -987,7 +1189,72 @@ def fit(
             f"and spent {int(spec.fits)}{search_note}."
         ),
     )
-    trail.set_final(final_formula, spec.family, spec.mstop, unseen_levels=UNSEEN_LEVELS)
+    nu_used = float(spec.control.nu) if spec.control is not None else 0.1
+    if tuning is not None:
+        at_cap = bool(tuning.at_boundary)
+        chosen_risk = _tuned_risk(tuning)
+        stop_reason = (
+            f"cross-validated on all {_row_count(data):,} rows over {final_folds_text}, "
+            f"starting from the search's {search_mstop} steps at step length {nu_used:g}: "
+            + (f"the held-out risk was still falling when the path reached the cap of "
+               f"{_FINAL_MSTOP_CAP:,} steps, so {final_mstop} is the cap, not a turning point"
+               if at_cap else
+               f"the held-out risk is lowest at {final_mstop} steps on a path of "
+               f"{int(tuning.largest)}"))
+        if final["step_risks"] is not None:
+            risks = final["step_risks"]
+            stop_reason += (
+                f"; the search measured no step count, so the fixed step and the line "
+                f"search were both tuned for {type(spec.family).__name__} and "
+                f"{final['step']} was kept (cross-validated risk "
+                + ", ".join(f"{rule} {value:.6g}" for rule, value in risks.items()) + ")")
+        trail.add_step(
+            "13", "final_mstop",
+            incumbent=str(search_mstop),
+            candidates=[],
+            threshold=None,
+            adopted=str(final_mstop),
+            rule="lowest cross-validated risk; the path doubles while the minimum is "
+                 "in the last 5% of it, up to the cap",
+            fits=tune_fits,
+            reason=stop_reason,
+            mstop=final_mstop,
+            search_mstop=search_mstop,
+            nu=nu_used,
+            step_rule=final["step"],
+            step_risks=final["step_risks"],
+            path_end=int(tuning.largest),
+            grid_ends=[int(v) for v in tuning.grid_ends],
+            cap=_FINAL_MSTOP_CAP,
+            at_cap=at_cap,
+            cv_risk=chosen_risk,
+            folds=final_folds_text,
+        )
+    else:
+        at_cap = False
+        trail.add_step(
+            "13", "final_mstop",
+            incumbent=str(search_mstop),
+            candidates=[],
+            threshold=None,
+            adopted=str(final_mstop),
+            rule=None,
+            fits=tune_fits,
+            reason=(f"the step count could not be cross-validated ({tuning_error}); "
+                    f"the model keeps the search's {search_mstop} steps"),
+            mstop=final_mstop,
+            search_mstop=search_mstop,
+            nu=nu_used,
+            step_rule=final["step"],
+            step_risks=None,
+            path_end=None,
+            grid_ends=[],
+            cap=_FINAL_MSTOP_CAP,
+            at_cap=False,
+            cv_risk=None,
+            folds=final_folds_text,
+        )
+    trail.set_final(final_formula, spec.family, final_mstop, unseen_levels=UNSEEN_LEVELS)
 
     stability_val = None
     bootstrap_val = None
@@ -1034,7 +1301,15 @@ def fit(
         degradations.append(
             f"search stopped at the budget of {limit} model fits; decisions it "
             "could not pay for kept their default learner (see rec.report())")
-    trail.set_budget(budget, spent=float(spec.fits), degradations=degradations,
+    if at_cap:
+        degradations.append(
+            f"the final step count reached the cap of {_FINAL_MSTOP_CAP:,} steps "
+            "with the cross-validated risk still falling")
+    if tuning_error is not None:
+        degradations.append(
+            f"the final step count was not cross-validated ({tuning_error}); "
+            f"the model keeps the search's {search_mstop} steps")
+    trail.set_budget(budget, spent=float(spec.fits + tune_fits), degradations=degradations,
                      limit=limit, seconds_limit=seconds)
     return Fit(
         model=model,
