@@ -1994,7 +1994,7 @@ def _null_sharing_message(dropped, shared, terms):
     return head + f"Terms sharing the directions: {named}. Remedy: {remedy}."
 
 
-def _warn_refit_convergence(convergence, terms=()):
+def _warn_refit_convergence(convergence, terms=(), function="gam_refit"):
     """Warn when the REML iteration did not converge, saying why."""
     import warnings
 
@@ -2020,10 +2020,19 @@ def _warn_refit_convergence(convergence, terms=()):
     elif reason in ("iteration_limit", "pirls_iteration_limit", "outer_iteration_limit"):
         detail = (f"the iteration stopped at its limit ({reason}); raise the "
                   "corresponding limit or check the terms for redundancy")
+    elif reason == "damped_steps":
+        detail = ("the line search accepted only short steps in several "
+                  "iterations in a row (damped_steps). This happens when the "
+                  "criterion keeps falling toward smoothing parameters at which "
+                  "the penalized likelihood has no regular maximum, for example "
+                  "when a location-scale model's mean interpolates some rows and "
+                  "their scale shrinks toward zero. Remove terms that overlap "
+                  "(the same variable in several smooths or tensors) or lower "
+                  "their df")
     else:
         detail = f"stop reason {reason!r}"
     warnings.warn(
-        f"gam_refit's smoothing-parameter iteration did not converge (largest "
+        f"{function}'s smoothing-parameter iteration did not converge (largest "
         f"gradient component {gradient:.3g}): {detail}. Predictions can still be "
         "accurate, but smoothing parameters, edf and intervals are not at a "
         "REML optimum; `refit.convergence` has the details.",
@@ -2519,6 +2528,7 @@ def gamlss_refit(model, terms=None, *, which="selected", factor_ridge=False):
     edf, smoothing, intercepts = {}, {}, {}
     coef = np.asarray(core.coef, dtype=float)
     variance = np.diag(np.asarray(core.cov, dtype=float))
+    _warn_refit_convergence(dict(core.convergence()), function="gamlss_refit")
     for info in core.params():
         edf[info["name"]] = {b["name"]: float(b["edf"]) for b in info["blocks"]}
         smoothing[info["name"]] = {

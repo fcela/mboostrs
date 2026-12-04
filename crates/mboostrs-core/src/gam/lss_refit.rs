@@ -30,7 +30,7 @@
 
 use ndarray::{s, Array1, Array2, ArrayView1, ArrayView2};
 
-use super::laml::{self, LamlEval};
+use super::laml::{self, LamlEval, DAMPED_STEP};
 use super::reml::{penalty_logdet, symmetric_eigen};
 use super::{build_model, Model, RefitBlock, RefitControl, RefitTerm};
 use crate::lss::LssFamily;
@@ -89,6 +89,12 @@ pub struct LssRefitResult {
     /// Inner Newton iterations for the coefficients, summed over every
     /// criterion evaluation.
     pub inner_iterations: usize,
+    /// Inner Newton solves that did not converge: stopped after consecutive
+    /// damped steps, because Newton's decrement stopped shrinking, or at the
+    /// iteration limit. The criterion is not evaluated at those smoothing
+    /// parameters, except that the first pass keeps a solve stopped at its
+    /// iteration limit.
+    pub inner_failures: usize,
     /// Whether some rows' information was not positive definite at the
     /// optimum and was floored (the Laplace approximation then uses the
     /// floored matrix).
@@ -117,7 +123,26 @@ struct Joint<'a> {
     /// reported in the result so a slow refit shows where its time went.
     /// Atomic because criterion evaluations run on the rayon pool.
     inner: std::sync::atomic::AtomicUsize,
+    /// Inner solves that did not converge (see `penalized_mle`).
+    inner_failures: std::sync::atomic::AtomicUsize,
+    /// Whether a solve stopped at its iteration limit was kept (outside
+    /// strict mode). Only such a solve makes the strict pass of a refit
+    /// differ from the default pass.
+    capped_kept: std::sync::atomic::AtomicBool,
+    /// `MBOOSTRS_TRACE_REML` is set: print one line per inner solve.
+    trace: bool,
 }
+
+/// Newton iterations one inner solve may take.
+const MAX_INNER: usize = 200;
+
+/// Consecutive damped Newton steps after which an inner solve stops as not
+/// converging (see `Joint::penalized_mle`).
+const MAX_DAMPED: usize = 8;
+
+/// Newton iterations over which the Newton decrement must at least halve
+/// (see `Joint::penalized_mle`).
+const PROGRESS_WINDOW: usize = 20;
 
 /// Rows per block of the weighted cross-products. The blocks are summed in
 /// order, so the result does not depend on the number of threads.
@@ -358,7 +383,30 @@ impl Joint<'_> {
         g - st
     }
 
-    /// Penalized MLE at `rho` by Newton's method from `theta0`.
+    /// Penalized MLE at `rho` by Newton's method from `theta0`, or `None`
+    /// when the solve does not converge.
+    ///
+    /// From a start near a regular maximum (one where the penalized
+    /// information `H + S` is positive definite and not near singular)
+    /// Newton's method converges in a few nearly full steps, and every
+    /// criterion evaluation after the first starts from the coefficients at a
+    /// nearby `rho`. At small smoothing parameters the penalized likelihood
+    /// of a location-scale model can have no such maximum: the mean
+    /// interpolates a few rows and the scale's linear predictor at those rows
+    /// falls toward minus infinity, until the penalty stops it with the scale
+    /// a millionth of its size elsewhere (`eta_sigma` from -0.6 to -14.9 on
+    /// the airfoil refit that motivated these rules). On the way the line
+    /// search accepts only short steps; at the end the information of those
+    /// rows exceeds the rest by about 1e13, and Newton's decrement shrinks by
+    /// about one percent per iteration. Either way the solve used to run to
+    /// [`MAX_INNER`] iterations at every criterion evaluation. It now stops,
+    /// not converged, after [`MAX_DAMPED`] consecutive damped steps, or when
+    /// the decrement has not halved over [`PROGRESS_WINDOW`] iterations
+    /// (Newton's method converging to a regular maximum shrinks it far
+    /// faster). Either rule counts only while a full step promises a gain
+    /// above the objective's resolution. The criterion and its gradient
+    /// assume `theta` maximizes the penalized likelihood, so neither is
+    /// evaluated at such a `rho`.
     fn penalized_mle(&self, rho: &Array1<f64>, theta0: &Array1<f64>) -> Option<Array1<f64>> {
         let k = self.k();
         let mut theta = theta0.clone();
@@ -368,13 +416,31 @@ impl Joint<'_> {
         if !objective.is_finite() {
             return None;
         }
+        let started = self.trace.then(std::time::Instant::now);
+        let finish = |outcome: &str, iterations: usize, objective: f64| {
+            if let Some(t) = started {
+                eprintln!(
+                    "reml   inner {outcome}: {iterations} iterations, objective {objective:.6}, \
+                     {:.2}s",
+                    t.elapsed().as_secs_f64()
+                );
+            }
+        };
+        let fail = |outcome: &str, iterations: usize, objective: f64| {
+            finish(outcome, iterations, objective);
+            self.inner_failures
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        };
         // Consecutive iterations whose gain was below the objective's own
         // rounding. Near the optimum the decrement test can stay just above
         // its tolerance while every step gains nothing measurable; without
         // this the loop ran to its cap and one criterion evaluation took
         // minutes (claims-discovery benchmark, replicate H2).
         let mut stalled = 0;
-        for _ in 0..200 {
+        // Consecutive damped steps, and the decrement of every iteration.
+        let mut damped = 0;
+        let mut decrements = Vec::with_capacity(MAX_INNER);
+        for iteration in 0..MAX_INNER {
             self.inner
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             // Newton on the observed information when the penalized sum is
@@ -402,7 +468,19 @@ impl Joint<'_> {
             // Newton decrement: the predicted gain of a full step.
             let decrement = g.dot(&step);
             if decrement.abs() < 1e-11 * (1.0 + objective.abs()) {
+                finish("converged", iteration, objective);
                 return Some(theta);
+            }
+            // Below the objective's resolution a short step or a slowly
+            // shrinking decrement reflects rounding, not a failed solve.
+            let resolved = decrement > super::criterion_resolution(objective);
+            decrements.push(decrement);
+            if resolved
+                && iteration >= PROGRESS_WINDOW
+                && decrement > 0.5 * decrements[iteration - PROGRESS_WINDOW]
+            {
+                fail("stopped: decrement not shrinking", iteration, objective);
+                return None;
             }
             let mut alpha = 1.0;
             let mut moved = false;
@@ -417,6 +495,11 @@ impl Joint<'_> {
                     } else {
                         stalled = 0;
                     }
+                    if alpha < DAMPED_STEP && stalled == 0 && resolved {
+                        damped += 1;
+                    } else {
+                        damped = 0;
+                    }
                     theta = trial;
                     etas = te;
                     st = tst;
@@ -428,7 +511,12 @@ impl Joint<'_> {
                 alpha *= 0.5;
             }
             if !moved || stalled >= 3 {
+                finish("converged", iteration + 1, objective);
                 return Some(theta);
+            }
+            if damped >= MAX_DAMPED {
+                fail("stopped: damped steps", iteration + 1, objective);
+                return None;
             }
         }
         // The cap was reached before the Newton decrement met its tolerance.
@@ -440,9 +528,12 @@ impl Joint<'_> {
         // pass returns the point as it always has, so fits that converge
         // with it are unchanged.
         let _ = pen;
+        fail("stopped at the iteration limit", MAX_INNER, objective);
         if self.strict.load(std::sync::atomic::Ordering::Relaxed) {
             return None;
         }
+        self.capped_kept
+            .store(true, std::sync::atomic::Ordering::Relaxed);
         Some(theta)
     }
 
@@ -659,6 +750,9 @@ pub fn try_gamlss_refit(
         w: w.view(),
         strict: std::sync::atomic::AtomicBool::new(false),
         inner: std::sync::atomic::AtomicUsize::new(0),
+        inner_failures: std::sync::atomic::AtomicUsize::new(0),
+        capped_kept: std::sync::atomic::AtomicBool::new(false),
+        trace: std::env::var_os("MBOOSTRS_TRACE_REML").is_some(),
     };
 
     // Start: the boosted predictors projected on each parameter's basis, or
@@ -697,6 +791,7 @@ pub fn try_gamlss_refit(
     joint.inner.store(0, std::sync::atomic::Ordering::Relaxed);
     let floored_flag = std::cell::Cell::new(false);
     let evaluations = std::cell::Cell::new(0usize);
+    let zero_start_failed = std::cell::Cell::new(false);
     let bound = control.rho_bound;
     // One pass over the smoothing parameters, ending with the criterion at
     // the optimum. The default pass starts at rho = 0 and keeps the point of
@@ -727,7 +822,16 @@ pub fn try_gamlss_refit(
                     control.newton_tol,
                 )
             };
-            let mut found = solve(&Array1::zeros(m));
+            // The strict pass rejects every start the default pass rejects,
+            // so a start at rho = 0 that failed there is not solved again.
+            let mut found = if strict && zero_start_failed.get() {
+                None
+            } else {
+                solve(&Array1::zeros(m))
+            };
+            if !strict && found.is_none() {
+                zero_start_failed.set(true);
+            }
             let mut s = 2.0;
             while strict && found.is_none() && s <= bound {
                 found = solve(&Array1::from_elem(m, s));
@@ -794,9 +898,13 @@ pub fn try_gamlss_refit(
     // which of the two happened then decided whether the strict pass ran at
     // all. The strict pass now runs whenever the default pass did not
     // converge, and the converged (or else lower-criterion) result is kept.
+    // The two passes differ only where the default pass kept a solve stopped
+    // at its iteration limit; when it kept none, the strict pass would repeat
+    // it evaluation for evaluation, so it is not run.
     let default_pass = pass(false);
+    let passes_differ = joint.capped_kept.load(std::sync::atomic::Ordering::Relaxed);
     let (opt, restarted, restart_iterations, final_eval, floored) = match default_pass {
-        Ok(done) if done.0.converged => done,
+        Ok(done) if done.0.converged || !passes_differ => done,
         other => match (other, pass(true)) {
             (Ok(default), Ok(strict)) => {
                 if strict.0.converged || strict.3.value < default.3.value {
@@ -917,6 +1025,9 @@ pub fn try_gamlss_refit(
         restart_iterations,
         seconds: started.elapsed().as_secs_f64(),
         inner_iterations: joint.inner.load(std::sync::atomic::Ordering::Relaxed),
+        inner_failures: joint
+            .inner_failures
+            .load(std::sync::atomic::Ordering::Relaxed),
         information_floored: floored || floored_flag.get(),
         edf_total: influence.iter().sum(),
         n,
@@ -1307,7 +1418,90 @@ mod tests {
             w: w.view(),
             strict: std::sync::atomic::AtomicBool::new(false),
             inner: std::sync::atomic::AtomicUsize::new(0),
+            inner_failures: std::sync::atomic::AtomicUsize::new(0),
+            capped_kept: std::sync::atomic::AtomicBool::new(false),
+            trace: false,
         }
+    }
+
+    /// GaussianLSS with its per-row information multiplied by a factor below
+    /// one. Newton steps in the unpenalized directions are then the inverse
+    /// of that factor times too long, so the line search accepts only a
+    /// short fraction of every step.
+    struct UnderstatedInformation(f64);
+
+    impl LssFamily for UnderstatedInformation {
+        fn name(&self) -> &'static str {
+            "UnderstatedInformation"
+        }
+        fn n_params(&self) -> usize {
+            2
+        }
+        fn param_names(&self) -> &'static [&'static str] {
+            GaussianLSS.param_names()
+        }
+        fn offset(&self, k: usize, y: &[f64], w: &[f64], prior: &[f64]) -> f64 {
+            GaussianLSS.offset(k, y, w, prior)
+        }
+        fn ngradient(&self, k: usize, y: &[f64], etas: &[Array1<f64>], w: &[f64], out: &mut [f64]) {
+            GaussianLSS.ngradient(k, y, etas, w, out)
+        }
+        fn risk(&self, y: &[f64], etas: &[Array1<f64>], w: &[f64]) -> f64 {
+            GaussianLSS.risk(y, etas, w)
+        }
+        fn response(&self, k: usize, eta: &[f64], out: &mut [f64]) {
+            GaussianLSS.response(k, eta, out)
+        }
+        fn check_y(&self, y: ArrayView1<f64>) -> Result<(), MboostrsError> {
+            GaussianLSS.check_y(y)
+        }
+        fn clone_box(&self) -> Box<dyn LssFamily> {
+            Box::new(UnderstatedInformation(self.0))
+        }
+        fn neg_hessian(&self, y: &[f64], etas: &[Array1<f64>], out: &mut [f64]) {
+            GaussianLSS.neg_hessian(y, etas, out);
+            for v in out.iter_mut() {
+                *v *= self.0;
+            }
+        }
+    }
+
+    #[test]
+    fn inner_solve_stops_after_consecutive_damped_steps() {
+        let n = 300;
+        let (x1, x2, y) = data(n);
+        let w = Array1::ones(n);
+        let rho = Array1::from(vec![0.5, 1.5]);
+        // From the mean of y and a log sd far from the data's.
+        let start = |j: &Joint| {
+            let mut theta0 = Array1::zeros(j.p);
+            theta0[0] = y.mean().unwrap();
+            theta0[j.offsets[1]] = 2.0;
+            theta0
+        };
+        // With the family's own information the solve converges.
+        let exact = joint(&GaussianLSS, &y, &w, &x1, &x2);
+        assert!(exact.penalized_mle(&rho, &start(&exact)).is_some());
+        assert_eq!(
+            exact
+                .inner_failures
+                .load(std::sync::atomic::Ordering::Relaxed),
+            0
+        );
+        // With the information understated 1000-fold every accepted step is
+        // damped while the objective still rises, and the solve stops after
+        // MAX_DAMPED of them, far below the iteration limit.
+        let family = UnderstatedInformation(1e-3);
+        let damped = joint(&family, &y, &w, &x1, &x2);
+        assert!(damped.penalized_mle(&rho, &start(&damped)).is_none());
+        assert_eq!(
+            damped
+                .inner_failures
+                .load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+        let used = damped.inner.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(used <= 2 * MAX_DAMPED, "{used} iterations");
     }
 
     #[test]

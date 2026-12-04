@@ -691,6 +691,7 @@ impl GamlssRefitCore {
         d.set_item("restart_iterations", self.inner.restart_iterations)?;
         d.set_item("seconds", self.inner.seconds)?;
         d.set_item("inner_iterations", self.inner.inner_iterations)?;
+        d.set_item("inner_failures", self.inner.inner_failures)?;
         d.set_item("gradient_norm", self.inner.gradient_norm)?;
         d.set_item("information_floored", self.inner.information_floored)?;
         d.set_item("method", "outer")?;
