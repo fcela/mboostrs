@@ -4727,7 +4727,8 @@ class GAMBoostModel(ModelAPIMixin):
             which otherwise stays at the current one.
         kwargs : dict
             Arguments to change in the refit: the control fields ``nu``,
-            ``risk``, ``trace``, ``step`` and ``step_iterations``, a whole
+            ``risk``, ``trace``, ``step``, ``step_iterations``,
+            ``selection``, ``selection_folds`` and ``selection_seed``, a whole
             ``control=`` record, or the fit arguments ``family``, ``weights``,
             ``offset``, ``bins``, ``subsample``, ``subsample_seed`` and
             ``weight_policy``. Any other name raises ``TypeError``.
@@ -4828,9 +4829,14 @@ class GAMBoostModel(ModelAPIMixin):
         _residual = getattr(self, "_residual", None)
         # A per-observation offset is the frozen start of the path, and the
         # resume binding takes the start as one number; the cold refit
-        # carries the vector through the fit's own `offset=` argument.
+        # carries the vector through the fit's own `offset=` argument. An
+        # out-of-fold selection rule keeps a per-iteration record the resume
+        # binding does not take, so it refits cold too; the fold draws depend
+        # only on the seed and the iteration, so the first `mstop` steps of
+        # the refit are the steps this model already took.
         if (
-            _residual is None
+            getattr(self._control, "selection", "inbag") != "inbag"
+            or _residual is None
             or len(_residual) == 0
             or _fit_gamboost_continue_specs is None
             or _is_vector_offset(self._offset)

@@ -15,11 +15,16 @@ here would be a second place for them to drift.
 
 from __future__ import annotations
 
+import secrets
 from typing import NamedTuple
 
 from mboostrs._rust import boost_control as _rust_boost_control
 
-__all__ = ["BoostControl", "as_control", "boost_control", "step_kwargs"]
+#: The base-learner selection rules `boost_control(selection=...)` accepts.
+SELECTION_RULES = ("inbag", "oob", "cv")
+
+__all__ = ["SELECTION_RULES", "BoostControl", "as_control", "boost_control",
+           "step_kwargs"]
 
 
 class BoostControl(NamedTuple):
@@ -55,6 +60,16 @@ class BoostControl(NamedTuple):
         Golden-section refinement steps per boosting iteration under
         `step="line_search"`. The grid has already bracketed the minimum, so
         small values suffice.
+    selection : {"inbag", "oob", "cv"}, default "inbag"
+        How each iteration chooses its base learner; see
+        :func:`boost_control`.
+    selection_folds : int, default 5
+        Number of folds the out-of-fold selection rules use.
+    selection_seed : int or None
+        Seed of the fold partition and of the per-iteration fold draw. A
+        control built with ``selection_seed=None`` under ``"oob"`` or
+        ``"cv"`` holds the seed drawn for it, so the fitted model records the
+        seed that reproduces it.
     """
 
     mstop: int
@@ -63,6 +78,9 @@ class BoostControl(NamedTuple):
     trace: bool
     step: str = "fixed"
     step_iterations: int = 4
+    selection: str = "inbag"
+    selection_folds: int = 5
+    selection_seed: int | None = None
 
     def describe(self) -> str:
         """One-line text description of the control.
@@ -74,13 +92,20 @@ class BoostControl(NamedTuple):
             rule is appended when it is not ``"fixed"``.
         """
         step = "" if self.step == "fixed" else f", step={self.step!r}"
+        selection = getattr(self, "selection", "inbag")
+        chosen = ("" if selection == "inbag" else
+                  f", selection={selection!r} with {self.selection_folds} folds "
+                  f"(seed {self.selection_seed})")
         return (f"{self.mstop} iterations at nu={self.nu:g}, "
-                f"risk={self.risk!r}" + (", tracing" if self.trace else "") + step)
+                f"risk={self.risk!r}" + (", tracing" if self.trace else "")
+                + step + chosen)
 
 
 def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
                   trace: bool = False, step: str = "fixed",
-                  step_iterations: int = 4) -> BoostControl:
+                  step_iterations: int = 4, selection: str = "inbag",
+                  selection_folds: int = 5,
+                  selection_seed: int | None = None) -> BoostControl:
     """The control record a fitting function takes.
 
     ``boost_control(100, 0.1)`` is the default: a hundred iterations at a
@@ -89,7 +114,57 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
 
     `mstop` must be at least 1, `nu` in `(0, 1]`, and `risk` one of
     `"inbag"`, `"oobag"`, `"none"`. `step` must be `"fixed"` or
-    `"line_search"`, and `step_iterations` at least 1.
+    `"line_search"`, and `step_iterations` at least 1. `selection` must be
+    `"inbag"`, `"oob"` or `"cv"`, `selection_folds` at least 2, and
+    `selection_seed` `None` or a non-negative integer below ``2**64``.
+
+    **Base-learner selection.** At every iteration each candidate base
+    learner is fitted to the current negative gradient, and the learner whose
+    fit leaves the smallest weighted squared error is selected; the model then
+    moves by `nu` times that learner's fit. `selection` sets which rows the
+    squared error is measured on.
+
+    - ``"inbag"`` (default, R ``mboost``'s rule) measures it on the rows the
+      candidate was fitted to.
+    - ``"oob"`` splits the rows with positive weight into `selection_folds`
+      folds once. At each iteration it draws one fold at random, fits every
+      candidate on the other folds, and measures the error of its prediction
+      on the drawn fold.
+    - ``"cv"`` does the same for every fold at every iteration and sums the
+      errors: `selection_folds` times the cost of ``"oob"``, with no
+      iteration-to-iteration randomness in the choice.
+
+    Under every rule the update applied to the model is the selected learner
+    fitted on all rows, so only the choice of learner is made out of sample.
+
+    The out-of-fold rules remove a bias of the in-sample rule. A learner with
+    more effective degrees of freedom -- a tensor-product surface, a
+    factor with many levels, a spline with a large `df` -- fits part of the
+    gradient's noise, so its in-sample error is smaller even when it captures
+    no more signal. The in-sample rule therefore selects flexible learners
+    too often and lets terms with no effect enter the model (Hofner, Mayr,
+    Robinzonov and Schmid 2011, "A framework for unbiased model selection
+    based on boosting", *Journal of Computational and Graphical Statistics*
+    20(4)). Measured on rows a candidate did not see, fitted noise raises the
+    error instead of lowering it, so learners compete on the signal they
+    predict. Drawing one fold per iteration under ``"oob"`` is the selection
+    counterpart of stochastic gradient boosting, which fits each iteration on
+    a random subsample of the rows (Friedman 2002, "Stochastic gradient
+    boosting", *Computational Statistics & Data Analysis* 38(4)).
+
+    Each learner factorizes its penalized normal equations once per fold
+    complement before the first iteration, so an ``"oob"`` iteration costs
+    about one extra solve and one prediction per candidate. These rules run
+    on the general fitting route; the Gaussian covariance shortcut, which
+    selects by in-sample identities, is not used. For distributional models
+    (``gamboostLSS``) the rule chooses the learner within each parameter;
+    with ``method="noncyclic"`` the parameter to update is also chosen by
+    the out-of-fold risk its update reaches on the held-out rows. Trees are
+    fitted on the fold complement like every other learner. A fitted
+    model's ``execution_report()`` lists, per iteration, the fold that was
+    scored (``selection_fold``; ``None`` under ``"cv"``) and the selected
+    learner's out-of-fold criterion (``selection_criterion``). Growing such
+    a model past its `mstop` refits it from the start.
 
     Parameters
     ----------
@@ -106,6 +181,16 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
     step_iterations : int, default 4
         Golden-section steps per iteration under ``step="line_search"``;
         at least 1.
+    selection : {"inbag", "oob", "cv"}, default "inbag"
+        Which rows a candidate learner's error is measured on when choosing
+        the learner of each iteration (described above).
+    selection_folds : int, default 5
+        Number of folds for ``"oob"`` and ``"cv"``; at least 2 and at most
+        the number of rows with positive weight.
+    selection_seed : int or None, default None
+        Seed of the fold partition and of the per-iteration fold draw. With
+        ``None`` a seed is drawn and stored in the returned control, so a fit
+        is reproducible from its control. Ignored under ``"inbag"``.
 
     Returns
     -------
@@ -128,7 +213,25 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
     if step_iterations < 1:
         raise ValueError(
             f"step_iterations must be at least 1, got {step_iterations}")
-    return control._replace(step=step, step_iterations=step_iterations)
+    if selection not in SELECTION_RULES:
+        raise ValueError(
+            f"selection must be 'inbag', 'oob' or 'cv', got {selection!r}")
+    if (not isinstance(selection_folds, int) or isinstance(selection_folds, bool)
+            or selection_folds < 2):
+        raise ValueError(
+            f"selection_folds must be an integer of at least 2, got "
+            f"{selection_folds!r}")
+    if selection_seed is not None and (
+            not isinstance(selection_seed, int) or isinstance(selection_seed, bool)
+            or not 0 <= selection_seed < 2**64):
+        raise ValueError(
+            f"selection_seed must be None or an integer in [0, 2**64), got "
+            f"{selection_seed!r}")
+    if selection_seed is None and selection != "inbag":
+        selection_seed = secrets.randbits(63)
+    return control._replace(step=step, step_iterations=step_iterations,
+                            selection=selection, selection_folds=selection_folds,
+                            selection_seed=selection_seed)
 
 
 def as_control(control) -> BoostControl:
@@ -144,13 +247,17 @@ def as_control(control) -> BoostControl:
 
 
 def step_kwargs(control) -> dict:
-    """Keyword arguments carrying a control's step rule to a binding call.
+    """Keyword arguments carrying a control's step and selection rules to a
+    binding call.
 
-    `getattr` defaults keep controls written before the step rule existed --
+    `getattr` defaults keep controls written before these rules existed --
     shorter tuples from hand-built code, records saved by older versions --
-    reading as the classic fixed step.
+    reading as the classic fixed step and in-sample selection.
     """
     return {
         "step": getattr(control, "step", "fixed"),
         "step_iterations": getattr(control, "step_iterations", 4),
+        "selection": getattr(control, "selection", "inbag"),
+        "selection_folds": getattr(control, "selection_folds", 5),
+        "selection_seed": getattr(control, "selection_seed", None),
     }

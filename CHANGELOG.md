@@ -8,6 +8,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Out-of-fold base-learner selection: `boost_control(selection="oob" | "cv",
+  selection_folds=5, selection_seed=None)`.** Each iteration still fits every
+  candidate learner to the negative gradient, but measures the candidate's
+  squared error on rows it was not fitted to. The rows with positive weight are
+  split into `selection_folds` folds once; `"oob"` draws one fold per
+  iteration (seeded by `selection_seed` and the iteration), fits each candidate
+  on the other folds and scores it on the drawn fold, and `"cv"` sums that
+  score over all folds. The model's update is the selected learner fitted on
+  all rows times `nu`, as under the in-sample rule. The in-sample rule
+  favours learners with more effective degrees of freedom, which fit part of
+  the gradient's noise (Hofner, Mayr, Robinzonov and Schmid 2011); on
+  `y = sin(2 pi x1) + noise` with candidates `bbs(x1, df=4)`, a centered
+  `bbs(x1) %X% bbs(x2)` tensor and `bbs(x3, df=4)`, the tensor wins 46% of
+  200 in-sample iterations and none under `"oob"` or `"cv"`. Each learner
+  factorizes its normal equations once per fold complement before the first
+  iteration, so a step is a cached solve per candidate. Supported for
+  `gamboost`, `glmboost`, trees (fitted on the fold complement), multinomial
+  Kronecker learners (folds keep a row's classes together), and `gamboostLSS`:
+  `"cyclic"` chooses the learner within each parameter out of fold and
+  `"noncyclic"` also chooses the parameter by the held-out risk its update
+  reaches. `cvrisk` and `stabsel` refit with the same rule. The per-iteration
+  fold and out-of-fold criterion are on `execution_report().selection_fold` and
+  `.selection_criterion`. `"inbag"` stays the default and its fits are
+  unchanged.
 - **`bbs(x, knots=c(...))`: explicit inner knot positions.** `knots` is a count
   or, as in R `mboost::bbs`, a vector of inner knot positions (Python
   `Bbs("x", knots=[0.1, 0.5, 2])`, formula `bbs(x, knots=c(0.1, 0.5, 2))`). The

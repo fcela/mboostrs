@@ -661,6 +661,37 @@ pub struct LssPath {
 }
 
 impl LssPath {
+    /// The out-of-fold selection record in global update order: for each
+    /// entry of `selection_order`, the fold the update scored on and its
+    /// out-of-fold criterion (see [`BoostingPath::selection_fold`] and
+    /// [`BoostingPath::selection_criterion`]). Empty under the in-sample
+    /// rule.
+    pub fn selection_record(&self) -> (Vec<Option<usize>>, Vec<f64>) {
+        if self
+            .per_param
+            .iter()
+            .all(|path| path.selection_criterion.is_empty())
+        {
+            return (Vec::new(), Vec::new());
+        }
+        let mut cursors = vec![0usize; self.per_param.len()];
+        let mut folds = Vec::with_capacity(self.selection_order.len());
+        let mut criterion = Vec::with_capacity(self.selection_order.len());
+        for &param in &self.selection_order {
+            let path = &self.per_param[param];
+            let at = cursors[param];
+            cursors[param] += 1;
+            folds.push(path.selection_fold.get(at).copied().flatten());
+            criterion.push(
+                path.selection_criterion
+                    .get(at)
+                    .copied()
+                    .unwrap_or(f64::NAN),
+            );
+        }
+        (folds, criterion)
+    }
+
     /// Aggregate per-parameter metadata into one model-level execution report.
     ///
     /// LSS iteration counts are expressed as total parameter updates. Thus a
