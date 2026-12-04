@@ -137,6 +137,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`Fit.predict` returns response-scale predictions for every family.** For a
+  single-parameter model it passed no `type`, so the model predicted on its link
+  scale: a fit that chose `GammaReg` returned the log of the mean, and a binomial
+  fit returned log-odds. It now defaults to `type="response"` (and to
+  `type="mean"` for distributional fits, as before); `type="link"` still gives
+  the linear predictor.
+
 - **`bspatial(x, z, center=TRUE)` in `gam_refit` and `gamlss_refit`.** The
   refit ignored `center=TRUE` and built the uncentered bivariate spline. It now
   uses the centered reparametrization of the boosted term: the design times the
