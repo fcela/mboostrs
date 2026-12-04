@@ -1,0 +1,11 @@
+{
+ "task": "44971",
+ "family": "Gaussian",
+ "crps_test": 0.35624716418878916,
+ "crps_test_empirical": 0.3556584265576261,
+ "crps_test_family": 0.35624716418878916,
+ "rmse_test": 0.6497556012403098,
+ "sd": 0.6533436561678041,
+ "spec": "y ~ btree(c0, preset='classic') + bbs(c1, df=4.0) + btree(c2, preset='classic') + bbs(c3, df=4.0) + bbs(log(c4), df=4.0) + bbs(c5, df=4.0) + bbs(c6, df=4.0) + bbs(c7, df=4.0) + btree(c8, preset='classic') + bbs(c9, df=4.0) + bbs(c10, df=4.0) + btree(c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, maxdepth=5, selection=sse, split_method=histogram, preset='classic')",
+ "seconds": 68.5
+}
