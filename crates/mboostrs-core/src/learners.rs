@@ -6056,6 +6056,14 @@ pub enum PreparedLearner {
     },
 }
 
+/// Work buffers of [`PreparedLearner::fit_with_state`], one per thread.
+#[derive(Default)]
+pub(crate) struct StateFitScratch {
+    wu: Vec<f64>,
+    rhs: Vec<f64>,
+    beta: Vec<f64>,
+}
+
 /// The part of a [`PreparedLearner`] that depends on the observation
 /// weights: what [`PreparedLearner::reweight`] recomputes. The design,
 /// penalty and scratch buffers are shared by every weighting and are not
@@ -8632,6 +8640,122 @@ impl PreparedLearner {
         self.reweight(weights);
         self.swap_weight_state(&mut state);
         state
+    }
+
+    /// Whether [`PreparedLearner::fit_with_state`] fits this learner.
+    pub(crate) fn fits_with_state(&self) -> bool {
+        matches!(
+            self,
+            PreparedLearner::ScalarBols { .. } | PreparedLearner::BlockBols { .. }
+        )
+    }
+
+    /// Fit to `u` under the weight-dependent `state` (from
+    /// [`PreparedLearner::weight_state_for`]) without swapping it in, so
+    /// that one learner can be fitted on several fold complements at once.
+    ///
+    /// The coefficients are those of swapping `state` in and calling
+    /// [`PreparedLearner::fit_step_ref`]. The prediction is written into
+    /// `out` for the rows in `rows`, in that order, or for every row when
+    /// `rows` is `None`; scoring a fold needs only the fold's rows. Returns
+    /// `false` and leaves `out` untouched for learners other than scalar
+    /// and block `bols` ([`PreparedLearner::fits_with_state`]).
+    pub(crate) fn fit_with_state(
+        &self,
+        state: &WeightState,
+        u: &[f64],
+        rows: Option<&[usize]>,
+        scratch: &mut StateFitScratch,
+        out: &mut [f64],
+    ) -> bool {
+        match (self, state) {
+            (
+                PreparedLearner::ScalarBols { design, .. },
+                WeightState::ScalarBols {
+                    weighted_design_t,
+                    scalar_denom,
+                    ..
+                },
+            ) => {
+                let numer: f64 = weighted_design_t.dot(&ArrayView1::from(u));
+                let beta = if *scalar_denom > 0.0 {
+                    numer / *scalar_denom
+                } else {
+                    0.0
+                };
+                match rows {
+                    Some(rows) => {
+                        for (slot, &i) in out.iter_mut().zip(rows) {
+                            *slot = design[i] * beta;
+                        }
+                    }
+                    None => {
+                        for (slot, &x) in out.iter_mut().zip(design.iter()) {
+                            *slot = x * beta;
+                        }
+                    }
+                }
+                true
+            }
+            (
+                PreparedLearner::BlockBols {
+                    design,
+                    sparse,
+                    centering,
+                    ..
+                },
+                WeightState::BlockBols {
+                    solver, weights, ..
+                },
+            ) => {
+                let p = design.ncols();
+                scratch.wu.resize(u.len(), 0.0);
+                scratch.rhs.resize(p, 0.0);
+                scratch.beta.resize(p, 0.0);
+                let sparse = sparse
+                    .as_ref()
+                    .and_then(|cache| cache.get_or_build(design.view()));
+                let centering = centering.as_slice().expect("centering contiguous");
+                block_bols_crossprod_into(
+                    design,
+                    sparse,
+                    centering,
+                    weights.as_slice().expect("weights contiguous"),
+                    u,
+                    &mut scratch.wu,
+                    &mut scratch.rhs,
+                );
+                scratch.beta.fill(0.0);
+                solver.solve_into_slice(&scratch.rhs, &mut scratch.beta);
+                match rows {
+                    Some(rows) => {
+                        let out = &mut out[..rows.len()];
+                        out.fill(0.0);
+                        for (c, &b) in scratch.beta.iter().enumerate() {
+                            if b == 0.0 {
+                                continue;
+                            }
+                            let column = design.column(c);
+                            match column.as_slice() {
+                                Some(column) => {
+                                    for (slot, &i) in out.iter_mut().zip(rows) {
+                                        *slot += b * column[i];
+                                    }
+                                }
+                                None => {
+                                    for (slot, &i) in out.iter_mut().zip(rows) {
+                                        *slot += b * column[i];
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    None => block_bols_matvec_into(design, sparse, centering, &scratch.beta, out),
+                }
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Hat matrix of this learner at the current weights, `H = X(XᵀWX+λK)⁻¹XᵀW`,

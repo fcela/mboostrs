@@ -40,12 +40,17 @@ use rand_chacha::ChaCha8Rng;
 
 use crate::control::{BoostControl, SelectionRule};
 use crate::engine::{merge_candidate_scans, observe_candidate, CANDIDATE_SCAN_IDENTITY};
-use crate::learners::{PreparedLearner, WeightState};
+use crate::learners::{PreparedLearner, StateFitScratch, WeightState};
 use crate::MboostrsError;
 
 /// Candidate count from which the distributional engines score candidates
 /// on the Rayon pool, the single-parameter engine's crossover.
 pub(crate) const PARALLEL_MIN_LEARNERS: usize = 10;
+
+/// Multiply-adds (rows times coefficients summed over the tasks) from which
+/// a step's complement fits run on the Rayon pool whatever the candidate
+/// count: below it the dispatch costs more than the fits.
+pub(crate) const PARALLEL_MIN_WORK: usize = 1 << 20;
 
 /// The fold partition of one fit and the per-step fold draw.
 pub(crate) struct SelectionFolds {
@@ -263,6 +268,32 @@ impl SelectionFolds {
         weights: &[f64],
         mut oof_pred: Option<&mut [f64]>,
     ) -> f64 {
+        if learner.fits_with_state() {
+            let mut scratch = StateFitScratch::default();
+            let mut pred = Vec::new();
+            let mut loss = 0.0f64;
+            for &fold in folds {
+                loss += self.fold_loss(
+                    learner,
+                    &states[fold],
+                    fold,
+                    &u_by_fold[fold],
+                    weights,
+                    &mut scratch,
+                    &mut pred,
+                );
+                if let Some(out) = oof_pred.as_deref_mut() {
+                    for (&i, &value) in self.rows[fold].iter().zip(&pred) {
+                        out[i] = value;
+                    }
+                }
+            }
+            return if loss.is_finite() {
+                loss
+            } else {
+                f64::INFINITY
+            };
+        }
         let mut loss = 0.0f64;
         for &fold in folds {
             let u = &u_by_fold[fold];
@@ -287,14 +318,47 @@ impl SelectionFolds {
         }
     }
 
+    /// Weighted squared error on fold `fold`'s rows of `learner`'s fit to
+    /// `u` under the fold complement's `state`, for a learner that
+    /// [`PreparedLearner::fits_with_state`]. Only the fold's rows are
+    /// predicted; the prediction is left in `pred`, in the order of the
+    /// fold's rows.
+    #[allow(clippy::too_many_arguments)]
+    fn fold_loss(
+        &self,
+        learner: &PreparedLearner,
+        state: &WeightState,
+        fold: usize,
+        u: &Array1<f64>,
+        weights: &[f64],
+        scratch: &mut StateFitScratch,
+        pred: &mut Vec<f64>,
+    ) -> f64 {
+        let rows = &self.rows[fold];
+        let u = u.as_slice().expect("gradient contiguous");
+        pred.resize(rows.len(), 0.0);
+        let fitted = learner.fit_with_state(state, u, Some(rows), scratch, pred);
+        debug_assert!(fitted, "fold_loss called for a learner without a state fit");
+        let mut loss = 0.0f64;
+        for (&i, &value) in rows.iter().zip(pred.iter()) {
+            let r = u[i] - value;
+            loss += weights[i] * r * r;
+        }
+        loss
+    }
+
     /// The candidate with the smallest out-of-fold error on `folds`.
     ///
     /// Returns `(index, error, winning_multiplicity)` with the in-sample
     /// scan's tie rule (lowest index wins). Candidates outside `active` are
     /// skipped. With `parallel` the candidates are scored on the Rayon pool
     /// and merged with the same associative reduction the in-sample scan
-    /// uses, so the result does not depend on the thread count. The error is
-    /// infinite when no candidate produced a finite one.
+    /// uses, so the result does not depend on the thread count. When every
+    /// candidate is a scalar or block `bols`, each (candidate, fold) pair is
+    /// a separate task, so a model with few candidates still scores its
+    /// folds in parallel; that also happens without `parallel` when the
+    /// step's work exceeds [`PARALLEL_MIN_WORK`]. The error is infinite when
+    /// no candidate produced a finite one.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn select(
         &self,
@@ -306,6 +370,63 @@ impl SelectionFolds {
         active: Option<&[bool]>,
         parallel: bool,
     ) -> (usize, f64, usize) {
+        let is_active = |idx: usize| active.is_none_or(|mask| mask[idx]);
+        let shared = learners
+            .iter()
+            .enumerate()
+            .all(|(idx, learner)| !is_active(idx) || learner.fits_with_state());
+        let work: usize = learners
+            .iter()
+            .enumerate()
+            .filter(|&(idx, _)| is_active(idx))
+            .map(|(_, learner)| learner.n_parameters().max(1))
+            .sum::<usize>()
+            .saturating_mul(weights.len())
+            .saturating_mul(folds.len());
+        if shared && !folds.is_empty() && (parallel || work >= PARALLEL_MIN_WORK) {
+            use rayon::prelude::*;
+            let learners: &[PreparedLearner] = learners;
+            let states: &[Vec<WeightState>] = states;
+            let tasks: Vec<(usize, usize)> = (0..learners.len())
+                .filter(|&idx| is_active(idx))
+                .flat_map(|idx| folds.iter().map(move |&fold| (idx, fold)))
+                .collect();
+            let fold_losses: Vec<f64> = tasks
+                .par_iter()
+                .map_init(
+                    || (StateFitScratch::default(), Vec::new()),
+                    |(scratch, pred), &(idx, fold)| {
+                        self.fold_loss(
+                            &learners[idx],
+                            &states[idx][fold],
+                            fold,
+                            &u_by_fold[fold],
+                            weights,
+                            scratch,
+                            pred,
+                        )
+                    },
+                )
+                .collect();
+            let mut best = 0usize;
+            let mut best_loss = f64::INFINITY;
+            let mut multiplicity = 0usize;
+            // The tasks of one candidate are consecutive and in fold order,
+            // so each chunk sums to what `score` returns.
+            for (chunk, &(idx, _)) in fold_losses
+                .chunks_exact(folds.len())
+                .zip(tasks.iter().step_by(folds.len()))
+            {
+                let loss = chunk.iter().fold(0.0f64, |total, &value| total + value);
+                let loss = if loss.is_finite() {
+                    loss
+                } else {
+                    f64::INFINITY
+                };
+                observe_candidate(idx, loss, &mut best, &mut best_loss, &mut multiplicity);
+            }
+            return (best, best_loss, multiplicity);
+        }
         if parallel {
             use rayon::prelude::*;
             learners
@@ -313,7 +434,7 @@ impl SelectionFolds {
                 .zip(states.par_iter_mut())
                 .enumerate()
                 .map(|(idx, (learner, learner_states))| {
-                    if active.is_some_and(|mask| !mask[idx]) {
+                    if !is_active(idx) {
                         return (idx, f64::INFINITY, 0);
                     }
                     let loss = self.score(learner, learner_states, folds, u_by_fold, weights, None);
@@ -327,7 +448,7 @@ impl SelectionFolds {
             for (idx, (learner, learner_states)) in
                 learners.iter_mut().zip(states.iter_mut()).enumerate()
             {
-                if active.is_some_and(|mask| !mask[idx]) {
+                if !is_active(idx) {
                     continue;
                 }
                 let loss = self.score(learner, learner_states, folds, u_by_fold, weights, None);
@@ -339,15 +460,49 @@ impl SelectionFolds {
 
     /// Move every fold path by the selected learner: fold `k`'s predictor
     /// `f_by_fold[k]` gains `scale` times the learner's complement fit to
-    /// that path's gradient `u_by_fold[k]`.
+    /// that path's gradient `u_by_fold[k]`. For a scalar or block `bols`
+    /// the folds are fitted in parallel when the work exceeds
+    /// [`PARALLEL_MIN_WORK`].
     pub(crate) fn advance(
         &self,
         learner: &mut PreparedLearner,
         states: &mut [WeightState],
         u_by_fold: &[Array1<f64>],
-        f_by_fold: &mut [Array1<f64>],
+        mut f_by_fold: Vec<&mut Array1<f64>>,
         scale: f64,
     ) {
+        let n = u_by_fold.first().map_or(0, Array1::len);
+        if learner.fits_with_state() {
+            let learner: &PreparedLearner = learner;
+            let states: &[WeightState] = states;
+            let fit = |(scratch, pred): &mut (StateFitScratch, Vec<f64>),
+                       (fold, f): (usize, &mut &mut Array1<f64>)| {
+                pred.resize(n, 0.0);
+                let u = u_by_fold[fold].as_slice().expect("gradient contiguous");
+                learner.fit_with_state(&states[fold], u, None, scratch, pred);
+                for (fi, &p) in f.iter_mut().zip(pred.iter()) {
+                    *fi += scale * p;
+                }
+            };
+            let work = learner
+                .n_parameters()
+                .max(1)
+                .saturating_mul(n)
+                .saturating_mul(f_by_fold.len());
+            if work >= PARALLEL_MIN_WORK {
+                use rayon::prelude::*;
+                f_by_fold
+                    .par_iter_mut()
+                    .enumerate()
+                    .for_each_init(|| (StateFitScratch::default(), Vec::new()), fit);
+            } else {
+                let mut buffers = (StateFitScratch::default(), Vec::new());
+                for item in f_by_fold.iter_mut().enumerate() {
+                    fit(&mut buffers, item);
+                }
+            }
+            return;
+        }
         for (fold, f) in f_by_fold.iter_mut().enumerate() {
             self.complement_fit(learner, states, fold, u_by_fold[fold].view(), |pred| {
                 for (fi, &p) in f.iter_mut().zip(pred.iter()) {
