@@ -218,7 +218,7 @@ def load(tid, seed):
         f = derive(f, scale, steps)
         cols = [sum((pl.col(j).clip(lower_bound=1e-12).log() if active["scale"][j] == "log"
                      else pl.col(j) / active["sd"][j]) * float(w)
-                    for j, w in zip(active["features"], active["vectors"][i])).alias(f"s{i + 1}")
+                    for j, w in zip(active["features"], active["vectors"][i], strict=True)).alias(f"s{i + 1}")
                 for i in range(n_index)]
         return f.with_columns(cols) if cols else f
 
@@ -259,8 +259,8 @@ def main(tid, seed):
                     if name.replace("pair20:", "pair:") not in {n.replace("pair20:", "pair:") for n, _ in chosen[p]}]
             base = {p: [t for _, ts in chosen[p] for t in ts] for p in chosen}
             best = None
-            for (p, label, name, terms), (fit, err) in zip(
-                    jobs, pool.map(_job, [(base[p] + terms, label) for p, label, _, terms in jobs])):
+            for (p, _label, name, terms), (fit, err) in zip(
+                    jobs, pool.map(_job, [(base[p] + terms, label) for p, label, _, terms in jobs]), strict=True):
                 if fit is None:
                     print(f"skip {p} {name}: {err}", file=sys.stderr)
                     continue
@@ -285,7 +285,7 @@ def main(tid, seed):
     res = {"task": tid, "seed": seed, "family": family, "family_misfit": misfit,
            "kumo_crps_test": crps_quantiles(test.select(qcols).to_numpy(), yte),
            "kumo_mse_test": meta["kumo_test_mse"],
-           "index": [dict(zip(active["features"], np.round(active["vectors"][i], 3).tolist()))
+           "index": [dict(zip(active["features"], np.round(active["vectors"][i], 3).tolist(), strict=True))
                      for i in range(n_index)] if active else [],
            "frontier": frontier,
            "model": {p: [n for n, _ in chosen[p]] for p in chosen},

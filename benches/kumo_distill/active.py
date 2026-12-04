@@ -51,7 +51,7 @@ def main(tid, seed):
            "eigenvalues": w.tolist(), "share": (w / w.sum()).tolist(), "vectors": U[:, :3].T.tolist()}
     (out_dir(tid, seed) / "active.json").write_text(json.dumps(res, indent=1))
     print(json.dumps({"task": tid, "share": [round(v, 3) for v in res["share"][:4]],
-                      "v1": dict(zip(feats, np.round(U[:, 0], 3).tolist()))}))
+                      "v1": dict(zip(feats, np.round(U[:, 0], 3).tolist(), strict=True))}))
 
 
 if __name__ == "__main__":

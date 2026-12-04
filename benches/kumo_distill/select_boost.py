@@ -50,7 +50,7 @@ def ranked_terms(pool, label, D, V, selection):
     g = grid[int(np.argmin(err))]
     red = list(m.with_mstop(g).varimp(percent=True)["reduction"].values())
     share = np.zeros(len(pool))
-    for i, r in zip(owner, red):
+    for i, r in zip(owner, red, strict=True):
         share[i] += r
     order = [i for i in np.argsort(-share) if share[i] > 0]
     return [(pool[i][0], pool[i][1], float(share[i])) for i in order], g
