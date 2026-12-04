@@ -24,7 +24,7 @@ fam = mb.Gaussian() if family == "gaussian" else mb.Laplace()
 rows = []
 for rule in ("inbag", "oob", "cv"):
     times = []
-    for rep in range(3):
+    for _ in range(3):
         control = mb.boost_control(mstop, 0.1, selection=rule, selection_seed=1)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

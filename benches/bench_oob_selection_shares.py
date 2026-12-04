@@ -5,13 +5,15 @@ fold count.
 
 Usage: python benches/bench_oob_selection_shares.py n mstop
 """
-import warnings, sys
+import sys
+import warnings
 import numpy as np
 import mboostrs as mb
 
 FORMULA = ("y ~ bbs(x1, df=4) + bbs(x1, center=TRUE) %X% bbs(x2, center=TRUE)"
            " + bbs(x3, df=4)")
-n = int(sys.argv[1]); mstop = int(sys.argv[2])
+n = int(sys.argv[1])
+mstop = int(sys.argv[2])
 res = {}
 for seed in range(6):
     rng = np.random.default_rng(100 + seed)
