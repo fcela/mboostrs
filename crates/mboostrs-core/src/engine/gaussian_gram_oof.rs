@@ -174,16 +174,13 @@ impl SquareBlock {
         }
     }
 
-    /// `x' B x`.
-    fn quad(&self, x: &[f64]) -> f64 {
+    /// `x' B x`, with `scratch` of length at least `p`.
+    fn quad(&self, x: &[f64], scratch: &mut [f64]) -> f64 {
         match self {
             SquareBlock::Dense(values, p) => {
-                let mut total = 0.0;
-                for (row, &xr) in values.chunks_exact(*p).zip(x) {
-                    let dot: f64 = row.iter().zip(x).map(|(&a, &b)| a * b).sum();
-                    total += xr * dot;
-                }
-                total
+                let product = &mut scratch[..*p];
+                mat_vec(values, x, product);
+                dot(x, product)
             }
             SquareBlock::Sparse(csr) => {
                 let mut total = 0.0;
@@ -305,16 +302,27 @@ fn rows_cross_gram(
     out
 }
 
-/// `out = A x` for a row-major `rows x x.len()` matrix `a`.
+/// `out = A x` for a row-major `out.len() x x.len()` matrix `a`.
 fn mat_vec(a: &[f64], x: &[f64], out: &mut [f64]) {
-    let cols = x.len();
-    for (slot, row) in out.iter_mut().zip(a.chunks_exact(cols)) {
-        *slot = row.iter().zip(x).map(|(&v, &b)| v * b).sum();
-    }
+    let (rows, cols) = (out.len(), x.len());
+    let a = faer::mat::from_row_major_slice::<f64, usize, usize>(a, rows, cols);
+    let x = faer::mat::from_column_major_slice::<f64, usize, usize>(x, cols, 1);
+    let mut out = faer::mat::from_column_major_slice_mut::<f64, usize, usize>(out, rows, 1);
+    faer::linalg::matmul::matmul(&mut out, a, x, None, 1.0, faer::Parallelism::None);
 }
 
+/// `a' b`, accumulated in four lanes.
 fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b).map(|(&x, &y)| x * y).sum()
+    let mut lanes = [0.0f64; 4];
+    let (a4, a_rest) = a.as_chunks::<4>();
+    let (b4, b_rest) = b[..a.len()].as_chunks::<4>();
+    for (x, y) in a4.iter().zip(b4) {
+        for lane in 0..4 {
+            lanes[lane] += x[lane] * y[lane];
+        }
+    }
+    let rest: f64 = a_rest.iter().zip(b_rest).map(|(&x, &y)| x * y).sum();
+    (lanes[0] + lanes[1]) + (lanes[2] + lanes[3]) + rest
 }
 
 /// Faer parallelism for a product inside or outside the Rayon pool: none
@@ -575,10 +583,11 @@ pub(crate) fn try_fit_gaussian_gram_oof(
             let lr = &linear[j];
             let path = &paths[k];
             let range = lr.offset..lr.offset + lr.p;
-            let beta = &mut scratch[..lr.p];
+            let (beta, product) = scratch.split_at_mut(max_p);
+            let beta = &mut beta[..lr.p];
             comp_solvers[j * k_folds + k].solve(&path.comp[range.clone()], beta);
             path.held_sse - 2.0 * dot(beta, &path.held[range])
-                + held_grams[j * k_folds + k].quad(beta)
+                + held_grams[j * k_folds + k].quad(beta, product)
         };
         if step.folds.len() * score_flops_per_fold >= PARALLEL_MIN_FLOPS {
             let pairs: Vec<(usize, usize)> = step
@@ -589,7 +598,7 @@ pub(crate) fn try_fit_gaussian_gram_oof(
             let by_pair: Vec<f64> = pairs
                 .par_iter()
                 .map_init(
-                    || vec![0.0f64; max_p],
+                    || vec![0.0f64; 2 * max_p],
                     |scratch, &(k, j)| score(scratch, k, j),
                 )
                 .collect();
@@ -600,7 +609,7 @@ pub(crate) fn try_fit_gaussian_gram_oof(
                 }
             }
         } else {
-            let mut scratch = vec![0.0f64; max_p];
+            let mut scratch = vec![0.0f64; 2 * max_p];
             losses.fill(0.0);
             for &k in step.folds {
                 for (j, total) in losses.iter_mut().enumerate() {
