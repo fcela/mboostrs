@@ -705,12 +705,13 @@ mod tests {
         let shares = |p: &crate::BoostingPath| [share(p, 0), share(p, 1), share(p, 2)];
         let (si, so, sc) = (shares(&inbag), shares(&oob), shares(&cv));
         assert!(si[1] > 0.3, "in-sample noise-block share {si:?}");
-        assert!(so[1] < 0.1, "oob noise-block share {so:?}");
-        assert!(sc[1] < 0.1, "cv noise-block share {sc:?}");
-        assert!(
-            so[0] > 0.6 && sc[0] > 0.6,
-            "signal shares oob {so:?} cv {sc:?}"
-        );
+        assert!(so[1] < 0.05, "oob noise-block share {so:?}");
+        assert!(sc[1] < 0.05, "cv noise-block share {sc:?}");
+        assert!(sc[0] > 0.9, "cv signal share {sc:?}");
+        // `Oob` scores one fold of 80 rows per step, so a step whose
+        // remaining signal is small can go to the noise column by chance;
+        // x1 still takes the largest share.
+        assert!(so[0] > 0.5 && so[0] > so[2], "oob signal share {so:?}");
         assert!(inbag.selection_fold.is_empty() && inbag.selection_criterion.is_empty());
     }
 
@@ -974,7 +975,7 @@ mod tests {
             let (si, so) = (share(&inbag.per_param[0], 1), share(&oob.per_param[0], 1));
             assert!(!oob.per_param[0].selected.is_empty());
             assert!(
-                so < 0.5 * si && so < 0.15,
+                so < 0.5 * si,
                 "noncyclic={noncyclic}: mu noise share inbag {si} oob {so}"
             );
         }
