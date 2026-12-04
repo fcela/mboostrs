@@ -7,7 +7,9 @@ over the same variables, enough flexibility to interpolate some rows. At small
 smoothing parameters the scale's linear predictor at those rows then falls
 toward minus infinity, and the penalized likelihood has no regular maximum.
 Before the fix every REML criterion evaluation ran the inner Newton iteration
-to its 200-iteration limit there, and the refit ran for longer than ten minutes.
+to its 200-iteration limit there, and the refit ran for more than 40 minutes;
+with the fix it converges after about 450 inner iterations (50 seconds on a
+loaded laptop).
 """
 
 import time
@@ -62,9 +64,10 @@ def test_gamlss_refit_of_overlapping_tensors_and_by_smooths_terminates():
     conv = refit.convergence
     # The work is bounded whatever the machine: before the fix a single
     # criterion evaluation could take 200 inner iterations, and the refit
-    # took thousands of them.
+    # took tens of thousands of them. The wall-clock bound is loose, for
+    # slow or busy machines.
     assert conv["inner_iterations"] < 2000, conv
-    assert seconds < 120, (seconds, conv)
+    assert seconds < 600, (seconds, conv)
     assert np.isfinite(refit.reml_score)
     pred = refit.predict(data)
     assert all(np.all(np.isfinite(np.asarray(v))) for v in pred.values())
