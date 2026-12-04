@@ -138,6 +138,9 @@ pub enum EngineRoute {
     General,
     /// Covariance/Gram fast path for Gaussian single fits.
     GaussianGram,
+    /// Covariance/Gram path for Gaussian single fits with out-of-fold
+    /// base-learner selection.
+    GaussianGramOutOfFold,
     /// Cyclic LSS fit (one parameter per cycle step).
     LssCyclic,
     /// Non-cyclic LSS fit (all parameters updated per step).
@@ -154,6 +157,7 @@ impl EngineRoute {
             Self::ParallelBlock => "parallel_block",
             Self::General => "general",
             Self::GaussianGram => "gaussian_gram",
+            Self::GaussianGramOutOfFold => "gaussian_gram_oof",
             Self::LssCyclic => "lss_cyclic",
             Self::LssNoncyclic => "lss_noncyclic",
         }
@@ -171,6 +175,7 @@ impl std::str::FromStr for EngineRoute {
             "parallel_block" => Ok(Self::ParallelBlock),
             "general" => Ok(Self::General),
             "gaussian_gram" => Ok(Self::GaussianGram),
+            "gaussian_gram_oof" => Ok(Self::GaussianGramOutOfFold),
             "lss_cyclic" => Ok(Self::LssCyclic),
             "lss_noncyclic" => Ok(Self::LssNoncyclic),
             other => Err(format!("unknown engine route {other:?}")),
@@ -195,9 +200,13 @@ pub enum FallbackReason {
     PureScalarModel,
     /// At least one learner type is unsupported by the Gram route.
     UnsupportedLearnerForGram,
-    /// The base-learner selection rule is out-of-fold, which scores
-    /// candidates through each learner's own fit on held-out rows.
+    /// The base-learner selection rule is out-of-fold and the fit ran on the
+    /// general route, which scores candidates through each learner's own fit
+    /// on held-out rows.
     SelectionIsNotInbag,
+    /// The out-of-fold Gram route's cross-product cache would exceed its
+    /// memory budget if every learner were selected.
+    OutOfFoldGramOverBudget,
 }
 
 impl FallbackReason {
@@ -212,6 +221,7 @@ impl FallbackReason {
             Self::PureScalarModel => "pure_scalar_model",
             Self::UnsupportedLearnerForGram => "unsupported_learner_for_gram",
             Self::SelectionIsNotInbag => "selection_is_not_inbag",
+            Self::OutOfFoldGramOverBudget => "out_of_fold_gram_over_budget",
         }
     }
 }
@@ -229,6 +239,7 @@ impl std::str::FromStr for FallbackReason {
             "pure_scalar_model" => Ok(Self::PureScalarModel),
             "unsupported_learner_for_gram" => Ok(Self::UnsupportedLearnerForGram),
             "selection_is_not_inbag" => Ok(Self::SelectionIsNotInbag),
+            "out_of_fold_gram_over_budget" => Ok(Self::OutOfFoldGramOverBudget),
             other => Err(format!("unknown fallback reason {other:?}")),
         }
     }
@@ -279,7 +290,9 @@ pub struct FitReport {
     /// during the boosting loop (solver factors reported separately).
     pub retained_learner_bytes: usize,
     /// Bytes materialized for the Gaussian route's full cross-Gram cache
-    /// and exact sparse product caches (cross-Grams and penalties).
+    /// and exact sparse product caches (cross-Grams and penalties). On the
+    /// out-of-fold Gram route: the held-out Grams, the complement
+    /// factorizations and the columns of the learners selected.
     pub gram_cache_bytes: usize,
     /// Family-specific nuisance calibration calls that performed work.
     pub calibration_count: usize,
@@ -428,6 +441,7 @@ mod tests {
             EngineRoute::ParallelBlock,
             EngineRoute::General,
             EngineRoute::GaussianGram,
+            EngineRoute::GaussianGramOutOfFold,
             EngineRoute::LssCyclic,
             EngineRoute::LssNoncyclic,
         ] {
@@ -446,6 +460,8 @@ mod tests {
             FallbackReason::RiskIsNotInbag,
             FallbackReason::PureScalarModel,
             FallbackReason::UnsupportedLearnerForGram,
+            FallbackReason::SelectionIsNotInbag,
+            FallbackReason::OutOfFoldGramOverBudget,
         ] {
             assert_eq!(FallbackReason::from_str(reason.as_str()).unwrap(), reason);
         }

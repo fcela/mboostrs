@@ -101,6 +101,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Out-of-fold selection is fast for Gaussian models.** With
+  `selection="oob"` or `"cv"`, a Gaussian `gamboost` or `glmboost` whose
+  learners are `bols` (numeric or factor), `bbs`, `brandom` or tensor surfaces
+  runs on a new route, `gaussian_gram_oof`. The squared-error gradient is the
+  residual, and each fold path's residual moves by a known linear update, so
+  every quantity a candidate's held-out score needs (its projections on the
+  fold complement and on the fold, and the fold's residual sum of squares)
+  is updated from cross-products cached once instead of recomputed from the
+  rows. A step costs a cached solve and a small matrix product per candidate
+  and fold, and touches no row. The cross-products between a learner and all
+  others are computed the first time it is selected. Selections, criteria,
+  coefficients and fitted values agree with the previous route to rounding
+  error. On 30,000 rows with 13 learners (8 `bols`/centered `bbs` main effects
+  and 5 centered tensor surfaces, two of them 576 coefficients each; 1,816
+  coefficients in all), 2,000 steps with `nu=0.3` took 107 s with `"oob"` and
+  306 s with `"cv"` and now take 33 s and 37 s, against 20 s with `"inbag"`
+  (best of three on a shared 10-core machine; CPU time fell from 218 s and
+  741 s to 37 s and 44 s; `benches/bench_oob_selection_tensors.py`). The route holds held-out Grams and complement
+  factorizations for every learner and, per selected learner, `K + 1`
+  matrices of `P x p` values (`P` total coefficients, `K` folds); it runs only
+  when that cache, with every learner selected, fits in 1 GiB (about 4,700
+  coefficients at five folds). Otherwise, or with trees, `bmono` or other
+  learners, the fit runs on the general route and `execution_report()` lists
+  `out_of_fold_gram_over_budget` or `unsupported_learner_for_gram`. Other
+  families fit scalar and block `bols` learners on the fold complements
+  without swapping the fold's factorization into the learner, so each
+  (candidate, fold) pair is a parallel task and only the fold's rows are
+  predicted when scoring; on `benches/bench_oob_selection.py laplace`
+  (20,000 rows, 30 `bbs`, 100 steps) `"oob"` went from 1.5 s to 1.1 s and
+  `"cv"` from 2.5 s to 1.9 s.
 - **Options that had no effect are refused or honoured.** `knot_placement=
   "quantile"` on a tensor margin was accepted and ignored; it now sets the
   margin's knots. A `bbs` with a factor `by=` and `knot_placement="quantile"`
