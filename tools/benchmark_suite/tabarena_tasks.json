@@ -1,0 +1,856 @@
+[
+ {
+  "task_id": 363675,
+  "data_id": 46931,
+  "name": "healthcare_insurance_expenses",
+  "target": "charges",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363675/Task_363675_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46931/dataset_46931.pq",
+  "parquet_bytes": 24786,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363618,
+  "data_id": 46910,
+  "name": "bank-marketing",
+  "target": "SubscribeTermDeposit",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363618/Task_363618_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46910/dataset_46910.pq",
+  "parquet_bytes": 320466,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363620,
+  "data_id": 46912,
+  "name": "Bioresponse",
+  "target": "MoleculeElicitsResponse",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363620/Task_363620_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46912/dataset_46912.pq",
+  "parquet_bytes": 3795277,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363632,
+  "data_id": 46924,
+  "name": "E-CommereShippingData",
+  "target": "ArrivedLate",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363632/Task_363632_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46924/dataset_46924.pq",
+  "parquet_bytes": 88617,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363678,
+  "data_id": 46934,
+  "name": "houses",
+  "target": "LnMedianHouseValue",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363678/Task_363678_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46934/dataset_46934.pq",
+  "parquet_bytes": 431079,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363681,
+  "data_id": 46937,
+  "name": "in_vehicle_coupon_recommendation",
+  "target": "AcceptCoupon",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363681/Task_363681_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46937/dataset_46937.pq",
+  "parquet_bytes": 110071,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363696,
+  "data_id": 46952,
+  "name": "qsar-biodeg",
+  "target": "Biodegradable",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363696/Task_363696_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46952/dataset_46952.pq",
+  "parquet_bytes": 105768,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363706,
+  "data_id": 46962,
+  "name": "taiwanese_bankruptcy_prediction",
+  "target": "Bankrupt",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363706/Task_363706_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46962/dataset_46962.pq",
+  "parquet_bytes": 4681502,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363625,
+  "data_id": 46917,
+  "name": "concrete_compressive_strength",
+  "target": "ConcreteCompressiveStrength",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363625/Task_363625_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46917/dataset_46917.pq",
+  "parquet_bytes": 31354,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363623,
+  "data_id": 46915,
+  "name": "churn",
+  "target": "CustomerChurned",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363623/Task_363623_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46915/dataset_46915.pq",
+  "parquet_bytes": 149708,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363630,
+  "data_id": 46922,
+  "name": "Diabetes130US",
+  "target": "EarlyReadmission",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363630/Task_363630_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46922/dataset_46922.pq",
+  "parquet_bytes": 999825,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363693,
+  "data_id": 46949,
+  "name": "physiochemical_protein",
+  "target": "ResidualSize",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363693/Task_363693_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46949/dataset_46949.pq",
+  "parquet_bytes": 2744600,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363672,
+  "data_id": 46928,
+  "name": "Food_Delivery_Time",
+  "target": "Time_taken(min)",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363672/Task_363672_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46928/dataset_46928.pq",
+  "parquet_bytes": 533805,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363694,
+  "data_id": 46950,
+  "name": "polish_companies_bankruptcy",
+  "target": "company_bankrupt",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363694/Task_363694_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46950/dataset_46950.pq",
+  "parquet_bytes": 3126979,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363614,
+  "data_id": 46906,
+  "name": "anneal",
+  "target": "classes",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363614/Task_363614_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46906/dataset_46906.pq",
+  "parquet_bytes": 36398,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363679,
+  "data_id": 46935,
+  "name": "HR_Analytics_Job_Change_of_Data_Scientists",
+  "target": "LookingForJobChange",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363679/Task_363679_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46935/dataset_46935.pq",
+  "parquet_bytes": 131894,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363685,
+  "data_id": 46941,
+  "name": "maternal_health_risk",
+  "target": "RiskLevel",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363685/Task_363685_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46941/dataset_46941.pq",
+  "parquet_bytes": 9674,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363682,
+  "data_id": 46938,
+  "name": "Is-this-a-good-customer",
+  "target": "bad_client_target",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363682/Task_363682_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46938/dataset_46938.pq",
+  "parquet_bytes": 24119,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363689,
+  "data_id": 46969,
+  "name": "NATICUSdroid",
+  "target": "Malware",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363689/Task_363689_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46969/dataset_46969.pq",
+  "parquet_bytes": 150973,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363697,
+  "data_id": 46953,
+  "name": "QSAR-TID-11",
+  "target": "MEDIAN_PXC50",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363697/Task_363697_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46953/dataset_46953.pq",
+  "parquet_bytes": 1163302,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363705,
+  "data_id": 46961,
+  "name": "superconductivity",
+  "target": "critical_temp",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363705/Task_363705_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46961/dataset_46961.pq",
+  "parquet_bytes": 7375748,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363626,
+  "data_id": 46918,
+  "name": "credit-g",
+  "target": "good_or_bad_customer",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363626/Task_363626_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46918/dataset_46918.pq",
+  "parquet_bytes": 29802,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363612,
+  "data_id": 46904,
+  "name": "airfoil_self_noise",
+  "target": "scaled-sound-pressure",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363612/Task_363612_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46904/dataset_46904.pq",
+  "parquet_bytes": 20349,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363616,
+  "data_id": 46908,
+  "name": "APSFailure",
+  "target": "AirPressureSystemFailure",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363616/Task_363616_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46908/dataset_46908.pq",
+  "parquet_bytes": 35142382,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363624,
+  "data_id": 46916,
+  "name": "coil2000_insurance_policies",
+  "target": "MobileHomePolicy",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363624/Task_363624_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46916/dataset_46916.pq",
+  "parquet_bytes": 304980,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363621,
+  "data_id": 46913,
+  "name": "blood-transfusion-service-center",
+  "target": "DonatedBloodInMarch2007",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363621/Task_363621_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46913/dataset_46913.pq",
+  "parquet_bytes": 7858,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363711,
+  "data_id": 46980,
+  "name": "MIC",
+  "target": "LET_IS",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363711/Task_363711_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46980/dataset_46980.pq",
+  "parquet_bytes": 131063,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363671,
+  "data_id": 46927,
+  "name": "Fitness_Club",
+  "target": "attended",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363671/Task_363671_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46927/dataset_46927.pq",
+  "parquet_bytes": 17741,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363708,
+  "data_id": 46964,
+  "name": "wine_quality",
+  "target": "median_wine_quality",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363708/Task_363708_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46964/dataset_46964.pq",
+  "parquet_bytes": 99603,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363676,
+  "data_id": 46932,
+  "name": "heloc",
+  "target": "RiskPerformance",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363676/Task_363676_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46932/dataset_46932.pq",
+  "parquet_bytes": 209550,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363677,
+  "data_id": 46933,
+  "name": "hiva_agnostic",
+  "target": "CompoundActivity",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363677/Task_363677_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46933/dataset_46933.pq",
+  "parquet_bytes": 2078829,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363699,
+  "data_id": 46955,
+  "name": "SDSS17",
+  "target": "ObjectType",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363699/Task_363699_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46955/dataset_46955.pq",
+  "parquet_bytes": 6419467,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363684,
+  "data_id": 46940,
+  "name": "Marketing_Campaign",
+  "target": "Response",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363684/Task_363684_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46940/dataset_46940.pq",
+  "parquet_bytes": 75082,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363686,
+  "data_id": 46942,
+  "name": "miami_housing",
+  "target": "SALE_PRC",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363686/Task_363686_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46942/dataset_46942.pq",
+  "parquet_bytes": 1039863,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363707,
+  "data_id": 46963,
+  "name": "website_phishing",
+  "target": "WebsiteType",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363707/Task_363707_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46963/dataset_46963.pq",
+  "parquet_bytes": 12206,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363698,
+  "data_id": 46954,
+  "name": "QSAR_fish_toxicity",
+  "target": "LC50",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363698/Task_363698_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46954/dataset_46954.pq",
+  "parquet_bytes": 24598,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363627,
+  "data_id": 46919,
+  "name": "credit_card_clients_default",
+  "target": "DefaultOnPaymentNextMonth",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363627/Task_363627_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46919/dataset_46919.pq",
+  "parquet_bytes": 1587743,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363674,
+  "data_id": 46930,
+  "name": "hazelnut-spread-contaminant-detection",
+  "target": "Contaminated",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363674/Task_363674_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46930/dataset_46930.pq",
+  "parquet_bytes": 401854,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363615,
+  "data_id": 46907,
+  "name": "Another-Dataset-on-used-Fiat-500",
+  "target": "price",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363615/Task_363615_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46907/dataset_46907.pq",
+  "parquet_bytes": 27026,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363619,
+  "data_id": 46911,
+  "name": "Bank_Customer_Churn",
+  "target": "churn",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363619/Task_363619_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46911/dataset_46911.pq",
+  "parquet_bytes": 174754,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363691,
+  "data_id": 46947,
+  "name": "online_shoppers_intention",
+  "target": "Revenue",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363691/Task_363691_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46947/dataset_46947.pq",
+  "parquet_bytes": 328478,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363629,
+  "data_id": 46921,
+  "name": "diabetes",
+  "target": "TestedPositiveForDiabetes",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363629/Task_363629_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46921/dataset_46921.pq",
+  "parquet_bytes": 17939,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363628,
+  "data_id": 46920,
+  "name": "customer_satisfaction_in_airline",
+  "target": "satisfaction",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363628/Task_363628_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46920/dataset_46920.pq",
+  "parquet_bytes": 1387320,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363613,
+  "data_id": 46905,
+  "name": "Amazon_employee_access",
+  "target": "ResourceApproved",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363613/Task_363613_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46905/dataset_46905.pq",
+  "parquet_bytes": 438403,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363673,
+  "data_id": 46929,
+  "name": "GiveMeSomeCredit",
+  "target": "FinancialDistressNextTwoYears",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363673/Task_363673_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46929/dataset_46929.pq",
+  "parquet_bytes": 3343752,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363683,
+  "data_id": 46939,
+  "name": "kddcup09_appetency",
+  "target": "appetency",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363683/Task_363683_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46939/dataset_46939.pq",
+  "parquet_bytes": 6812625,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363712,
+  "data_id": 46979,
+  "name": "jm1",
+  "target": "defects",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363712/Task_363712_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46979/dataset_46979.pq",
+  "parquet_bytes": 406647,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363704,
+  "data_id": 46960,
+  "name": "students_dropout_and_academic_success",
+  "target": "AcademicOutcome",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363704/Task_363704_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46960/dataset_46960.pq",
+  "parquet_bytes": 128045,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363700,
+  "data_id": 46956,
+  "name": "seismic-bumps",
+  "target": "HighEnergySeismicBump",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363700/Task_363700_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46956/dataset_46956.pq",
+  "parquet_bytes": 53840,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363702,
+  "data_id": 46958,
+  "name": "splice",
+  "target": "SiteType",
+  "type": "Supervised Classification",
+  "splits_url": "https://openml.org/api_splits/get/363702/Task_363702_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46958/dataset_46958.pq",
+  "parquet_bytes": 113187,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null,
+   "stratified_sampling": "true"
+  },
+  "drop": []
+ },
+ {
+  "task_id": 363631,
+  "data_id": 46923,
+  "name": "diamonds",
+  "target": "price",
+  "type": "Supervised Regression",
+  "splits_url": "https://openml.org//api_splits/get/363631/Task_363631_splits.arff",
+  "parquet_url": "https://openml.org/datasets/0004/46923/dataset_46923.pq",
+  "parquet_bytes": 576323,
+  "parameters": {
+   "number_repeats": "10",
+   "number_folds": "3",
+   "percentage": null
+  },
+  "drop": []
+ }
+]

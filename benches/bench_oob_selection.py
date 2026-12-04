@@ -28,16 +28,17 @@ for rule in ("inbag", "oob", "cv"):
         control = mb.boost_control(mstop, 0.1, selection=rule, selection_seed=1)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            t0 = time.perf_counter()
+            c0, t0 = time.process_time(), time.perf_counter()
             model = mb.gamboost(formula, data=data, control=control, family=fam)
-            times.append(time.perf_counter() - t0)
+            times.append((time.perf_counter() - t0, time.process_time() - c0))
     report = model.execution_report()
     sel = np.asarray(model._selected)
-    rows.append((rule, min(times), report.route,
+    wall, cpu = min(times)
+    rows.append((rule, wall, cpu, report.route,
                  len(set(sel.tolist())), float(np.mean(sel <= 1))))
 base = rows[0][1]
 print(f"family={family} n={n} learners={p} mstop={mstop}")
-print("| selection | fit time (s, best of 3) | ratio to inbag | route | distinct learners | share x0/x1 |")
-print("|---|---|---|---|---|---|")
-for rule, t, route, distinct, share in rows:
-    print(f"| {rule} | {t:.2f} | {t / base:.1f} | {route} | {distinct} | {share:.2f} |")
+print("| selection | fit time (s, best of 3) | CPU time (s) | ratio to inbag | route | distinct learners | share x0/x1 |")
+print("|---|---|---|---|---|---|---|")
+for rule, t, cpu, route, distinct, share in rows:
+    print(f"| {rule} | {t:.2f} | {cpu:.2f} | {t / base:.1f} | {route} | {distinct} | {share:.2f} |")

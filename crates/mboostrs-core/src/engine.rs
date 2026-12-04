@@ -234,6 +234,10 @@ struct FitOptions {
     /// held-out rows (and zero elsewhere), so the fold's risk is the
     /// model's weighted loss.
     oob_weights: Option<ndarray::Array1<f64>>,
+    /// Memory budget of the out-of-fold Gram route's cache
+    /// ([`OOF_GRAM_CACHE_BUDGET_BYTES`]); tests lower it to reach the
+    /// fallback.
+    oof_gram_budget: usize,
 }
 
 /// Internal route selection used by differential tests. Production builds
@@ -590,6 +594,7 @@ impl FitOptions {
             engine_policy: EnginePolicy::Auto,
             offset_vec: None,
             oob_weights: None,
+            oof_gram_budget: OOF_GRAM_CACHE_BUDGET_BYTES,
         }
     }
 
@@ -603,6 +608,7 @@ impl FitOptions {
             engine_policy: EnginePolicy::Auto,
             offset_vec: None,
             oob_weights: None,
+            oof_gram_budget: OOF_GRAM_CACHE_BUDGET_BYTES,
         }
     }
 }
@@ -1154,6 +1160,17 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     if options.collect_report && oof_selection {
         fallback_reasons.push(FallbackReason::SelectionIsNotInbag);
     }
+    // The out-of-fold Gram route (`gaussian_gram_oof.rs`) has the in-sample
+    // route's preconditions except the selection rule and the block learner
+    // (a pure-scalar model has no packed route under out-of-fold selection).
+    let oof_gram_eligible = oof_selection
+        && !options.store_increments
+        && family.supports_gram_update()
+        && matches!(control.risk, RiskKind::Inbag)
+        && gram_learner_supported
+        && control.component_fraction.is_none()
+        && options.offset_vec.is_none()
+        && warm.is_none();
     let gram_eligible = !options.store_increments
         && family.supports_gram_update()
         && matches!(control.risk, RiskKind::Inbag)
@@ -1174,7 +1191,7 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
             n_learners: learners.len(),
             total_basis_columns,
             requested_mstop: control.mstop as usize,
-            gram_eligible,
+            gram_eligible: gram_eligible || oof_gram_eligible,
             fallback_reasons,
             scalar_learner_count: learner_stats.scalar_learners,
             block_learner_count: learner_stats.block_learners,
@@ -1192,7 +1209,10 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     };
 
     #[cfg(test)]
-    if options.engine_policy == EnginePolicy::ForceGaussianGram && !gram_eligible {
+    if options.engine_policy == EnginePolicy::ForceGaussianGram
+        && !gram_eligible
+        && !oof_gram_eligible
+    {
         return Err(MboostrsError::Control(
             "forced Gaussian Gram route has unmet preconditions".to_string(),
         ));
@@ -1238,6 +1258,69 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 .fallback_reasons
                 .push(FallbackReason::UnsupportedLearnerForGram);
             report.gram_eligible = false;
+        }
+    }
+
+    // Out-of-fold selection: the fold partition, fixed for the fit.
+    let w_raw: Vec<f64> = weights.to_vec();
+    let oof_folds = crate::oof_selection::SelectionFolds::new(
+        control,
+        &w_raw,
+        crate::oof_selection::observation_block(learners),
+    )?;
+    if let (true, true, Some(folds)) = (
+        oof_gram_eligible,
+        options.engine_policy.allows_gram(),
+        oof_folds.as_ref(),
+    ) {
+        match try_fit_gaussian_gram_oof(
+            learners,
+            y,
+            weights,
+            control,
+            offset_override.unwrap_or_else(|| family.offset(y, weights)),
+            folds,
+            options.oof_gram_budget,
+            options.collect_report,
+            options.store_coefs,
+            options.store_risk,
+        ) {
+            OofGramOutcome::Fitted(path) => {
+                let mut path = *path;
+                if options.collect_report {
+                    report.route = EngineRoute::GaussianGramOutOfFold;
+                    // Only the reasons that do not apply to this route
+                    // (the selection rule, a pure-scalar model) can be here.
+                    report.fallback_reasons.clear();
+                    report.completed_mstop = path.selected.len();
+                    report.effective_threads = rayon::current_num_threads();
+                    report.gram_cache_bytes = path.report.gram_cache_bytes;
+                    report.tie_selection_count = path.report.tie_selection_count;
+                    report.setup_ns = path.report.setup_ns;
+                    report.cross_gram_ns = path.report.cross_gram_ns;
+                    report.iteration_ns = path.report.iteration_ns;
+                    report.reconstruction_ns = path.report.reconstruction_ns;
+                    report.total_ns =
+                        fit_started.map(|started| started.elapsed().as_nanos() as u64);
+                    path.report = report;
+                }
+                return Ok(path);
+            }
+            OofGramOutcome::Declined(reason) => {
+                #[cfg(test)]
+                if options.engine_policy == EnginePolicy::ForceGaussianGram {
+                    return Err(MboostrsError::Control(format!(
+                        "forced out-of-fold Gram route declined: {}",
+                        reason.as_str()
+                    )));
+                }
+                if options.collect_report {
+                    if !report.fallback_reasons.contains(&reason) {
+                        report.fallback_reasons.push(reason);
+                    }
+                    report.gram_eligible = false;
+                }
+            }
         }
     }
 
@@ -1378,15 +1461,8 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         Vec::new()
     };
 
-    let w_raw: Vec<f64> = weights.to_vec();
-
-    // Out-of-fold selection: the fold partition, and each learner's
+    // Out-of-fold selection on the general route: each learner's
     // factorization on every fold complement, computed once here.
-    let oof_folds = crate::oof_selection::SelectionFolds::new(
-        control,
-        &w_raw,
-        crate::oof_selection::observation_block(learners),
-    )?;
     let mut oof_states = oof_folds
         .as_ref()
         .map(|folds| folds.states(learners, parallel_block));
@@ -1429,7 +1505,7 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 &mut learners[learner],
                 &mut states[learner],
                 &fold_u,
-                &mut fold_f,
+                fold_f.iter_mut().collect(),
                 control.nu,
             );
         }
@@ -2236,7 +2312,7 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                     &mut learners[best_idx],
                     &mut states[best_idx],
                     &fold_u,
-                    &mut fold_f,
+                    fold_f.iter_mut().collect(),
                     step,
                 );
             }
@@ -2418,6 +2494,8 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
 
 mod gaussian_gram;
 pub(crate) use self::gaussian_gram::*;
+mod gaussian_gram_oof;
+pub(crate) use self::gaussian_gram_oof::*;
 
 /// Compute the cumulative hat-matrix trace at each boosting iteration,
 /// matching R's C routine `R_trace_gamboost`.
