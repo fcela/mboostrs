@@ -87,3 +87,34 @@ def test_gamlss_refit_of_a_centered_tensor(kind):
     np.testing.assert_allclose(np.asarray(refit.predict(shuffled, parameter="mu")),
                                mu[order], atol=1e-10)
     _assert_orthogonal(kind, mu, data)
+
+
+SPATIAL = "bspatial(x, z, knots=8, center=TRUE)"
+
+
+def test_gam_refit_of_a_centered_bspatial():
+    data = _data()
+    model = _quiet(mb.gamboost, "y ~ " + SPATIAL, data=data, control=mb.boost_control(100, 0.2))
+    fitted = np.asarray(_quiet(mb.gam_refit, model, which="all").predict(data))
+    assert _polynomial_share(fitted, data) < 1e-8
+    plain = _quiet(mb.gamboost, "y ~ bspatial(x, z, knots=8)", data=data,
+                   control=mb.boost_control(100, 0.2))
+    uncentered = np.asarray(_quiet(mb.gam_refit, plain, which="all").predict(data))
+    assert _polynomial_share(uncentered, data) > 1e-3
+    assert np.max(np.abs(fitted - uncentered)) > 1e-3
+
+
+def test_gamlss_refit_of_a_centered_bspatial():
+    data = _data()
+
+    def refit(term):
+        model = _quiet(mb.gamboostLSS, {"mu": "y ~ " + term, "sigma": "y ~ bbs(z)"},
+                       data=data, families=mb.GaussianLSS(), control=mb.boost_control(mstop=100))
+        return np.asarray(_quiet(mb.gamlss_refit, model, which="all")
+                          .predict(data, parameter="mu"))
+
+    centered = refit(SPATIAL)
+    uncentered = refit("bspatial(x, z, knots=8)")
+    assert _polynomial_share(centered, data) < 1e-8
+    assert _polynomial_share(uncentered, data) > 1e-3
+    assert np.max(np.abs(centered - uncentered)) > 1e-3

@@ -46,6 +46,60 @@ pub enum StepRule {
     },
 }
 
+/// How each boosting step chooses its base learner.
+///
+/// Every rule fits each candidate learner to the current negative gradient
+/// and keeps the one whose fit leaves the smallest weighted squared error.
+/// The rules differ in which rows that error is measured on. The update
+/// applied to the model is always the chosen learner fitted on all rows,
+/// times `nu`: only the choice is made out of sample.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SelectionRule {
+    /// Measure the error on the rows the learner was fitted to (R
+    /// `mboost`). The default. A learner with more effective degrees of
+    /// freedom fits more of the gradient's noise and so leaves a smaller
+    /// in-sample error, which biases selection towards flexible learners
+    /// (Hofner, Mayr, Robinzonov & Schmid 2011).
+    #[default]
+    Inbag,
+    /// Partition the weighted rows into `K` folds once. At each step draw one
+    /// fold at random, fit every candidate on the other folds, and measure
+    /// its error on the drawn fold. One fold per step costs about one extra
+    /// candidate solve and one prediction per learner; the random fold makes
+    /// selection stochastic, as row subsampling does in stochastic gradient
+    /// boosting (Friedman 2002).
+    Oob,
+    /// As `Oob`, but every step sums the out-of-fold error over all `K`
+    /// folds: `K` times the cost, and no per-step randomness.
+    Cv,
+}
+
+impl SelectionRule {
+    /// Stable lower-case name: `"inbag"`, `"oob"` or `"cv"`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Inbag => "inbag",
+            Self::Oob => "oob",
+            Self::Cv => "cv",
+        }
+    }
+}
+
+impl std::str::FromStr for SelectionRule {
+    type Err = MboostrsError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "inbag" => Ok(Self::Inbag),
+            "oob" => Ok(Self::Oob),
+            "cv" => Ok(Self::Cv),
+            other => Err(MboostrsError::Control(format!(
+                "selection must be 'inbag', 'oob' or 'cv', got {other:?}"
+            ))),
+        }
+    }
+}
+
 /// Control parameters for the boosting algorithm.
 ///
 /// Mirrors R's `mboost::boost_control(mstop = …, nu = …, risk = …)`.
@@ -114,6 +168,16 @@ pub struct BoostControl {
     /// units, and the path is the one R `gamboostLSS` takes on `y / s`.
     /// [`ResponseScale::Raw`] (the default) fits the raw response, R's path.
     pub response_scale: ResponseScale,
+    /// How each step chooses its base learner (see [`SelectionRule`]).
+    /// `Inbag` (the default) is R `mboost`'s rule and leaves every fit
+    /// unchanged.
+    pub selection: SelectionRule,
+    /// Number of folds `K` the out-of-fold rules partition the rows into.
+    /// At least 2. Ignored under `SelectionRule::Inbag`.
+    pub selection_folds: usize,
+    /// Seed of the fold partition and of the per-step fold draw. Ignored
+    /// under `SelectionRule::Inbag`.
+    pub selection_seed: u64,
 }
 
 /// The scale a distributional fit divides its response by (see
@@ -155,7 +219,31 @@ impl BoostControl {
             nu_per_param: None,
             step: StepRule::Fixed,
             response_scale: ResponseScale::Raw,
+            selection: SelectionRule::Inbag,
+            selection_folds: 5,
+            selection_seed: 0,
         })
+    }
+
+    /// Choose how each step selects its base learner (see
+    /// [`SelectionRule`]). `folds` is the number of folds the out-of-fold
+    /// rules use and must be at least 2; `seed` fixes the partition and the
+    /// per-step draws.
+    pub fn with_selection(
+        mut self,
+        rule: SelectionRule,
+        folds: usize,
+        seed: u64,
+    ) -> Result<Self, MboostrsError> {
+        if folds < 2 {
+            return Err(MboostrsError::Control(format!(
+                "selection_folds must be at least 2, got {folds}"
+            )));
+        }
+        self.selection = rule;
+        self.selection_folds = folds;
+        self.selection_seed = seed;
+        Ok(self)
     }
 
     /// Fit distributional models on `y / s` and map the model back (see

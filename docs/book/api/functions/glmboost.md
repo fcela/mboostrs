@@ -117,4 +117,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 gamboost : the same algorithm with smooth and other structured learners.
 gamboostLSS : one linear predictor per distribution parameter.
 
-Source: [`python/mboostrs/glmboost.py` lines 2501-2903](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L2501-L2903)
+Source: [`python/mboostrs/glmboost.py` lines 2502-2904](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L2502-L2904)

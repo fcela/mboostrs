@@ -407,7 +407,7 @@ fn cv_subsampling(
     folds
 }
 
-fn permute(v: &mut [usize], rng: &mut ChaCha8Rng) {
+pub(crate) fn permute(v: &mut [usize], rng: &mut ChaCha8Rng) {
     let n = v.len();
     for i in (1..n).rev() {
         let j = rng.random_range(0..=i);
@@ -1578,6 +1578,7 @@ fn try_cvrisk_binned_multifold<F: Family + Clone>(
         || inputs.offset_vec.is_some()
         || !matches!(control.step, crate::control::StepRule::Fixed)
         || control.component_fraction.is_some()
+        || control.selection != crate::control::SelectionRule::Inbag
         || inputs.family_template.flat_response_span() != 1
         || inputs.y.len() != n
         || inputs.family_template.calibrates()

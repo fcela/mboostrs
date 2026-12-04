@@ -102,6 +102,11 @@ pub(crate) fn try_fit_gaussian_gram(
     store_risk: bool,
 ) -> Option<BoostingPath> {
     use crate::learners::PreparedLearner as PL;
+    // The Gram route selects by in-sample identities; an out-of-fold rule
+    // runs on the general route.
+    if control.selection != crate::control::SelectionRule::Inbag {
+        return None;
+    }
     let timing_enabled = collect_report && control.instrumentation != InstrumentationLevel::Off;
     let gram_started = timing_enabled.then(Instant::now);
     let n = y.len(); // Gaussian gram path only called for Gaussian family (n == y.len())
@@ -706,6 +711,8 @@ pub(crate) fn try_fit_gaussian_gram(
         // length-n residual, so there is none to retain; a continuation of
         // such a fit takes the general route.
         residual: Array1::zeros(0),
+        selection_fold: Vec::new(),
+        selection_criterion: Vec::new(),
         fitted,
         increments: Vec::new(),
         // Gaussian fast path: no scalar nuisance.

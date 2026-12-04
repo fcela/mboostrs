@@ -113,8 +113,9 @@ def test_the_state_accessors_are_properties_everywhere(every_model, name):
 def test_control_reports_the_same_thing_on_every_class(every_model):
     for kind, model in every_model.items():
         control = model.control
-        # 6 since the step rule: mstop, nu, risk, trace, step, step_iterations.
-        assert isinstance(control, tuple) and len(control) == 6, kind
+        # 9 since the selection rule: mstop, nu, risk, trace, step,
+        # step_iterations, selection, selection_folds, selection_seed.
+        assert isinstance(control, tuple) and len(control) == 9, kind
         assert control[0] == MSTOP
         assert control[1] == pytest.approx(0.1)
 
