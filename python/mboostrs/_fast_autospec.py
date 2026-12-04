@@ -8,7 +8,8 @@ sweep pipeline:
   and detects conditional heteroscedasticity on the *interactive* residuals.
 - Stage 1: Single 5-fold CV sweep for the pruned additive formula (on an
   extreme-preserving subsample of up to 1,500 rows when `n > 1,500` and folds
-  are random), stopping mstop doubling once marginal relative CV gain < 0.4%.
+  are random), resuming and doubling the fold paths while the held-out risk is
+  still falling at their end, up to 4,800 steps.
 - Stage 2 (gated): Single 5-fold CV challenger adding `bspatial` for coordinate
   pairs and/or a histogram-accelerated `btree(..., split_method=histogram)`
   (or `%X%` pair) — skipped completely when Stage 0 sees no interaction signal.
@@ -24,7 +25,6 @@ from __future__ import annotations
 
 import math
 import warnings
-from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -122,48 +122,27 @@ def _plateau_probe_mstop(
     fold_scheme: Any = None,
     start: int = 600,
     max_mstop: int = 2400,
-    min_rel_gain: float = 0.012,
-    max_extensions: int = 2,
+    max_extensions: int | None = None,
     bins: int | None = None,
     step: str | None = None,
 ) -> MstopEvidence | None:
-    """Tune `mstop` in 1 sweep (`start` steps), doubling up to `max_extensions` times if steep."""
-    largest = max(100, int(start))
-    row = probe_mstop(
+    """Tune `mstop` by cross-validation, growing the path until the risk turns.
+
+    Each fold's path is fitted to `start` steps. While the lowest held-out risk
+    lies in the last 5% of the path (the risk has not been seen to turn), the
+    paths are resumed to twice their length, up to `max_mstop` steps or
+    `max_extensions` doublings (``None``: no limit but `max_mstop`). The
+    evidence's ``at_boundary`` is true when a limit stopped the search with the
+    risk still falling. A resumed path costs no refit, so the count is one fit
+    per fold however far the paths grow.
+    """
+    largest = min(max(100, int(start)), int(max_mstop))
+    return probe_mstop(
         data, response, formula, family,
         folds=folds, largest=largest, nu=nu, env=env,
-        extend=0, fold_scheme=fold_scheme, bins=bins, step=step,
+        extend=max_extensions, max_mstop=int(max_mstop), fold_scheme=fold_scheme,
+        bins=bins, step=step,
     )
-    if row is None:
-        return None
-    total_fits = row.fits
-    for _ in range(max_extensions):
-        if not row.at_boundary or 2 * largest > max_mstop:
-            break
-        # Only pay for another sweep if the second half of the current path was
-        # still dropping steeply (> min_rel_gain relative risk reduction).
-        mid = max(1, largest // 2)
-        risk_arr = np.asarray(row.risk, dtype=np.float64)
-        mid_risk = float(risk_arr[min(mid, risk_arr.size - 1)])
-        end_risk = float(risk_arr[row.chosen])
-        rel_drop = (mid_risk - end_risk) / max(1e-12, abs(mid_risk))
-        if rel_drop < min_rel_gain:
-            break
-        largest = 2 * largest
-        row2 = probe_mstop(
-            data, response, formula, family,
-            folds=folds, largest=largest, nu=nu, env=env,
-            extend=0, fold_scheme=fold_scheme, bins=bins, step=step,
-        )
-        if row2 is None:
-            break
-        total_fits += row2.fits
-        if float(row2.risk[row2.chosen]) < end_risk:
-            row = replace(row2, fits=total_fits)
-        else:
-            row = replace(row, fits=total_fits)
-            break
-    return row
 
 
 def _winsorized_moments(residuals: np.ndarray) -> tuple[float, float]:
@@ -607,7 +586,7 @@ def run_fast_autospec(
     stage1_max = 4800
     probe_bins = 256 if (not is_gaussian and search_n >= 600) else None
 
-    def _stage1(step_rule: str | None, extensions: int) -> MstopEvidence | None:
+    def _stage1(step_rule: str | None, extensions: int | None) -> MstopEvidence | None:
         return _plateau_probe_mstop(
             search_data, response, additive_formula, family,
             folds=search_folds, nu=nu, env=env or None,
@@ -624,7 +603,7 @@ def run_fast_autospec(
         # search runs first; the fixed path is extended past its first sweep
         # only while it can still win, because on separable data those
         # extensions are what pushed the search past its time limit (Musk v2).
-        ls_row = _stage1("line_search", 3)
+        ls_row = _stage1("line_search", None)
         fixed_row = _stage1("fixed", 0)
         if fixed_row is None and ls_row is None:
             return None
@@ -654,7 +633,7 @@ def run_fast_autospec(
             return bool(np.isfinite(se) and fixed_risk - ls_risk > 2.0 * se)
 
         if fixed_row is not None and fixed_row.at_boundary and not _line_search_wins():
-            extended = _stage1("fixed", 3)
+            extended = _stage1("fixed", None)
             if extended is not None:
                 spent += extended.fits
                 fixed_row = extended
@@ -671,7 +650,7 @@ def run_fast_autospec(
         else:
             base_row = fixed_row
     else:
-        base_row = _stage1(step, 3)
+        base_row = _stage1(step, None)
         if base_row is None:
             return None
         spent += base_row.fits

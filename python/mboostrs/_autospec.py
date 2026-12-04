@@ -152,6 +152,14 @@ class SpecRecommendation:
     #: Distributional boosting schedule (``"cyclic"`` or ``"noncyclic"``),
     #: replayed by ``fit()`` when the recommended family is an LSS family.
     method: str | None = None
+    #: How the probes' folds were built, as a rule that can be applied to other
+    #: rows of the same table: ``{"kind": "kfold", "B": 5}`` (random row
+    #: folds), ``{"kind": "grouped", "columns": (...)}`` (whole groups of those
+    #: columns held out), ``{"kind": "rolling", "column": ..., "B": 5}`` (rolling
+    #: origin ordered by that column) or ``{"kind": "supplied"}`` (the caller's
+    #: ``folds=``). `fit` uses it to tune the final step count on all rows when
+    #: the search ran on a subsample. `None` on a recommendation built by hand.
+    fold_rule: dict | None = None
 
     # -- tuple compatibility -------------------------------------------
     def __iter__(self):
@@ -3681,14 +3689,16 @@ _MSTOP_EXTENSION_CAP = 10_000
 
 
 def probe_mstop(data, response, formula, family, *, folds, largest, nu,
-                env=None, extend=0, fold_scheme=None, bins=None, step=None):
+                env=None, extend=0, fold_scheme=None, bins=None, step=None,
+                max_mstop=None):
     """Cross-validate one path and read the optimum off the curve.
 
     One fit per fold covers the whole grid: the cross-validated risk is
     recorded at every iteration, so sweeping candidate values costs nothing
     beyond the single path each fold already walks. When the minimum is the
     last iteration, the grid is doubled and swept again, at most `extend`
-    times; `tune_mstop` does the work, and a caller outside `autospec` can use
+    times (``None``: until the risk turns) and never past `max_mstop` (default
+    `_MSTOP_EXTENSION_CAP`); `tune_mstop` does the work, and a caller outside `autospec` can use
     it directly. The sweep's full-data fit of the last grid travels on the
     evidence (as `_fit`) so the interaction screen can reuse its path.
     ``fold_scheme`` is the `FoldScheme` object the folds came from, when they
@@ -3709,7 +3719,8 @@ def probe_mstop(data, response, formula, family, *, folds, largest, nu,
                 folds=fold_scheme if fold_scheme is not None
                 else np.asarray(folds, dtype=float),
                 start=largest, nu=nu, extensions=extend,
-                max_mstop=_MSTOP_EXTENSION_CAP, env=env,
+                max_mstop=_MSTOP_EXTENSION_CAP if max_mstop is None else int(max_mstop),
+                env=env,
                 step=(_STEP.get() if step is None else step),
                 **extra,
                 **_offset_kwargs())

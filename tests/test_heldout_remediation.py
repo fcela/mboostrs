@@ -136,5 +136,10 @@ def test_fit_subsamples_search_on_large_table_and_fits_full_rows():
         res = mb.fit(df, "y", seed=0)
     fitted = np.asarray(res.model.predict(type="response"), dtype=float).ravel()
     assert fitted.shape == (n,)
-    trail_step = res.trail.to_dict()["steps"][-1]
+    steps = res.trail.to_dict()["steps"]
+    trail_step = next(s for s in steps if s["decision"] == "autospec_delegate")
     assert "subsample" in trail_step["reason"]
+    # The step count of the full-row model is cross-validated on all rows.
+    final = steps[-1]
+    assert final["decision"] == "final_mstop"
+    assert f"all {n:,} rows" in final["reason"]
