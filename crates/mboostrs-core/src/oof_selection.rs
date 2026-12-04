@@ -17,9 +17,22 @@
 //! already holds ([`PreparedLearner::weight_state_for`]). Scoring a
 //! candidate on fold `k` swaps that state in, runs the learner's ordinary
 //! fit to the gradient (a cached solve), reads the prediction on fold `k`'s
-//! rows, and swaps the full-data state back. The engine then refits only the
-//! winner on all rows, so the update applied to the model is the same
-//! full-data fit the in-sample rule applies.
+//! rows, and swaps the full-data state back.
+//!
+//! The gradient a fold is scored with comes from a *fold path*: a copy of
+//! the model that starts at the same offset and, at every step, adds the
+//! selected learner's fit on the fold complement instead of its fit on all
+//! rows. A fold path has never seen its fold's rows, so its residual there is
+//! a held-out residual. Scoring against the full model's gradient instead
+//! is biased: the full model has already fitted part of fold `k`'s noise
+//! along every learner it selected, so a complement fit of such a learner
+//! predicts fold `k` with the opposite sign and scores worse than an unused
+//! learner of pure noise. Once the signal was fitted, that rule selected a
+//! noise spline in more than half of the steps.
+//!
+//! The update applied to the model is the selected learner fitted on all
+//! rows, the same fit the in-sample rule applies; only the choice of
+//! learner is made out of fold.
 
 use ndarray::{Array1, ArrayView1};
 use rand::{RngExt, SeedableRng};
@@ -147,6 +160,11 @@ impl SelectionFolds {
         }))
     }
 
+    /// Number of folds.
+    pub(crate) fn k(&self) -> usize {
+        self.k
+    }
+
     /// The folds step `index` scores.
     ///
     /// Under `Oob` one fold, drawn from a ChaCha8 stream seeded by the
@@ -175,15 +193,10 @@ impl SelectionFolds {
         }
     }
 
-    /// The fit's weights on the rows of `folds` and zero elsewhere: the
-    /// weights an out-of-fold risk is evaluated with.
-    pub(crate) fn held_out_weights(&self, folds: &[usize], out: &mut [f64]) {
-        out.fill(0.0);
-        for &fold in folds {
-            for &i in &self.rows[fold] {
-                out[i] = self.held_out[fold][i];
-            }
-        }
+    /// The fit's weights on the rows of fold `fold` and zero elsewhere: the
+    /// weights a fold's held-out risk is evaluated with.
+    pub(crate) fn held_out_weights(&self, fold: usize) -> &[f64] {
+        &self.held_out[fold]
     }
 
     /// The rows of fold `fold`.
@@ -213,38 +226,59 @@ impl SelectionFolds {
         }
     }
 
-    /// Out-of-fold error of one candidate: for each fold in `folds`, fit the
-    /// learner to `u` on the fold complement and add the weighted squared
-    /// error of its prediction on the fold's rows. When `oof_pred` is given,
-    /// the prediction on those rows is written into it.
+    /// Fit `learner` to `u` on the complement of fold `fold` (a cached
+    /// solve) and hand its prediction on every row to `use_pred`. The
+    /// learner's own state is restored before returning.
+    pub(crate) fn complement_fit<R>(
+        &self,
+        learner: &mut PreparedLearner,
+        states: &mut [WeightState],
+        fold: usize,
+        u: ArrayView1<f64>,
+        use_pred: impl FnOnce(&[f64]) -> R,
+    ) -> R {
+        learner.swap_weight_state(&mut states[fold]);
+        let out = {
+            let (_beta, pred, _sse) = learner.fit_step_ref(u, self.complement[fold].view());
+            use_pred(pred)
+        };
+        learner.swap_weight_state(&mut states[fold]);
+        out
+    }
+
+    /// Out-of-fold error of one candidate: for each fold `k` in `folds`, fit
+    /// the learner to fold path `k`'s gradient `u_by_fold[k]` on the fold
+    /// complement and add the weighted squared error of its prediction on
+    /// the fold's rows. When `oof_pred` is given, the prediction on those
+    /// rows is written into it.
     ///
-    /// The learner's own state is restored before returning. A non-finite
-    /// error is returned as positive infinity, so it never wins.
+    /// A non-finite error is returned as positive infinity, so it never
+    /// wins.
     pub(crate) fn score(
         &self,
         learner: &mut PreparedLearner,
         states: &mut [WeightState],
         folds: &[usize],
-        u: ArrayView1<f64>,
+        u_by_fold: &[Array1<f64>],
         weights: &[f64],
         mut oof_pred: Option<&mut [f64]>,
     ) -> f64 {
         let mut loss = 0.0f64;
         for &fold in folds {
-            learner.swap_weight_state(&mut states[fold]);
-            {
-                let (_beta, pred, _sse) = learner.fit_step_ref(u, self.complement[fold].view());
+            let u = &u_by_fold[fold];
+            loss += self.complement_fit(learner, states, fold, u.view(), |pred| {
+                let mut fold_loss = 0.0f64;
                 for &i in &self.rows[fold] {
                     let r = u[i] - pred[i];
-                    loss += weights[i] * r * r;
+                    fold_loss += weights[i] * r * r;
                 }
                 if let Some(out) = oof_pred.as_deref_mut() {
                     for &i in &self.rows[fold] {
                         out[i] = pred[i];
                     }
                 }
-            }
-            learner.swap_weight_state(&mut states[fold]);
+                fold_loss
+            });
         }
         if loss.is_finite() {
             loss
@@ -267,7 +301,7 @@ impl SelectionFolds {
         learners: &mut [PreparedLearner],
         states: &mut [Vec<WeightState>],
         folds: &[usize],
-        u: ArrayView1<f64>,
+        u_by_fold: &[Array1<f64>],
         weights: &[f64],
         active: Option<&[bool]>,
         parallel: bool,
@@ -282,7 +316,7 @@ impl SelectionFolds {
                     if active.is_some_and(|mask| !mask[idx]) {
                         return (idx, f64::INFINITY, 0);
                     }
-                    let loss = self.score(learner, learner_states, folds, u, weights, None);
+                    let loss = self.score(learner, learner_states, folds, u_by_fold, weights, None);
                     (idx, loss, usize::from(loss.is_finite()))
                 })
                 .reduce(|| CANDIDATE_SCAN_IDENTITY, merge_candidate_scans)
@@ -296,10 +330,30 @@ impl SelectionFolds {
                 if active.is_some_and(|mask| !mask[idx]) {
                     continue;
                 }
-                let loss = self.score(learner, learner_states, folds, u, weights, None);
+                let loss = self.score(learner, learner_states, folds, u_by_fold, weights, None);
                 observe_candidate(idx, loss, &mut best, &mut best_loss, &mut multiplicity);
             }
             (best, best_loss, multiplicity)
+        }
+    }
+
+    /// Move every fold path by the selected learner: fold `k`'s predictor
+    /// `f_by_fold[k]` gains `scale` times the learner's complement fit to
+    /// that path's gradient `u_by_fold[k]`.
+    pub(crate) fn advance(
+        &self,
+        learner: &mut PreparedLearner,
+        states: &mut [WeightState],
+        u_by_fold: &[Array1<f64>],
+        f_by_fold: &mut [Array1<f64>],
+        scale: f64,
+    ) {
+        for (fold, f) in f_by_fold.iter_mut().enumerate() {
+            self.complement_fit(learner, states, fold, u_by_fold[fold].view(), |pred| {
+                for (fi, &p) in f.iter_mut().zip(pred.iter()) {
+                    *fi += scale * p;
+                }
+            });
         }
     }
 }
@@ -464,11 +518,12 @@ mod tests {
         let mut learners = vec![learner];
         let mut states = folds.states(&mut learners, false);
         let mut oof = vec![f64::NAN; n];
+        let u_by_fold = vec![u.clone(); 4];
         let loss = folds.score(
             &mut learners[0],
             &mut states[0],
             &[0, 1, 2, 3],
-            u.view(),
+            &u_by_fold,
             &w,
             Some(&mut oof),
         );
@@ -542,7 +597,7 @@ mod tests {
                 &mut learners[0],
                 &mut states[0],
                 &[0, 1, 2],
-                u.view(),
+                &vec![u.clone(); 3],
                 &w,
                 Some(&mut oof),
             );

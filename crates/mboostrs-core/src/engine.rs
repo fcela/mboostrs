@@ -1128,6 +1128,18 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     // takes the steps a cold one would. It needs the retained steps' record
     // to report the whole path.
     if let Some(state) = warm.filter(|_| oof_selection) {
+        // The fold paths are not retained; they are rebuilt by replaying the
+        // retained selections, which reproduces them only when each step's
+        // scale is `nu` and the gradient does not depend on a calibrated
+        // nuisance that has moved since.
+        if !matches!(control.step, StepRule::Fixed) || family.calibrates() {
+            return Err(MboostrsError::Control(format!(
+                "continuing a selection='{}' path is supported for the fixed \
+                 step and families without a calibrated nuisance; refit from \
+                 the start",
+                control.selection.as_str()
+            )));
+        }
         let retained = state.selected.len();
         if state.selection_fold.len() != retained || state.selection_criterion.len() != retained {
             return Err(MboostrsError::Control(format!(
@@ -1384,6 +1396,15 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         selection_fold.extend_from_slice(state.selection_fold);
         selection_criterion.extend_from_slice(state.selection_criterion);
     }
+    // One fold path per fold: the model fitted without that fold's rows
+    // (see `oof_selection`), and its negative gradient.
+    let oof_k = oof_folds.as_ref().map_or(0, |folds| folds.k());
+    let start_f = match options.offset_vec.as_ref() {
+        Some(vector) => vector.clone(),
+        None => Array1::from_elem(n, offset),
+    };
+    let mut fold_f: Vec<Array1<f64>> = vec![start_f; oof_k];
+    let mut fold_u: Vec<Array1<f64>> = vec![Array1::<f64>::zeros(n); oof_k];
 
     let risk_w: Array1<f64> = match (control.risk, options.oob_weights.as_ref()) {
         (RiskKind::Oobag, Some(held_out)) => held_out.clone(),
@@ -1396,6 +1417,23 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         (RiskKind::Inbag | RiskKind::None, _) => Array1::from_vec(w_raw.clone()),
     };
 
+    // A continued path rebuilds its fold paths from the retained selections.
+    if let (Some(state), Some(folds), Some(states)) =
+        (warm, oof_folds.as_ref(), oof_states.as_mut())
+    {
+        for &learner in state.selected {
+            for (fk, uk) in fold_f.iter().zip(fold_u.iter_mut()) {
+                family.negative_gradient(y, fk.view(), risk_w.view(), uk.view_mut());
+            }
+            folds.advance(
+                &mut learners[learner],
+                &mut states[learner],
+                &fold_u,
+                &mut fold_f,
+                control.nu,
+            );
+        }
+    }
     let mut best_pred_buf: Vec<f64> = vec![0.0f64; n];
     let mut best_beta_buf: Vec<f64> = Vec::new();
     // Scalar (all-scalar packed) path accumulates 1-element coefs here to keep
@@ -2041,11 +2079,14 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                     // complement of the step's fold(s) and scored on the rows
                     // it did not see.
                     let step = folds.step(u64::from(iteration));
+                    for (fk, uk) in fold_f.iter().zip(fold_u.iter_mut()) {
+                        family.negative_gradient(y, fk.view(), risk_w.view(), uk.view_mut());
+                    }
                     let (idx, loss, multiplicity) = folds.select(
                         learners,
                         states,
                         step.folds,
-                        u.view(),
+                        &fold_u,
                         &w_raw,
                         active_mask.map(Vec::as_slice),
                         parallel_block,
@@ -2188,6 +2229,17 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 1.0
             };
             let step = nu * rho;
+            if let (Some(folds), Some(states)) = (oof_folds.as_ref(), oof_states.as_mut()) {
+                // Each fold path takes the same step with the winner's fit on
+                // its own fold complement.
+                folds.advance(
+                    &mut learners[best_idx],
+                    &mut states[best_idx],
+                    &fold_u,
+                    &mut fold_f,
+                    step,
+                );
+            }
             let f_slice = f.as_slice_mut().expect("f must be contiguous");
             if options.store_increments {
                 let mut inc_buf: Vec<f64> = vec![0.0f64; n];
