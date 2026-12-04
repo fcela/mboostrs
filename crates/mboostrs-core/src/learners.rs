@@ -6062,6 +6062,7 @@ pub(crate) struct StateFitScratch {
     wu: Vec<f64>,
     rhs: Vec<f64>,
     beta: Vec<f64>,
+    full: Vec<f64>,
 }
 
 /// The part of a [`PreparedLearner`] that depends on the observation
@@ -8728,6 +8729,22 @@ impl PreparedLearner {
                 scratch.beta.fill(0.0);
                 solver.solve_into_slice(&scratch.rhs, &mut scratch.beta);
                 match rows {
+                    // A sparse design predicts every row through its few
+                    // nonzeros per row more cheaply than a dense gather of
+                    // the fold's rows; keep the fold's entries.
+                    Some(rows) if sparse.is_some() => {
+                        scratch.full.resize(u.len(), 0.0);
+                        block_bols_matvec_into(
+                            design,
+                            sparse,
+                            centering,
+                            &scratch.beta,
+                            &mut scratch.full,
+                        );
+                        for (slot, &i) in out.iter_mut().zip(rows) {
+                            *slot = scratch.full[i];
+                        }
+                    }
                     Some(rows) => {
                         let out = &mut out[..rows.len()];
                         out.fill(0.0);
@@ -8735,18 +8752,11 @@ impl PreparedLearner {
                             if b == 0.0 {
                                 continue;
                             }
+                            // The design is column-major, so a column is
+                            // contiguous.
                             let column = design.column(c);
-                            match column.as_slice() {
-                                Some(column) => {
-                                    for (slot, &i) in out.iter_mut().zip(rows) {
-                                        *slot += b * column[i];
-                                    }
-                                }
-                                None => {
-                                    for (slot, &i) in out.iter_mut().zip(rows) {
-                                        *slot += b * column[i];
-                                    }
-                                }
+                            for (slot, &i) in out.iter_mut().zip(rows) {
+                                *slot += b * column[i];
                             }
                         }
                     }
