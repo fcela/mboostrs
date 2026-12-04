@@ -188,7 +188,10 @@ def fit_real(chosen, family, TR, TE, ytr, yte, seed, max_steps=20000, nu=None):
     return res
 
 
-def main(tid, seed):
+def load(tid, seed):
+    """Everything selection needs for one table: the family, the designed
+    points D with Kumo's labels, the frames [MUNGE validation, train, test]
+    and the candidate pools of both parameters."""
     out = out_dir(tid, seed)
     meta = json.loads((out / "meta.json").read_text())
     curves = json.loads((out / "ale1.json").read_text())
@@ -230,6 +233,16 @@ def main(tid, seed):
     frames = [V, TR, TE]
 
     pools = {p: candidates(meta, curves, surfaces, train, feats, scale, n_index, p) for p in ("loc", "scale")}
+    return dict(out=out, meta=meta, misfit=misfit, family=family, active=active, n_index=n_index,
+                test=test, qcols=qcols, loc_l=loc_l, ls_l=ls_l, D=D, frames=frames, TR=TR, TE=TE,
+                ytr=ytr, yte=yte, pools=pools)
+
+
+def main(tid, seed):
+    L = load(tid, seed)
+    out, meta, misfit, family, active, n_index = (L[k] for k in ("out", "meta", "misfit", "family", "active", "n_index"))
+    test, qcols, loc_l, ls_l, D, frames = (L[k] for k in ("test", "qcols", "loc_l", "ls_l", "D", "frames"))
+    TR, TE, ytr, yte, pools = (L[k] for k in ("TR", "TE", "ytr", "yte", "pools"))
     chosen = {"loc": [], "scale": []}
     preds = {p: fit_label([], lab, D, frames)[0] for p, lab in (("loc", loc_l), ("scale", ls_l))}
     current = crps(preds["loc"][1], preds["scale"][1], ytr, family)
