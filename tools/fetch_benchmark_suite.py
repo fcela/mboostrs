@@ -246,11 +246,26 @@ def fetch_tabarena(root: Path, hasher: Hasher, failures: list[str]) -> dict:
     tasks = json.loads((SUITE / "tabarena_tasks.json").read_text())
     for name in ("tabarena_tasks.json", "tabarena_v0.1.csv"):
         shutil.copyfile(SUITE / name, out / name)
-    jobs = []
-    for t in tasks:
-        jobs.append((t["parquet_url"], out / f"{t['task_id']}.parquet", t.get("parquet_bytes")))
-        jobs.append((t["splits_url"], out / f"{t['task_id']}_splits.arff", None))
-    counts = run_downloads(jobs, "tabarena", failures)
+    pq_jobs = [(t["parquet_url"], out / f"{t['task_id']}.parquet", t.get("parquet_bytes")) for t in tasks]
+    split_jobs = [(t["splits_url"], out / f"{t['task_id']}_splits.arff", None) for t in tasks]
+    counts = run_downloads(pq_jobs, "tabarena", failures)
+    # The OpenML split endpoint can answer HTTP 200 with an error text for every task. Probe one file with
+    # the full retry schedule; if it fails, report every missing split file without retrying each of them.
+    pending = [j for j in split_jobs if not j[1].exists()]
+    if pending:
+        probe = pending[0]
+        try:
+            download(*probe)
+        except Exception as e:  # noqa: BLE001
+            log(f"[tabarena] split endpoint unavailable ({e}); skipping {len(pending)} split files")
+            for url, _dest, _ in pending:
+                failures.append(f"tabarena: {url}: split endpoint unavailable: {e}")
+            counts["failed"] += len(pending)
+            split_jobs = []
+    if split_jobs:
+        more = run_downloads(split_jobs, "tabarena-splits", failures)
+        for k in ("downloaded", "skipped", "failed", "bytes"):
+            counts[k] += more[k]
 
     meta: dict[str, dict] = {}
     with open(SUITE / "tabarena_v0.1.csv", newline="") as f:
@@ -259,7 +274,7 @@ def fetch_tabarena(root: Path, hasher: Hasher, failures: list[str]) -> dict:
     rows = []
     for t in tasks:
         pqf, spl = out / f"{t['task_id']}.parquet", out / f"{t['task_id']}_splits.arff"
-        if not (pqf.exists() and spl.exists()):
+        if not pqf.exists():
             continue
         m = meta.get(str(t["task_id"]), {})
         n_rows, n_cols = parquet_shape(pqf)
@@ -267,11 +282,12 @@ def fetch_tabarena(root: Path, hasher: Hasher, failures: list[str]) -> dict:
             "name": t["name"], "collection": "tabarena", "package_or_task_id": str(t["task_id"]),
             "problem_type": m.get("problem_type") or t["type"], "target": t["target"],
             "n_rows": n_rows, "n_columns": n_cols,
-            "files": [file_entry(root, pqf, hasher), file_entry(root, spl, hasher)],
+            "files": [file_entry(root, f, hasher) for f in (pqf, spl) if f.exists()],
+            "splits_available": spl.exists(),
             "source_url": t["parquet_url"], "license": None,
         })  # fmt: skip
     write_manifest(out, rows)
-    return {"datasets": len(rows), "files": 2 * len(rows), **counts}
+    return {"datasets": len(rows), "files": sum(len(r["files"]) for r in rows), **counts}
 
 
 # --------------------------------------------------------------------------- R
@@ -589,6 +605,8 @@ def write_readme(root: Path, stats: dict, command: str) -> None:
         "`<id>_splits.arff` is the official OpenML split file (10 repeats x 3 folds, or as the task defines).",
         "`tabarena_tasks.json` lists the tasks (OpenML task id, dataset id, target, URLs) and",
         "`tabarena_v0.1.csv` is the TabArena metadata table (problem type, metric, sizes, domain, source).",
+        "If the OpenML split endpoint was unavailable when fetched, the split files are absent and the manifest",
+        "rows carry `splits_available: false`; rerunning the command fetches them once the endpoint answers.",
         "Source: https://openml.org (datasets and splits); task list from https://github.com/autogluon/tabarena.",
         "Licenses are those of the individual OpenML datasets and are not restated here.",
         "",
