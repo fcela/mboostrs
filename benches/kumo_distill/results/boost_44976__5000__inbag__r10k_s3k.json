@@ -1,0 +1,516 @@
+{
+ "task": "44976",
+ "seed": 5000,
+ "selection": "inbag",
+ "family": "logistic",
+ "kumo_crps_test": 1.201571706135839,
+ "ranking": {
+  "loc": {
+   "steps": 3000,
+   "terms": [
+    [
+     "index:s1",
+     0.5117588449984148
+    ],
+    [
+     "index:s2",
+     0.37477682657246597
+    ],
+    [
+     "pair:c14xc20",
+     0.027086088116087922
+    ],
+    [
+     "pair:c0xc17",
+     0.024413959266297025
+    ],
+    [
+     "pair:c20xc17",
+     0.012318683621414757
+    ],
+    [
+     "pair20:c0xc17",
+     0.006863427676871907
+    ],
+    [
+     "pair:c17xc7",
+     0.006733872537460623
+    ],
+    [
+     "pair:c20xc3",
+     0.006162000211381294
+    ],
+    [
+     "main:c20",
+     0.005664424638621529
+    ],
+    [
+     "pair20:c17xc7",
+     0.004571248573994297
+    ],
+    [
+     "pair20:c14xc3",
+     0.004500510789523496
+    ],
+    [
+     "main:c17",
+     0.004130094956846706
+    ],
+    [
+     "pair:c17xc6",
+     0.0035147499254256785
+    ],
+    [
+     "index:s1xs2",
+     0.0028827957191459933
+    ],
+    [
+     "pair:c14xc3",
+     0.001722473782088275
+    ],
+    [
+     "main:c6",
+     0.0013568839942461964
+    ],
+    [
+     "main:c0",
+     0.0010960398671943366
+    ],
+    [
+     "main:c14",
+     0.00043150914560738753
+    ],
+    [
+     "step:c17",
+     1.5565606911943276e-05
+    ]
+   ]
+  },
+  "scale": {
+   "steps": 3000,
+   "terms": [
+    [
+     "pair:c14xc20",
+     0.2685337100990748
+    ],
+    [
+     "pair:c20xc17",
+     0.14758252727478227
+    ],
+    [
+     "pair:c14xc7",
+     0.0786722638691336
+    ],
+    [
+     "pair:c0xc6",
+     0.06054443134888751
+    ],
+    [
+     "pair:c3xc6",
+     0.05596991360769085
+    ],
+    [
+     "index:s1xs2",
+     0.047832431727895905
+    ],
+    [
+     "pair:c14xc0",
+     0.04472441780118151
+    ],
+    [
+     "pair:c14xc17",
+     0.04061632873527668
+    ],
+    [
+     "pair:c0xc3",
+     0.023124756039528533
+    ],
+    [
+     "pair:c17xc3",
+     0.022487400717973234
+    ],
+    [
+     "main:c17",
+     0.0193766751296894
+    ],
+    [
+     "pair:c20xc6",
+     0.01710684301370394
+    ],
+    [
+     "main:c4",
+     0.015185125073925231
+    ],
+    [
+     "pair:c20xc18",
+     0.013488056684976813
+    ],
+    [
+     "pair20:c14xc17",
+     0.011792632251850092
+    ],
+    [
+     "pair20:c0xc6",
+     0.01140467741858622
+    ],
+    [
+     "pair:c7xc18",
+     0.011178427023289398
+    ],
+    [
+     "pair:c17xc18",
+     0.010972767755913545
+    ],
+    [
+     "pair:c14xc6",
+     0.010590607010761761
+    ],
+    [
+     "pair:c0xc17",
+     0.010270072028896708
+    ],
+    [
+     "pair:c20xc7",
+     0.009799439147598446
+    ],
+    [
+     "pair:c17xc7",
+     0.009239827451507227
+    ],
+    [
+     "pair20:c0xc3",
+     0.009022969823284195
+    ],
+    [
+     "step:c0",
+     0.008787099777254835
+    ],
+    [
+     "pair:c0xc18",
+     0.006758198484074405
+    ],
+    [
+     "pair:c0xc7",
+     0.004488013971996942
+    ],
+    [
+     "pair:c14xc3",
+     0.0043706156672587764
+    ],
+    [
+     "pair:c3xc7",
+     0.004302225294799204
+    ],
+    [
+     "pair:c17xc6",
+     0.003988869447419516
+    ],
+    [
+     "pair:c14xc18",
+     0.003650192037867408
+    ],
+    [
+     "pair:c20xc3",
+     0.003189982856519603
+    ],
+    [
+     "pair:c0xc20",
+     0.002286459723810757
+    ],
+    [
+     "pair:c3xc18",
+     0.0021514969431543096
+    ],
+    [
+     "main:c6",
+     0.0018845660569804415
+    ],
+    [
+     "main:c14",
+     0.0014592487226034309
+    ],
+    [
+     "step:c4",
+     0.0013517023457675268
+    ],
+    [
+     "main:c7",
+     0.0007003669050234911
+    ],
+    [
+     "main:c1",
+     0.0006149206022417806
+    ],
+    [
+     "step:c16",
+     0.00016478562236595646
+    ],
+    [
+     "step:c5",
+     0.00016277667609863682
+    ],
+    [
+     "step:c1",
+     0.0001143412551174361
+    ],
+    [
+     "main:c10",
+     5.7836574237593247e-05
+    ]
+   ]
+  }
+ },
+ "frontier": [
+  {
+   "loc_terms": 1,
+   "scale_terms": 0,
+   "crps_train": 5.126169090517045,
+   "crps_test": 5.129985525345648
+  },
+  {
+   "loc_terms": 1,
+   "scale_terms": 1,
+   "crps_train": 5.102169415165451,
+   "crps_test": 5.0976769004089695
+  },
+  {
+   "loc_terms": 1,
+   "scale_terms": 2,
+   "crps_train": 5.1195126751856455,
+   "crps_test": 5.118603798642514
+  },
+  {
+   "loc_terms": 1,
+   "scale_terms": 4,
+   "crps_train": 5.1041181726604865,
+   "crps_test": 5.086879402122033
+  },
+  {
+   "loc_terms": 2,
+   "scale_terms": 0,
+   "crps_train": 4.445994103510801,
+   "crps_test": 4.551914915678397
+  },
+  {
+   "loc_terms": 2,
+   "scale_terms": 1,
+   "crps_train": 4.419631701063236,
+   "crps_test": 4.513638886602728
+  },
+  {
+   "loc_terms": 2,
+   "scale_terms": 2,
+   "crps_train": 4.4406515975583964,
+   "crps_test": 4.544272662342457
+  },
+  {
+   "loc_terms": 2,
+   "scale_terms": 4,
+   "crps_train": 4.421899757593097,
+   "crps_test": 4.512910625221906
+  },
+  {
+   "loc_terms": 3,
+   "scale_terms": 0,
+   "crps_train": 4.056842076656975,
+   "crps_test": 4.3270151299048445
+  },
+  {
+   "loc_terms": 3,
+   "scale_terms": 1,
+   "crps_train": 4.053981373087212,
+   "crps_test": 4.290083197104963
+  },
+  {
+   "loc_terms": 3,
+   "scale_terms": 2,
+   "crps_train": 4.073294782752241,
+   "crps_test": 4.312473487631361
+  },
+  {
+   "loc_terms": 3,
+   "scale_terms": 4,
+   "crps_train": 4.0670671115804495,
+   "crps_test": 4.294813785441251
+  },
+  {
+   "loc_terms": 4,
+   "scale_terms": 0,
+   "crps_train": 3.491513335082537,
+   "crps_test": 3.7439137315449145
+  },
+  {
+   "loc_terms": 4,
+   "scale_terms": 1,
+   "crps_train": 3.472771820716559,
+   "crps_test": 3.7107891472454755
+  },
+  {
+   "loc_terms": 4,
+   "scale_terms": 2,
+   "crps_train": 3.4816950864590708,
+   "crps_test": 3.7214665127746263
+  },
+  {
+   "loc_terms": 4,
+   "scale_terms": 4,
+   "crps_train": 3.48481924454613,
+   "crps_test": 3.71383033016266
+  },
+  {
+   "loc_terms": 6,
+   "scale_terms": 0,
+   "crps_train": 3.2304540283795466,
+   "crps_test": 3.5329153833417863
+  },
+  {
+   "loc_terms": 6,
+   "scale_terms": 1,
+   "crps_train": 3.2211943256698388,
+   "crps_test": 3.5183599391051947
+  },
+  {
+   "loc_terms": 6,
+   "scale_terms": 2,
+   "crps_train": 3.2316183861775443,
+   "crps_test": 3.536752288873941
+  },
+  {
+   "loc_terms": 6,
+   "scale_terms": 4,
+   "crps_train": 3.2353133475127405,
+   "crps_test": 3.5281436093081657
+  },
+  {
+   "loc_terms": 8,
+   "scale_terms": 0,
+   "crps_train": 2.8068232138123888,
+   "crps_test": 3.092848152872575
+  },
+  {
+   "loc_terms": 8,
+   "scale_terms": 1,
+   "crps_train": 2.798263216459609,
+   "crps_test": 3.074553549123268
+  },
+  {
+   "loc_terms": 8,
+   "scale_terms": 2,
+   "crps_train": 2.8041984822671244,
+   "crps_test": 3.0875782668209095
+  },
+  {
+   "loc_terms": 8,
+   "scale_terms": 4,
+   "crps_train": 2.7993570502060576,
+   "crps_test": 3.0738962647423627
+  },
+  {
+   "loc_terms": 10,
+   "scale_terms": 0,
+   "crps_train": 2.7786271478577063,
+   "crps_test": 3.06348070236414
+  },
+  {
+   "loc_terms": 10,
+   "scale_terms": 1,
+   "crps_train": 2.768157586193237,
+   "crps_test": 3.0409732995605134
+  },
+  {
+   "loc_terms": 10,
+   "scale_terms": 2,
+   "crps_train": 2.774527264788965,
+   "crps_test": 3.054351101855391
+  },
+  {
+   "loc_terms": 10,
+   "scale_terms": 4,
+   "crps_train": 2.768246639055159,
+   "crps_test": 3.038478759185142
+  },
+  {
+   "loc_terms": 12,
+   "scale_terms": 0,
+   "crps_train": 2.6880719893395537,
+   "crps_test": 2.9539570670036825
+  },
+  {
+   "loc_terms": 12,
+   "scale_terms": 1,
+   "crps_train": 2.6717822075155864,
+   "crps_test": 2.9280862182082066
+  },
+  {
+   "loc_terms": 12,
+   "scale_terms": 2,
+   "crps_train": 2.6795825349524645,
+   "crps_test": 2.9435324218034875
+  },
+  {
+   "loc_terms": 12,
+   "scale_terms": 4,
+   "crps_train": 2.676538439577212,
+   "crps_test": 2.930172618154033
+  },
+  {
+   "loc_terms": 15,
+   "scale_terms": 0,
+   "crps_train": 2.5784184379411252,
+   "crps_test": 2.855732485921201
+  },
+  {
+   "loc_terms": 15,
+   "scale_terms": 1,
+   "crps_train": 2.565473553561802,
+   "crps_test": 2.8285185376014166
+  },
+  {
+   "loc_terms": 15,
+   "scale_terms": 2,
+   "crps_train": 2.568988202453785,
+   "crps_test": 2.8400816449261
+  },
+  {
+   "loc_terms": 15,
+   "scale_terms": 4,
+   "crps_train": 2.563395232906021,
+   "crps_test": 2.8231903885929963
+  }
+ ],
+ "kept": {
+  "loc_terms": 15,
+  "scale_terms": 0,
+  "crps_train": 2.5784184379411252,
+  "crps_test": 2.855732485921201
+ },
+ "model": {
+  "loc": [
+   "index:s1",
+   "index:s2",
+   "pair:c14xc20",
+   "pair:c0xc17",
+   "pair:c20xc17",
+   "pair20:c0xc17",
+   "pair:c17xc7",
+   "pair:c20xc3",
+   "main:c20",
+   "pair20:c17xc7",
+   "pair20:c14xc3",
+   "main:c17",
+   "pair:c17xc6",
+   "index:s1xs2",
+   "pair:c14xc3"
+  ],
+  "scale": []
+ },
+ "real": {
+  "formulas": {
+   "mu": "y ~ bols(one, intercept=FALSE) + bbs(s1, knot_placement='quantile', knots=20) + bbs(s2, knot_placement='quantile', knots=20) + bbs(c14, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c20, knots=10, knot_placement='quantile', center=TRUE) + bbs(c0, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c17, knots=10, knot_placement='quantile', center=TRUE) + bbs(c20, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c17, knots=10, knot_placement='quantile', center=TRUE) + bbs(c0, knots=20, knot_placement='quantile', center=TRUE) %X% bbs(c17, knots=20, knot_placement='quantile', center=TRUE) + bbs(c17, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c7, knots=10, knot_placement='quantile', center=TRUE) + bbs(c20, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c3, knots=10, knot_placement='quantile', center=TRUE) + bols(c20) + bbs(c20, center=TRUE, df=1) + bbs(c17, knots=20, knot_placement='quantile', center=TRUE) %X% bbs(c7, knots=20, knot_placement='quantile', center=TRUE) + bbs(c14, knots=20, knot_placement='quantile', center=TRUE) %X% bbs(c3, knots=20, knot_placement='quantile', center=TRUE) + bols(c17) + bbs(c17, center=TRUE, df=1) + bbs(c17, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c6, knots=10, knot_placement='quantile', center=TRUE) + bbs(s1, knots=12, knot_placement='quantile', center=TRUE) %X% bbs(s2, knots=12, knot_placement='quantile', center=TRUE) + bbs(c14, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c3, knots=10, knot_placement='quantile', center=TRUE)",
+   "sigma": "y ~ bols(one, intercept=FALSE)"
+  },
+  "boosted_steps": 177,
+  "boosted_crps_test": 2.791131003542211
+ },
+ "seconds": 1272
+}
