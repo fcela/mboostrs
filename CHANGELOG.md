@@ -167,6 +167,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`Fit.predict` returns response-scale predictions for every family.** For a
+  single-parameter model it passed no `type`, so the model predicted on its link
+  scale: a fit that chose `GammaReg` returned the log of the mean, and a binomial
+  fit returned log-odds. It now defaults to `type="response"` (and to
+  `type="mean"` for distributional fits, as before); `type="link"` still gives
+  the linear predictor.
+
 - `mb.gamlss_refit` stops in bounded time when the penalized likelihood has no
   regular maximum. With several smooths over the same variables (centred
   tensors and `bbs(x, by=factor)` terms), the mean can interpolate a few rows
