@@ -20,7 +20,8 @@ use crate::control::{BoostControl, ResponseScale, StepRule};
 use crate::engine::observe_candidate;
 use crate::families::{golden_grid_min, minimize_brent, R_OPTIMIZE_TOL};
 use crate::grid_search::{search_grid, FoldRisks, GridSearch, GridStep};
-use crate::learners::PreparedLearner;
+use crate::learners::{PreparedLearner, WeightState};
+use crate::oof_selection::SelectionFolds;
 use crate::path::BoostingPath;
 use crate::report::{EngineRoute, FitReport, InstrumentationLevel, PathRow};
 use crate::MboostrsError;
@@ -847,6 +848,73 @@ impl LssPath {
     }
 }
 
+/// Each parameter's learners' weight-dependent state on every fold
+/// complement, `states[param][learner][fold]`.
+type LssFoldStates = Vec<Vec<Vec<WeightState>>>;
+
+/// Build [`LssFoldStates`] for these learner sets.
+fn lss_fold_states(
+    folds: &SelectionFolds,
+    learners_per_param: &mut [Vec<PreparedLearner>],
+) -> LssFoldStates {
+    learners_per_param
+        .iter_mut()
+        .map(|learners| {
+            let parallel = learners.len() >= crate::oof_selection::PARALLEL_MIN_LEARNERS;
+            folds.states(learners, parallel)
+        })
+        .collect()
+}
+
+/// One parameter's base-learner choice under an out-of-fold selection rule.
+///
+/// Scores every learner of the parameter on the step's folds, then fits the
+/// winner on all rows: its coefficients go to `best_beta` and its fitted
+/// update to `best_pred`, exactly as the in-sample scan leaves them. When
+/// `oof_pred` is given, the winner's out-of-fold prediction on the scored
+/// folds' rows is written into it. Returns the winner's index, its
+/// out-of-fold error and whether it tied with another learner.
+#[allow(clippy::too_many_arguments)]
+fn lss_oof_candidate(
+    folds: &SelectionFolds,
+    step_folds: &[usize],
+    learners: &mut [PreparedLearner],
+    states: &mut [Vec<WeightState>],
+    u: &[f64],
+    ws: &[f64],
+    weights: ArrayView1<f64>,
+    best_beta: &mut Vec<f64>,
+    best_pred: &mut [f64],
+    oof_pred: Option<&mut [f64]>,
+) -> Result<(usize, f64, bool), MboostrsError> {
+    let u_view = ArrayView1::from(u);
+    let parallel = learners.len() >= crate::oof_selection::PARALLEL_MIN_LEARNERS;
+    let (idx, loss, multiplicity) =
+        folds.select(learners, states, step_folds, u_view, ws, None, parallel);
+    if !loss.is_finite() {
+        return Err(MboostrsError::Solver(
+            "no candidate learner has a finite out-of-fold error; the \
+             gradient or a fold complement's fit is not finite"
+                .to_string(),
+        ));
+    }
+    if let Some(out) = oof_pred {
+        folds.score(
+            &mut learners[idx],
+            &mut states[idx],
+            step_folds,
+            u_view,
+            ws,
+            Some(out),
+        );
+    }
+    let (beta, pred, _sse) = learners[idx].fit_step_ref(u_view, weights);
+    best_beta.clear();
+    best_beta.extend_from_slice(beta);
+    best_pred.copy_from_slice(pred);
+    Ok((idx, loss, multiplicity > 1))
+}
+
 /// Cyclic component-wise gradient boosting for a GAMLSS family.
 ///
 /// `learners_per_param[k]` is the base-learner set for parameter `k`. Each
@@ -1261,6 +1329,14 @@ fn try_fit_lss_raw(
     let mut selection_order: Vec<usize> = Vec::new();
     let mut tie_selection_counts = vec![0usize; k];
     let mut best_cycle_risk = initial_risk;
+    // Out-of-fold selection: the partition and each learner's factorization
+    // on every fold complement, computed once.
+    let oof_folds = SelectionFolds::new(control, ws, 1)?;
+    let mut oof_states = oof_folds
+        .as_ref()
+        .map(|folds| lss_fold_states(folds, learners_per_param));
+    let mut selection_fold: Vec<Vec<Option<usize>>> = (0..k).map(|_| Vec::new()).collect();
+    let mut selection_criterion: Vec<Vec<f64>> = (0..k).map(|_| Vec::new()).collect();
     // The joint risk after each parameter's own update, as gamboostLSS's
     // risk(merge = FALSE) reports it; the last parameter's entry in a cycle
     // is the cycle's risk.
@@ -1300,29 +1376,61 @@ fn try_fit_lss_raw(
             let mut sse_is_nan = false;
             let mut beta_len = 0usize;
             let mut best_multiplicity = 0usize;
-            for (li, learner) in learners_per_param[p].iter_mut().enumerate() {
-                let (beta, sse) = learner.fit_step_select(u_view, weights, wu2);
-                if li == 0 {
-                    beta_len = beta.len();
-                }
-                if sse.is_nan() {
-                    sse_is_nan = true;
-                    break;
-                }
-                if observe_candidate(
-                    li,
-                    sse,
-                    &mut best_idx,
-                    &mut best_sse,
-                    &mut best_multiplicity,
-                ) {
-                    found = true;
-                    best_beta.clear();
-                    best_beta.extend_from_slice(beta);
+            let oof = match (oof_folds.as_ref(), oof_states.as_mut()) {
+                (Some(folds), Some(states)) => Some((folds, states)),
+                _ => None,
+            };
+            let oof_chosen = oof.is_some();
+            if let Some((folds, states)) = oof {
+                // Draw index `m * k + p`: the same draw the resumable
+                // cyclic path takes for this parameter update.
+                let step = folds.step((m * k + p) as u64);
+                let (idx, loss, tied) = lss_oof_candidate(
+                    folds,
+                    step.folds,
+                    &mut learners_per_param[p],
+                    &mut states[p],
+                    &u,
+                    ws,
+                    weights,
+                    &mut best_beta,
+                    &mut best_pred,
+                    None,
+                )?;
+                best_idx = idx;
+                found = true;
+                best_multiplicity = 1 + usize::from(tied);
+                selection_fold[p].push(step.fold);
+                selection_criterion[p].push(loss);
+            }
+            if !oof_chosen {
+                for (li, learner) in learners_per_param[p].iter_mut().enumerate() {
+                    let (beta, sse) = learner.fit_step_select(u_view, weights, wu2);
+                    if li == 0 {
+                        beta_len = beta.len();
+                    }
+                    if sse.is_nan() {
+                        sse_is_nan = true;
+                        break;
+                    }
+                    if observe_candidate(
+                        li,
+                        sse,
+                        &mut best_idx,
+                        &mut best_sse,
+                        &mut best_multiplicity,
+                    ) {
+                        found = true;
+                        best_beta.clear();
+                        best_beta.extend_from_slice(beta);
+                    }
                 }
             }
 
-            if sse_is_nan {
+            if oof_chosen {
+                // `best_beta` and `best_pred` already hold the winner's fit
+                // on all rows.
+            } else if sse_is_nan {
                 // Fallback: use explicit fit_step_ref (computes pred + SSE
                 // directly), mirroring the single-param engine's all-block
                 // fallback for singular Grams.
@@ -1454,6 +1562,8 @@ fn try_fit_lss_raw(
             // changes the later updates of the others, so there is no single
             // residual a continuation could pick up from.
             residual: Array1::zeros(0),
+            selection_fold: std::mem::take(&mut selection_fold[p]),
+            selection_criterion: std::mem::take(&mut selection_criterion[p]),
         });
     }
 
@@ -1642,6 +1752,11 @@ pub(crate) struct LssDiagonalPath {
     best_beta: Vec<f64>,
     /// Scratch: the line search's saved predictor.
     ls_saved: Vec<f64>,
+    /// Out-of-fold selection's partition, `None` under the in-sample rule.
+    oof_folds: Option<SelectionFolds>,
+    /// Each learner's state on every fold complement, built on the first
+    /// cycle (the learners are not passed to `start`).
+    oof_states: Option<LssFoldStates>,
 }
 
 impl LssDiagonalPath {
@@ -1685,6 +1800,8 @@ impl LssDiagonalPath {
             } else {
                 Vec::new()
             },
+            oof_folds: SelectionFolds::new(control, ws, 1)?,
+            oof_states: None,
         })
     }
 
@@ -1703,7 +1820,7 @@ impl LssDiagonalPath {
         mut after_cycle: F,
     ) -> Result<(), MboostrsError> {
         while self.cycles < to {
-            self.cycle(learners_per_param, ys, ws, weights, family, stabilization);
+            self.cycle(learners_per_param, ys, ws, weights, family, stabilization)?;
             self.cycles += 1;
             after_cycle(self.cycles, &self.etas);
         }
@@ -1721,11 +1838,15 @@ impl LssDiagonalPath {
         weights: ArrayView1<f64>,
         family: &dyn LssFamily,
         stabilization: Stabilization,
-    ) {
+    ) -> Result<(), MboostrsError> {
         let n = ws.len();
         let k = self.etas.len();
+        if let (Some(folds), None) = (self.oof_folds.as_ref(), self.oof_states.as_ref()) {
+            self.oof_states = Some(lss_fold_states(folds, learners_per_param));
+        }
         let Self {
             etas,
+            cycles,
             nus,
             lss_line_search,
             ls_max_iter,
@@ -1733,7 +1854,8 @@ impl LssDiagonalPath {
             best_pred,
             best_beta,
             ls_saved,
-            ..
+            oof_folds,
+            oof_states,
         } = self;
         for p in 0..k {
             family.ngradient(p, ys, etas.as_slice(), ws, u.as_mut_slice());
@@ -1749,25 +1871,47 @@ impl LssDiagonalPath {
             let mut found = false;
             let mut sse_is_nan = false;
             let mut beta_len = 0usize;
-            for (li, learner) in learners_per_param[p].iter_mut().enumerate() {
-                let (beta, sse) = learner.fit_step_select(u_view, weights, wu2);
-                if li == 0 {
-                    beta_len = beta.len();
-                }
-                if sse.is_nan() {
-                    sse_is_nan = true;
-                    break;
-                }
-                if sse < best_sse {
-                    best_sse = sse;
-                    best_idx = li;
-                    found = true;
-                    best_beta.clear();
-                    best_beta.extend_from_slice(beta);
+            let oof_chosen = oof_folds.is_some();
+            if let (Some(folds), Some(states)) = (oof_folds.as_ref(), oof_states.as_mut()) {
+                let step = folds.step((*cycles * k + p) as u64);
+                lss_oof_candidate(
+                    folds,
+                    step.folds,
+                    &mut learners_per_param[p],
+                    &mut states[p],
+                    u.as_slice(),
+                    ws,
+                    weights,
+                    best_beta,
+                    best_pred.as_mut_slice(),
+                    None,
+                )?;
+                found = true;
+            }
+            if !oof_chosen {
+                for (li, learner) in learners_per_param[p].iter_mut().enumerate() {
+                    let (beta, sse) = learner.fit_step_select(u_view, weights, wu2);
+                    if li == 0 {
+                        beta_len = beta.len();
+                    }
+                    if sse.is_nan() {
+                        sse_is_nan = true;
+                        break;
+                    }
+                    if sse < best_sse {
+                        best_sse = sse;
+                        best_idx = li;
+                        found = true;
+                        best_beta.clear();
+                        best_beta.extend_from_slice(beta);
+                    }
                 }
             }
 
-            if sse_is_nan {
+            if oof_chosen {
+                // `best_beta` and `best_pred` already hold the winner's fit
+                // on all rows.
+            } else if sse_is_nan {
                 best_beta.clear();
                 best_sse = f64::INFINITY;
                 best_idx = 0;
@@ -1819,6 +1963,7 @@ impl LssDiagonalPath {
                 ep[i] += nus[p] * rho * best_pred[i];
             }
         }
+        Ok(())
     }
 }
 
@@ -2352,6 +2497,18 @@ pub(crate) struct LssNoncyclicPath {
     pub(crate) cand_beta: Vec<Vec<f64>>,
     pub(crate) cand_idx: Vec<usize>,
     pub(crate) cand_tied: Vec<bool>,
+    /// Out-of-fold selection's partition, `None` under the in-sample rule.
+    oof_folds: Option<SelectionFolds>,
+    /// Each learner's state on every fold complement, built on the first
+    /// step (the learners are not passed to `start`).
+    oof_states: Option<LssFoldStates>,
+    /// Each parameter's winning learner's out-of-fold prediction of its
+    /// gradient, on the rows of the step's folds.
+    oof_pred: Vec<Vec<f64>>,
+    /// Scratch: the fit's weights on the step's folds, zero elsewhere.
+    oof_weights: Vec<f64>,
+    /// Scratch: a parameter's predictor with an out-of-fold update applied.
+    oof_eta: Array1<f64>,
 }
 
 /// What one non-cyclic step did.
@@ -2362,6 +2519,9 @@ pub(crate) struct NoncyclicStep {
     pub(crate) multiple_best: bool,
     /// The joint risk after the step.
     pub(crate) risk: f64,
+    /// Under an out-of-fold rule, the fold the step scored on (`None` under
+    /// `Cv`) and the out-of-fold joint risk of the chosen update.
+    pub(crate) oof: Option<(Option<usize>, f64)>,
 }
 
 impl LssNoncyclicPath {
@@ -2412,6 +2572,11 @@ impl LssNoncyclicPath {
                 cand_beta: (0..k).map(|_| Vec::new()).collect(),
                 cand_idx: vec![0; k],
                 cand_tied: vec![false; k],
+                oof_folds: SelectionFolds::new(control, ws, 1)?,
+                oof_states: None,
+                oof_pred: Vec::new(),
+                oof_weights: Vec::new(),
+                oof_eta: Array1::<f64>::zeros(0),
             },
             offs,
             initial_risk,
@@ -2428,6 +2593,14 @@ impl LssNoncyclicPath {
         weights: ArrayView1<f64>,
         family: &dyn LssFamily,
     ) -> Result<NoncyclicStep, MboostrsError> {
+        let n = ws.len();
+        let k = family.n_params();
+        if let (Some(folds), None) = (self.oof_folds.as_ref(), self.oof_states.as_ref()) {
+            self.oof_states = Some(lss_fold_states(folds, learners_per_param));
+            self.oof_pred = (0..k).map(|_| vec![0.0; n]).collect();
+            self.oof_weights = vec![0.0; n];
+            self.oof_eta = Array1::<f64>::zeros(n);
+        }
         let LssNoncyclicPath {
             etas,
             nus,
@@ -2441,10 +2614,19 @@ impl LssNoncyclicPath {
             cand_beta,
             cand_idx,
             cand_tied,
+            oof_folds,
+            oof_states,
+            oof_pred,
+            oof_weights,
+            oof_eta,
         } = self;
-        let n = ws.len();
-        let k = family.n_params();
         let m = *steps;
+        // Under an out-of-fold rule every parameter's candidate is scored on
+        // the same fold(s) this step, so their risks compare like for like.
+        let step_folds = oof_folds.as_ref().map(|folds| folds.step(m as u64));
+        if let (Some(folds), Some(step)) = (oof_folds.as_ref(), step_folds) {
+            folds.held_out_weights(step.folds, oof_weights);
+        }
         // 1. Best base-learner update for each parameter. gamboostLSS
         // evaluates a parameter's candidate with the gradient its own model
         // last computed, which predates the previous step's update unless
@@ -2465,22 +2647,64 @@ impl LssNoncyclicPath {
             // selection, so one `nu` does not take a large step on one and a
             // negligible one on another. A no-op under the default.
             stabilize_ngradient(u, ws, *stabilization);
-            cand_tied[p] = noncyclic_candidate(
-                &mut learners_per_param[p],
-                u,
-                ws,
-                weights,
-                n,
-                &mut cand_idx[p],
-                &mut cand_beta[p],
-                &mut cand_pred[p],
-            );
+            if let (Some(folds), Some(states), Some(step)) =
+                (oof_folds.as_ref(), oof_states.as_mut(), step_folds)
+            {
+                let (idx, _loss, tied) = lss_oof_candidate(
+                    folds,
+                    step.folds,
+                    &mut learners_per_param[p],
+                    &mut states[p],
+                    u,
+                    ws,
+                    weights,
+                    &mut cand_beta[p],
+                    &mut cand_pred[p],
+                    Some(&mut oof_pred[p]),
+                )?;
+                cand_idx[p] = idx;
+                cand_tied[p] = tied;
+            } else {
+                cand_tied[p] = noncyclic_candidate(
+                    &mut learners_per_param[p],
+                    u,
+                    ws,
+                    weights,
+                    n,
+                    &mut cand_idx[p],
+                    &mut cand_beta[p],
+                    &mut cand_pred[p],
+                );
+            }
         }
         // 2. Pick the parameter whose update most reduces the joint risk.
         let mut best_p = 0usize;
         let mut best_risk = f64::INFINITY;
         let mut best_param_multiplicity = 0usize;
         for p in 0..k {
+            if let (Some(folds), Some(step)) = (oof_folds.as_ref(), step_folds) {
+                // Out of fold: the joint risk on the step's held-out rows
+                // after adding each parameter's out-of-fold update there.
+                oof_eta.assign(&etas[p]);
+                for &fold in step.folds {
+                    for &i in folds.rows(fold) {
+                        oof_eta[i] += nus[p] * oof_pred[p][i];
+                    }
+                }
+                std::mem::swap(&mut etas[p], oof_eta);
+                let r = family.risk(ys, etas, oof_weights);
+                std::mem::swap(&mut etas[p], oof_eta);
+                if r.is_finite() {
+                    observe_candidate(
+                        p,
+                        r,
+                        &mut best_p,
+                        &mut best_risk,
+                        &mut best_param_multiplicity,
+                    );
+                }
+                continue;
+            }
             {
                 let ep = etas[p].as_slice_mut().expect("eta contiguous");
                 for i in 0..n {
@@ -2515,16 +2739,35 @@ impl LssNoncyclicPath {
         if matches!(*last_best, Some(lb) if lb != best_p) {
             family.ngradient(best_p, ys, etas, ws, u);
             stabilize_ngradient(u, ws, *stabilization);
-            cand_tied[best_p] = noncyclic_candidate(
-                &mut learners_per_param[best_p],
-                u,
-                ws,
-                weights,
-                n,
-                &mut cand_idx[best_p],
-                &mut cand_beta[best_p],
-                &mut cand_pred[best_p],
-            );
+            if let (Some(folds), Some(states), Some(step)) =
+                (oof_folds.as_ref(), oof_states.as_mut(), step_folds)
+            {
+                let (idx, _loss, tied) = lss_oof_candidate(
+                    folds,
+                    step.folds,
+                    &mut learners_per_param[best_p],
+                    &mut states[best_p],
+                    u,
+                    ws,
+                    weights,
+                    &mut cand_beta[best_p],
+                    &mut cand_pred[best_p],
+                    None,
+                )?;
+                cand_idx[best_p] = idx;
+                cand_tied[best_p] = tied;
+            } else {
+                cand_tied[best_p] = noncyclic_candidate(
+                    &mut learners_per_param[best_p],
+                    u,
+                    ws,
+                    weights,
+                    n,
+                    &mut cand_idx[best_p],
+                    &mut cand_beta[best_p],
+                    &mut cand_pred[best_p],
+                );
+            }
         }
         prev_eta.assign(&etas[best_p]);
         *last_best = Some(best_p);
@@ -2541,6 +2784,7 @@ impl LssNoncyclicPath {
             param: best_p,
             multiple_best: best_param_multiplicity > 1,
             risk: step_risk,
+            oof: step_folds.map(|step| (step.fold, best_risk)),
         })
     }
 }
@@ -2588,6 +2832,8 @@ fn try_fit_lss_noncyclic_capped_raw(
 
     let mut selection_order: Vec<usize> = Vec::with_capacity(mstop);
     let mut tie_selection_counts = vec![0usize; k];
+    let mut selection_fold: Vec<Vec<Option<usize>>> = (0..k).map(|_| Vec::new()).collect();
+    let mut selection_criterion: Vec<Vec<f64>> = (0..k).map(|_| Vec::new()).collect();
     // Distinct `(parameter, learner)` components seen so far, tracked only when
     // a caller asked to stop at a count of them.
     let mut distinct_seen: Vec<Vec<bool>> = if stop_after_distinct.is_some() {
@@ -2609,6 +2855,10 @@ fn try_fit_lss_noncyclic_capped_raw(
         selected[best_p].push(path.cand_idx[best_p]);
         coefs[best_p].push(path.cand_beta[best_p].clone());
         risk_path.push(step.risk);
+        if let Some((fold, criterion)) = step.oof {
+            selection_fold[best_p].push(fold);
+            selection_criterion[best_p].push(criterion);
+        }
         if let Some(limit) = stop_after_distinct {
             let seen = &mut distinct_seen[best_p][path.cand_idx[best_p]];
             if !*seen {
@@ -2679,6 +2929,8 @@ fn try_fit_lss_noncyclic_capped_raw(
             // changes the later updates of the others, so there is no single
             // residual a continuation could pick up from.
             residual: Array1::zeros(0),
+            selection_fold: std::mem::take(&mut selection_fold[p]),
+            selection_criterion: std::mem::take(&mut selection_criterion[p]),
         });
     }
     Ok(LssPath {

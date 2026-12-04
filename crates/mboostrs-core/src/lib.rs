@@ -50,6 +50,7 @@ pub mod linalg;
 pub mod lss;
 pub mod lss_distribution;
 pub mod lss_quantile;
+pub(crate) mod oof_selection;
 pub mod path;
 pub mod preexplore;
 pub mod radial;
@@ -70,7 +71,7 @@ pub mod transform;
 
 pub use artifact::{Artifact, ArtifactError, FamilySpec, NewData, Scale};
 pub use build_info::{build_info, BuildInfo, NATIVE_ABI_VERSION};
-pub use control::{BoostControl, RiskKind, StepRule};
+pub use control::{BoostControl, RiskKind, SelectionRule, StepRule};
 // The deprecated panicking wrappers stay re-exported until their 0.2.0 removal
 // (P0.8 deprecation schedule); new code should use the try_* forms.
 #[allow(deprecated)]

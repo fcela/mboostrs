@@ -59,6 +59,21 @@ pub struct BoostingPath {
     /// Empty when the fit did not retain it (the Gaussian Gram route, and
     /// selection-only fits).
     pub residual: Array1<f64>,
+    /// Under an out-of-fold selection rule
+    /// ([`crate::control::SelectionRule`]), the fold each step scored its
+    /// candidates on, aligned with `selected`: `Some(k)` for the fold drawn
+    /// under `Oob`, `None` under `Cv`, which scores every fold. Empty under
+    /// the in-sample rule.
+    pub selection_fold: Vec<Option<usize>>,
+    /// Under an out-of-fold selection rule, the out-of-fold criterion of the
+    /// learner each step selected, aligned with `selected`. For the
+    /// single-parameter engine and cyclic distributional fits it is the
+    /// weighted squared error of the candidate's out-of-fold prediction of
+    /// the negative gradient, summed over the scored folds; for non-cyclic
+    /// distributional fits it is the out-of-fold risk (negative
+    /// log-likelihood) the update reaches on those folds. Empty under the
+    /// in-sample rule.
+    pub selection_criterion: Vec<f64>,
 }
 
 impl BoostingPath {

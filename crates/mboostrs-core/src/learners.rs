@@ -6056,6 +6056,65 @@ pub enum PreparedLearner {
     },
 }
 
+/// The part of a [`PreparedLearner`] that depends on the observation
+/// weights: what [`PreparedLearner::reweight`] recomputes. The design,
+/// penalty and scratch buffers are shared by every weighting and are not
+/// part of it.
+///
+/// The out-of-fold selection rules keep one of these per learner and fold
+/// (see [`PreparedLearner::weight_state_for`]), so fitting a candidate on a
+/// fold complement is a swap and a cached solve.
+#[derive(Clone)]
+pub(crate) enum WeightState {
+    ScalarBols {
+        weighted_design_t: Array1<f64>,
+        scalar_denom: f64,
+        weights: Array1<f64>,
+    },
+    BinnedScalarBols {
+        bin_values: Arc<[f64]>,
+        centering: f64,
+        sumw: f64,
+        scalar_denom: f64,
+    },
+    DiagBrandom {
+        group_weights: Vec<f64>,
+        inv_denom: Vec<f64>,
+        weights: Array1<f64>,
+    },
+    BinnedBlockBols {
+        solver: GramSolver,
+    },
+    BlockBols {
+        solver: GramSolver,
+        weights: Array1<f64>,
+        weighted_gram: Option<crate::linalg::CsrMatrix>,
+    },
+    BspatialStreamed {
+        solver: GramSolver,
+        weights: Array1<f64>,
+    },
+    BmonoBbs {
+        wdt_faer: Mat<f64>,
+        penalised_gram: Array2<f64>,
+        solver_a: GramSolver,
+    },
+    Btree {
+        weights: Array1<f64>,
+    },
+    Bhinge {
+        weights: Array1<f64>,
+    },
+    KroneckerBols {
+        wx1t_faer: Mat<f64>,
+        solver: GramSolver,
+    },
+    FactoredBlockBols {
+        solvers: Vec<GramSolver>,
+        weights: Array1<f64>,
+    },
+}
+
 /// Factor decomposition of a learner's hat matrix: H_j = X·M·(XᵀW).
 ///
 /// X is n×p_j, M = (XᵀWX + λK)⁻¹ (p_j×p_j, stored row-major in `hat_inv`), tr_h = tr(H_j).
@@ -8317,6 +8376,262 @@ impl PreparedLearner {
                 solvers.extend(grams.iter().map(GramSolver::new));
             }
         }
+    }
+
+    /// The weight-dependent state of this learner, with the same layout as
+    /// [`PreparedLearner::reweight`] writes it: the factorization of
+    /// `XᵀWX + λK` (or its scalar or per-level equivalent) and the stored
+    /// weights. A copy, so the learner is unchanged.
+    fn clone_weight_state(&self) -> WeightState {
+        match self {
+            PreparedLearner::ScalarBols {
+                weighted_design_t,
+                scalar_denom,
+                weights,
+                ..
+            } => WeightState::ScalarBols {
+                weighted_design_t: weighted_design_t.clone(),
+                scalar_denom: *scalar_denom,
+                weights: weights.clone(),
+            },
+            PreparedLearner::BinnedScalarBols {
+                bin_values,
+                centering,
+                sumw,
+                scalar_denom,
+                ..
+            } => WeightState::BinnedScalarBols {
+                bin_values: Arc::clone(bin_values),
+                centering: *centering,
+                sumw: *sumw,
+                scalar_denom: *scalar_denom,
+            },
+            PreparedLearner::DiagBrandom {
+                group_weights,
+                inv_denom,
+                weights,
+                ..
+            } => WeightState::DiagBrandom {
+                group_weights: group_weights.clone(),
+                inv_denom: inv_denom.clone(),
+                weights: weights.clone(),
+            },
+            PreparedLearner::BinnedBlockBols { solver, .. } => WeightState::BinnedBlockBols {
+                solver: solver.clone(),
+            },
+            PreparedLearner::BlockBols {
+                solver,
+                weights,
+                weighted_gram,
+                ..
+            } => WeightState::BlockBols {
+                solver: solver.clone(),
+                weights: weights.clone(),
+                weighted_gram: weighted_gram.clone(),
+            },
+            PreparedLearner::BspatialStreamed {
+                solver, weights, ..
+            } => WeightState::BspatialStreamed {
+                solver: solver.clone(),
+                weights: weights.clone(),
+            },
+            PreparedLearner::BmonoBbs {
+                wdt_faer,
+                penalised_gram,
+                solver_a,
+                ..
+            } => WeightState::BmonoBbs {
+                wdt_faer: wdt_faer.clone(),
+                penalised_gram: penalised_gram.clone(),
+                solver_a: solver_a.clone(),
+            },
+            PreparedLearner::Btree { weights, .. } => WeightState::Btree {
+                weights: weights.clone(),
+            },
+            PreparedLearner::Bhinge { weights, .. } => WeightState::Bhinge {
+                weights: weights.clone(),
+            },
+            PreparedLearner::KroneckerBols {
+                wx1t_faer, solver, ..
+            } => WeightState::KroneckerBols {
+                wx1t_faer: wx1t_faer.clone(),
+                solver: solver.clone(),
+            },
+            PreparedLearner::FactoredBlockBols {
+                solvers, weights, ..
+            } => WeightState::FactoredBlockBols {
+                solvers: solvers.clone(),
+                weights: weights.clone(),
+            },
+        }
+    }
+
+    /// Exchange this learner's weight-dependent state with `state`.
+    ///
+    /// Moves handles only (no copies), so swapping a fold's state in, fitting,
+    /// and swapping it back costs nothing beyond the fit. Panics if `state`
+    /// was taken from a learner of another kind: a programming error, since
+    /// every state comes from [`PreparedLearner::weight_state_for`] on the
+    /// same learner.
+    pub(crate) fn swap_weight_state(&mut self, state: &mut WeightState) {
+        use std::mem::swap;
+        match (self, state) {
+            (
+                PreparedLearner::ScalarBols {
+                    weighted_design_t,
+                    scalar_denom,
+                    weights,
+                    ..
+                },
+                WeightState::ScalarBols {
+                    weighted_design_t: s_wxt,
+                    scalar_denom: s_denom,
+                    weights: s_w,
+                },
+            ) => {
+                swap(weighted_design_t, s_wxt);
+                swap(scalar_denom, s_denom);
+                swap(weights, s_w);
+            }
+            (
+                PreparedLearner::BinnedScalarBols {
+                    bin_values,
+                    centering,
+                    sumw,
+                    scalar_denom,
+                    ..
+                },
+                WeightState::BinnedScalarBols {
+                    bin_values: s_values,
+                    centering: s_centering,
+                    sumw: s_sumw,
+                    scalar_denom: s_denom,
+                },
+            ) => {
+                swap(bin_values, s_values);
+                swap(centering, s_centering);
+                swap(sumw, s_sumw);
+                swap(scalar_denom, s_denom);
+            }
+            (
+                PreparedLearner::DiagBrandom {
+                    group_weights,
+                    inv_denom,
+                    weights,
+                    ..
+                },
+                WeightState::DiagBrandom {
+                    group_weights: s_gw,
+                    inv_denom: s_inv,
+                    weights: s_w,
+                },
+            ) => {
+                swap(group_weights, s_gw);
+                swap(inv_denom, s_inv);
+                swap(weights, s_w);
+            }
+            (
+                PreparedLearner::BinnedBlockBols { solver, .. },
+                WeightState::BinnedBlockBols { solver: s_solver },
+            ) => swap(solver, s_solver),
+            (
+                PreparedLearner::BlockBols {
+                    solver,
+                    weights,
+                    weighted_gram,
+                    ..
+                },
+                WeightState::BlockBols {
+                    solver: s_solver,
+                    weights: s_w,
+                    weighted_gram: s_gram,
+                },
+            ) => {
+                swap(solver, s_solver);
+                swap(weights, s_w);
+                swap(weighted_gram, s_gram);
+            }
+            (
+                PreparedLearner::BspatialStreamed {
+                    solver, weights, ..
+                },
+                WeightState::BspatialStreamed {
+                    solver: s_solver,
+                    weights: s_w,
+                },
+            ) => {
+                swap(solver, s_solver);
+                swap(weights, s_w);
+            }
+            (
+                PreparedLearner::BmonoBbs {
+                    wdt_faer,
+                    penalised_gram,
+                    solver_a,
+                    ..
+                },
+                WeightState::BmonoBbs {
+                    wdt_faer: s_wdt,
+                    penalised_gram: s_gram,
+                    solver_a: s_solver,
+                },
+            ) => {
+                swap(wdt_faer, s_wdt);
+                swap(penalised_gram, s_gram);
+                swap(solver_a, s_solver);
+            }
+            (PreparedLearner::Btree { weights, .. }, WeightState::Btree { weights: s_w }) => {
+                swap(weights, s_w)
+            }
+            (PreparedLearner::Bhinge { weights, .. }, WeightState::Bhinge { weights: s_w }) => {
+                swap(weights, s_w)
+            }
+            (
+                PreparedLearner::KroneckerBols {
+                    wx1t_faer, solver, ..
+                },
+                WeightState::KroneckerBols {
+                    wx1t_faer: s_wx,
+                    solver: s_solver,
+                },
+            ) => {
+                swap(wx1t_faer, s_wx);
+                swap(solver, s_solver);
+            }
+            (
+                PreparedLearner::FactoredBlockBols {
+                    solvers, weights, ..
+                },
+                WeightState::FactoredBlockBols {
+                    solvers: s_solvers,
+                    weights: s_w,
+                },
+            ) => {
+                swap(solvers, s_solvers);
+                swap(weights, s_w);
+            }
+            (learner, _) => panic!(
+                "weight state of another learner kind swapped into '{}'",
+                learner.name()
+            ),
+        }
+    }
+
+    /// The weight-dependent state this learner would hold after
+    /// `reweight(weights)`, computed without disturbing its current state.
+    ///
+    /// Used by the out-of-fold selection rules: `weights` is the fit's
+    /// weights with one fold's rows set to zero, so the returned state holds
+    /// the factorization of the fold complement's `XᵀWX + λK`. Swapping it in
+    /// with [`PreparedLearner::swap_weight_state`] turns
+    /// [`PreparedLearner::fit_step_ref`] into a fit on the complement rows,
+    /// with no refactorization at fit time. The cost is one `reweight`, the
+    /// same work as preparing the learner's own factorization.
+    pub(crate) fn weight_state_for(&mut self, weights: ArrayView1<f64>) -> WeightState {
+        let mut state = self.clone_weight_state();
+        self.reweight(weights);
+        self.swap_weight_state(&mut state);
+        state
     }
 
     /// Hat matrix of this learner at the current weights, `H = X(XᵀWX+λK)⁻¹XᵀW`,
