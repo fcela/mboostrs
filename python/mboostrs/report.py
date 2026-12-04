@@ -187,6 +187,15 @@ class ExecutionReport:
     ``factorization_ns`` split learner preparation, while ``binding_ns``
     measures the remaining frontend conversion; these intervals are exclusive.
     Route-specific phases that do not run are ``None``.
+
+    Under an out-of-fold selection rule (``boost_control(selection="oob")``
+    or ``"cv"``), ``selection_fold`` holds the fold each iteration scored its
+    candidate learners on (``None`` under ``"cv"``, which scores every fold)
+    and ``selection_criterion`` the selected learner's out-of-fold
+    criterion: the weighted squared error of its held-out prediction of the
+    negative gradient, or, for a non-cyclic distributional fit, the
+    held-out risk its update reaches. One entry per iteration (per parameter
+    update for a distributional fit); both are empty under ``"inbag"``.
     """
 
     schema_version: int
@@ -217,6 +226,8 @@ class ExecutionReport:
     calibration_limit_count: int = 0
     calibration_failure_count: int = 0
     nonfinite_candidate_fallbacks: int = 0
+    selection_fold: tuple[int | None, ...] = ()
+    selection_criterion: tuple[float, ...] = ()
     setup_ns: int | None = field(default=None, compare=False)
     basis_ns: int | None = field(default=None, compare=False)
     factorization_ns: int | None = field(default=None, compare=False)
@@ -230,21 +241,33 @@ class ExecutionReport:
     def from_mapping(cls, value: Mapping[str, Any]) -> ExecutionReport:
         data = dict(value)
         data["fallback_reasons"] = tuple(data.get("fallback_reasons", ()))
+        data["selection_fold"] = tuple(
+            None if fold is None else int(fold)
+            for fold in data.get("selection_fold", ()))
+        data["selection_criterion"] = tuple(
+            float(value) for value in data.get("selection_criterion", ()))
         return cls(**data)
 
     def to_dict(self, *, include_arrays: bool = False) -> dict[str, Any]:
         """Return a JSON-serializable dictionary.
 
         ``include_arrays`` is accepted for the uniform export signature; the
-        report holds counts and timings only.
+        per-iteration selection record is always included.
         """
         data = json_safe(asdict(self))
         data["fallback_reasons"] = list(self.fallback_reasons)
+        data["selection_fold"] = list(self.selection_fold)
+        data["selection_criterion"] = list(self.selection_criterion)
         return data
 
     def for_mstop(self, completed_mstop: int) -> ExecutionReport:
         """Return report metadata adjusted for a sliced model."""
-        return replace(self, completed_mstop=completed_mstop)
+        return replace(
+            self,
+            completed_mstop=completed_mstop,
+            selection_fold=self.selection_fold[:completed_mstop],
+            selection_criterion=self.selection_criterion[:completed_mstop],
+        )
 
     def format_text(self) -> str:
         """Render a compact, human-readable view of the stable report fields."""

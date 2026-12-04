@@ -23,7 +23,7 @@ use std::time::Instant;
 /// block learners Rayon scheduling costs more than the independent solves.
 const PARALLEL_BLOCK_MIN_LEARNERS: usize = 10;
 
-use crate::control::{BoostControl, RiskKind, StepRule};
+use crate::control::{BoostControl, RiskKind, SelectionRule, StepRule};
 use crate::families::{golden_grid_min, CalibrationStatus, Family};
 use crate::learners::{
     pack_scalar_bols, pack_scalar_bols_partial, solve_bmono_iterative, solve_bmono_quadprog,
@@ -114,6 +114,14 @@ pub struct WarmStart<'a> {
     /// retained, in which case it is recomputed and the continued path agrees
     /// with a cold one to machine precision rather than bit for bit.
     pub residual: ArrayView1<'a, f64>,
+    /// The retained path's out-of-fold selection record
+    /// ([`BoostingPath::selection_fold`]); empty for an in-sample path. A
+    /// continuation under an out-of-fold rule needs one entry per retained
+    /// iteration.
+    pub selection_fold: &'a [Option<usize>],
+    /// The retained path's out-of-fold criterion per iteration
+    /// ([`BoostingPath::selection_criterion`]).
+    pub selection_criterion: &'a [f64],
 }
 
 impl<'a> WarmStart<'a> {
@@ -135,6 +143,8 @@ impl<'a> WarmStart<'a> {
                 .map(Vec::as_slice)
                 .unwrap_or(&[]),
             residual: path.residual.view(),
+            selection_fold: &path.selection_fold,
+            selection_criterion: &path.selection_criterion,
         }
     }
 
@@ -1109,6 +1119,41 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     if options.collect_report && !gram_learner_supported {
         fallback_reasons.push(FallbackReason::UnsupportedLearnerForGram);
     }
+    // The out-of-fold selection rules score every candidate on held-out rows
+    // through the learners' own fits; the Gram and packed routes select by
+    // in-sample identities only, so these rules run on the general route.
+    let oof_selection = control.selection != SelectionRule::Inbag;
+    // The fold partition depends only on the seed and the weights, and each
+    // step's draw only on the seed and the iteration, so a continued path
+    // takes the steps a cold one would. It needs the retained steps' record
+    // to report the whole path.
+    if let Some(state) = warm.filter(|_| oof_selection) {
+        // The fold paths are not retained; they are rebuilt by replaying the
+        // retained selections, which reproduces them only when each step's
+        // scale is `nu` and the gradient does not depend on a calibrated
+        // nuisance that has moved since.
+        if !matches!(control.step, StepRule::Fixed) || family.calibrates() {
+            return Err(MboostrsError::Control(format!(
+                "continuing a selection='{}' path is supported for the fixed \
+                 step and families without a calibrated nuisance; refit from \
+                 the start",
+                control.selection.as_str()
+            )));
+        }
+        let retained = state.selected.len();
+        if state.selection_fold.len() != retained || state.selection_criterion.len() != retained {
+            return Err(MboostrsError::Control(format!(
+                "continuing a selection='{}' path needs its out-of-fold \
+                 selection record for each of the {retained} retained \
+                 iterations; the warm start carries {}. Refit from the start",
+                control.selection.as_str(),
+                state.selection_fold.len()
+            )));
+        }
+    }
+    if options.collect_report && oof_selection {
+        fallback_reasons.push(FallbackReason::SelectionIsNotInbag);
+    }
     let gram_eligible = !options.store_increments
         && family.supports_gram_update()
         && matches!(control.risk, RiskKind::Inbag)
@@ -1118,6 +1163,7 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         // iteration; the Gaussian Gram fast path scans a fixed candidate set,
         // so subsampling falls back to the general path.
         && control.component_fraction.is_none()
+        && !oof_selection
         // The Gram path starts from a scalar offset (its intercept algebra
         // has one); a per-observation offset vector runs on the general path.
         && options.offset_vec.is_none();
@@ -1247,16 +1293,12 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     let mut u = Array1::<f64>::zeros(n);
 
     // Try all-scalar packed path first (fastest when applicable)
-    let packed_all = options
-        .engine_policy
-        .allows_packed()
+    let packed_all = (options.engine_policy.allows_packed() && !oof_selection)
         .then(|| pack_scalar_bols(learners))
         .flatten();
     // Try partial packed path (scalar learners packed, block learners via fit_step_ref)
     let packed_partial = if packed_all.is_none() {
-        options
-            .engine_policy
-            .allows_packed()
+        (options.engine_policy.allows_packed() && !oof_selection)
             .then(|| pack_scalar_bols_partial(learners))
             .flatten()
     } else {
@@ -1338,6 +1380,32 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
 
     let w_raw: Vec<f64> = weights.to_vec();
 
+    // Out-of-fold selection: the fold partition, and each learner's
+    // factorization on every fold complement, computed once here.
+    let oof_folds = crate::oof_selection::SelectionFolds::new(
+        control,
+        &w_raw,
+        crate::oof_selection::observation_block(learners),
+    )?;
+    let mut oof_states = oof_folds
+        .as_ref()
+        .map(|folds| folds.states(learners, parallel_block));
+    let mut selection_fold: Vec<Option<usize>> = Vec::new();
+    let mut selection_criterion: Vec<f64> = Vec::new();
+    if let Some(state) = warm.filter(|_| oof_selection) {
+        selection_fold.extend_from_slice(state.selection_fold);
+        selection_criterion.extend_from_slice(state.selection_criterion);
+    }
+    // One fold path per fold: the model fitted without that fold's rows
+    // (see `oof_selection`), and its negative gradient.
+    let oof_k = oof_folds.as_ref().map_or(0, |folds| folds.k());
+    let start_f = match options.offset_vec.as_ref() {
+        Some(vector) => vector.clone(),
+        None => Array1::from_elem(n, offset),
+    };
+    let mut fold_f: Vec<Array1<f64>> = vec![start_f; oof_k];
+    let mut fold_u: Vec<Array1<f64>> = vec![Array1::<f64>::zeros(n); oof_k];
+
     let risk_w: Array1<f64> = match (control.risk, options.oob_weights.as_ref()) {
         (RiskKind::Oobag, Some(held_out)) => held_out.clone(),
         (RiskKind::Oobag, None) => Array1::from_vec(
@@ -1349,6 +1417,23 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         (RiskKind::Inbag | RiskKind::None, _) => Array1::from_vec(w_raw.clone()),
     };
 
+    // A continued path rebuilds its fold paths from the retained selections.
+    if let (Some(state), Some(folds), Some(states)) =
+        (warm, oof_folds.as_ref(), oof_states.as_mut())
+    {
+        for &learner in state.selected {
+            for (fk, uk) in fold_f.iter().zip(fold_u.iter_mut()) {
+                family.negative_gradient(y, fk.view(), risk_w.view(), uk.view_mut());
+            }
+            folds.advance(
+                &mut learners[learner],
+                &mut states[learner],
+                &fold_u,
+                &mut fold_f,
+                control.nu,
+            );
+        }
+    }
     let mut best_pred_buf: Vec<f64> = vec![0.0f64; n];
     let mut best_beta_buf: Vec<f64> = Vec::new();
     // Scalar (all-scalar packed) path accumulates 1-element coefs here to keep
@@ -1988,43 +2073,72 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 .map(|(&w, &u)| w * u * u)
                 .sum();
 
-            let (mut best_idx, best_sse, mut best_multiplicity) = if parallel_block {
-                use rayon::prelude::*;
-                learners
-                    .par_iter_mut()
-                    .enumerate()
-                    .map(|(idx, learner)| {
-                        // An inactive candidate this iteration scores +inf so it
-                        // never wins; its stale beta is never read.
-                        let inactive = active_mask.as_ref().is_some_and(|mask| !mask[idx]);
-                        if inactive {
-                            return (idx, f64::INFINITY, 0);
+            let (mut best_idx, best_sse, mut best_multiplicity) =
+                if let (Some(folds), Some(states)) = (oof_folds.as_ref(), oof_states.as_mut()) {
+                    // Out-of-fold selection: each candidate is fitted on the
+                    // complement of the step's fold(s) and scored on the rows
+                    // it did not see.
+                    let step = folds.step(u64::from(iteration));
+                    for (fk, uk) in fold_f.iter().zip(fold_u.iter_mut()) {
+                        family.negative_gradient(y, fk.view(), risk_w.view(), uk.view_mut());
+                    }
+                    let (idx, loss, multiplicity) = folds.select(
+                        learners,
+                        states,
+                        step.folds,
+                        &fold_u,
+                        &w_raw,
+                        active_mask.map(Vec::as_slice),
+                        parallel_block,
+                    );
+                    if !loss.is_finite() {
+                        return Err(MboostrsError::Solver(format!(
+                            "no candidate learner has a finite out-of-fold error at \
+                         boosting iteration {}; the gradient or a fold \
+                         complement's fit is not finite",
+                            iteration + 1
+                        )));
+                    }
+                    selection_fold.push(step.fold);
+                    selection_criterion.push(loss);
+                    (idx, loss, multiplicity)
+                } else if parallel_block {
+                    use rayon::prelude::*;
+                    learners
+                        .par_iter_mut()
+                        .enumerate()
+                        .map(|(idx, learner)| {
+                            // An inactive candidate this iteration scores +inf so it
+                            // never wins; its stale beta is never read.
+                            let inactive = active_mask.as_ref().is_some_and(|mask| !mask[idx]);
+                            if inactive {
+                                return (idx, f64::INFINITY, 0);
+                            }
+                            let sse = learner.fit_step_select_sse(u.view(), weights, wu2);
+                            (idx, sse, usize::from(sse.is_finite()))
+                        })
+                        .reduce(|| CANDIDATE_SCAN_IDENTITY, merge_candidate_scans)
+                } else {
+                    let mut best_idx = 0usize;
+                    let mut best_sse = f64::INFINITY;
+                    let mut best_multiplicity = 0usize;
+                    for (idx, learner) in learners.iter_mut().enumerate() {
+                        if let Some(mask) = active_mask {
+                            if !mask[idx] {
+                                continue;
+                            }
                         }
                         let sse = learner.fit_step_select_sse(u.view(), weights, wu2);
-                        (idx, sse, usize::from(sse.is_finite()))
-                    })
-                    .reduce(|| CANDIDATE_SCAN_IDENTITY, merge_candidate_scans)
-            } else {
-                let mut best_idx = 0usize;
-                let mut best_sse = f64::INFINITY;
-                let mut best_multiplicity = 0usize;
-                for (idx, learner) in learners.iter_mut().enumerate() {
-                    if let Some(mask) = active_mask {
-                        if !mask[idx] {
-                            continue;
-                        }
+                        observe_candidate(
+                            idx,
+                            sse,
+                            &mut best_idx,
+                            &mut best_sse,
+                            &mut best_multiplicity,
+                        );
                     }
-                    let sse = learner.fit_step_select_sse(u.view(), weights, wu2);
-                    observe_candidate(
-                        idx,
-                        sse,
-                        &mut best_idx,
-                        &mut best_sse,
-                        &mut best_multiplicity,
-                    );
-                }
-                (best_idx, best_sse, best_multiplicity)
-            };
+                    (best_idx, best_sse, best_multiplicity)
+                };
 
             // No candidate produced a usable score. This was `best_sse.is_nan()`,
             // which the serial fold can never satisfy — `observe_candidate`
@@ -2064,6 +2178,12 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 best_idx = fallback_best_idx;
                 best_multiplicity = fallback_multiplicity;
                 // Re-fit winner to get its prediction
+                let (beta, pred, _sse) = learners[best_idx].fit_step_ref(u.view(), weights);
+                best_beta_buf.extend_from_slice(beta);
+                best_pred_buf[..n].copy_from_slice(&pred[..n]);
+            } else if oof_states.is_some() {
+                // The winner was chosen out of fold; its update is its fit
+                // on all rows, the same fit the in-sample rule applies.
                 let (beta, pred, _sse) = learners[best_idx].fit_step_ref(u.view(), weights);
                 best_beta_buf.extend_from_slice(beta);
                 best_pred_buf[..n].copy_from_slice(&pred[..n]);
@@ -2109,6 +2229,17 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 1.0
             };
             let step = nu * rho;
+            if let (Some(folds), Some(states)) = (oof_folds.as_ref(), oof_states.as_mut()) {
+                // Each fold path takes the same step with the winner's fit on
+                // its own fold complement.
+                folds.advance(
+                    &mut learners[best_idx],
+                    &mut states[best_idx],
+                    &fold_u,
+                    &mut fold_f,
+                    step,
+                );
+            }
             let f_slice = f.as_slice_mut().expect("f must be contiguous");
             if options.store_increments {
                 let mut inc_buf: Vec<f64> = vec![0.0f64; n];
@@ -2280,6 +2411,8 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         } else {
             Vec::new()
         },
+        selection_fold,
+        selection_criterion,
     })
 }
 

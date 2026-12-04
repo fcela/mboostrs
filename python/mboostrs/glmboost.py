@@ -1699,7 +1699,8 @@ class GLMBoostModel(ModelAPIMixin):
             which otherwise stays at the current one.
         kwargs : dict
             Arguments to change in the refit: the control fields ``nu``,
-            ``risk``, ``trace``, ``step`` and ``step_iterations``, a whole
+            ``risk``, ``trace``, ``step``, ``step_iterations``,
+            ``selection``, ``selection_folds`` and ``selection_seed``, a whole
             ``control=`` record, or the fit arguments ``family``, ``weights``,
             ``offset``, ``center``, ``subsample``, ``subsample_seed`` and
             ``weight_policy``. Any other name raises ``TypeError``.

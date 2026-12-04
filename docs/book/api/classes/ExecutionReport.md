@@ -35,6 +35,8 @@ ExecutionReport(
     calibration_limit_count: int = 0,
     calibration_failure_count: int = 0,
     nonfinite_candidate_fallbacks: int = 0,
+    selection_fold: tuple[int | None, ...] = (),
+    selection_criterion: tuple[float, ...] = (),
     setup_ns: int | None = None,
     basis_ns: int | None = None,
     factorization_ns: int | None = None,
@@ -55,7 +57,16 @@ otherwise identical fits compare equal across machines and repeated runs.
 measures the remaining frontend conversion; these intervals are exclusive.
 Route-specific phases that do not run are `None`.
 
-Source: [`python/mboostrs/report.py` lines 180-307](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L180-L307)
+Under an out-of-fold selection rule (`boost_control(selection="oob")`
+or `"cv"`), `selection_fold` holds the fold each iteration scored its
+candidate learners on (`None` under `"cv"`, which scores every fold)
+and `selection_criterion` the selected learner's out-of-fold
+criterion: the weighted squared error of its held-out prediction of the
+negative gradient, or, for a non-cyclic distributional fit, the
+held-out risk its update reaches. One entry per iteration (per parameter
+update for a distributional fit); both are empty under `"inbag"`.
+
+Source: [`python/mboostrs/report.py` lines 180-330](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L180-L330)
 
 ## Members
 
@@ -79,7 +90,7 @@ ExecutionReport.from_mapping(
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/report.py` lines 229-233](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L229-L233)
+Source: [`python/mboostrs/report.py` lines 240-249](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L240-L249)
 
 (executionreport-to_dict)=
 ## `ExecutionReport.to_dict`
@@ -93,9 +104,9 @@ ExecutionReport.to_dict(*, include_arrays: bool = False) -> dict[str, Any]
 Return a JSON-serializable dictionary.
 
 `include_arrays` is accepted for the uniform export signature; the
-report holds counts and timings only.
+per-iteration selection record is always included.
 
-Source: [`python/mboostrs/report.py` lines 235-243](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L235-L243)
+Source: [`python/mboostrs/report.py` lines 251-261](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L251-L261)
 
 (executionreport-for_mstop)=
 ## `ExecutionReport.for_mstop`
@@ -108,7 +119,7 @@ ExecutionReport.for_mstop(completed_mstop: int) -> ExecutionReport
 
 Return report metadata adjusted for a sliced model.
 
-Source: [`python/mboostrs/report.py` lines 245-247](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L245-L247)
+Source: [`python/mboostrs/report.py` lines 263-270](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L263-L270)
 
 (executionreport-format_text)=
 ## `ExecutionReport.format_text`
@@ -121,4 +132,4 @@ ExecutionReport.format_text() -> str
 
 Render a compact, human-readable view of the stable report fields.
 
-Source: [`python/mboostrs/report.py` lines 249-297](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L249-L297)
+Source: [`python/mboostrs/report.py` lines 272-320](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/report.py#L272-L320)

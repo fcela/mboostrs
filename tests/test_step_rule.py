@@ -63,10 +63,11 @@ def test_a_record_from_before_the_rule_exists_reads_as_fixed():
     assert legacy.step == "fixed"
     assert legacy.step_iterations == 4
     from mboostrs._control import step_kwargs
-    assert step_kwargs(legacy) == {"step": "fixed", "step_iterations": 4}
+    defaults = {"step": "fixed", "step_iterations": 4, "selection": "inbag",
+                "selection_folds": 5, "selection_seed": None}
+    assert step_kwargs(legacy) == defaults
     # A bare tuple a caller may still pass reads the same way.
-    assert step_kwargs((50, 0.1, "inbag", False)) == {"step": "fixed",
-                                                     "step_iterations": 4}
+    assert step_kwargs((50, 0.1, "inbag", False)) == defaults
 
 
 def test_a_plain_control_tuple_is_still_accepted_by_the_fit():

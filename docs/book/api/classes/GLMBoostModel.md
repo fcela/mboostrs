@@ -31,7 +31,7 @@ GLMBoostModel(
 
 Fitted gradient boosting model.
 
-Source: [`python/mboostrs/glmboost.py` lines 97-1747](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L97-L1747)
+Source: [`python/mboostrs/glmboost.py` lines 97-1748](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L97-L1748)
 
 ## Members
 
@@ -941,7 +941,8 @@ replaced and every other argument as the original fit had it.
   grows the existing model; with them it is the refit's `mstop`,
   which otherwise stays at the current one.
 - `kwargs` (dict): Arguments to change in the refit: the control fields `nu`,
-  `risk`, `trace`, `step` and `step_iterations`, a whole
+  `risk`, `trace`, `step`, `step_iterations`,
+  `selection`, `selection_folds` and `selection_seed`, a whole
   `control=` record, or the fit arguments `family`, `weights`,
   `offset`, `center`, `subsample`, `subsample_seed` and
   `weight_policy`. Any other name raises `TypeError`.
@@ -951,7 +952,7 @@ replaced and every other argument as the original fit had it.
 GLMBoostModel
     Updated model.
 
-Source: [`python/mboostrs/glmboost.py` lines 1686-1720](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L1686-L1720)
+Source: [`python/mboostrs/glmboost.py` lines 1686-1721](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L1686-L1721)
 
 (glmboostmodel-continue_to)=
 ## `GLMBoostModel.continue_to`
@@ -976,4 +977,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/glmboost.py` lines 1722-1743](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L1722-L1743)
+Source: [`python/mboostrs/glmboost.py` lines 1723-1744](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/glmboost.py#L1723-L1744)

@@ -29,7 +29,8 @@ use mboostrs_core::{
     Binomial, BmonoSolver, BoostControl, Cindex, CoxPH, ExpectReg, Family, FittedTree, FoldSpec,
     FoldType, GammaReg, GaussReg, Gaussian, Gehan, HingeLoss, Huber, KroneckerRebuild, Laplace,
     LearnerBlueprint, LearnerPreparer, Loglog, Lognormal, MonoConstraint, NBinomial, Poisson,
-    PreparedLearner, PropOdds, QuantReg, RiskKind, StepRule, UnseenLevels, WarmStart, Weibull,
+    PreparedLearner, PropOdds, QuantReg, RiskKind, SelectionRule, StepRule, UnseenLevels,
+    WarmStart, Weibull,
 };
 use mboostrs_core::{
     stabsel_parameters as rust_stabsel_parameters, try_d_rc, try_max_q, try_min_d, try_um_const,
@@ -352,6 +353,23 @@ fn fit_report_to_py(py: Python<'_>, report: &FitReport) -> PyResult<Py<PyAny>> {
     dict.set_item("binding_ns", report.binding_ns)?;
     dict.set_item("total_ns", report.total_ns)?;
     Ok(dict.into_pyobject(py)?.into_any().unbind())
+}
+
+/// [`fit_report_to_py`] plus the per-step out-of-fold selection record: the
+/// fold each step scored its candidates on (`None` under `selection="cv"`)
+/// and the selected learner's out-of-fold criterion. Both lists are empty
+/// under the in-sample rule.
+fn fit_report_with_selection_to_py(
+    py: Python<'_>,
+    report: &FitReport,
+    selection_fold: &[Option<usize>],
+    selection_criterion: &[f64],
+) -> PyResult<Py<PyAny>> {
+    let out = fit_report_to_py(py, report)?;
+    let dict = out.bind(py).cast::<PyDict>()?;
+    dict.set_item("selection_fold", selection_fold.to_vec())?;
+    dict.set_item("selection_criterion", selection_criterion.to_vec())?;
+    Ok(out)
 }
 
 /// Named checks for family parameters crossing the binding.
@@ -865,13 +883,31 @@ fn apply_subsampling(
     }
 }
 
-/// Apply the step rule a caller asked for to a control.
+/// Apply the step and base-learner selection rules a caller asked for to a
+/// control.
 ///
 /// `step="fixed"` is the classic constant step; `"line_search"` finds the
 /// loss-optimal multiple of the winning learner's direction each boosting
 /// step and shrinks that by `nu` instead. `step_iterations` bounds the
-/// golden-section refinement after the grid bracket.
-fn apply_step(ctrl: BoostControl, step: &str, step_iterations: u32) -> PyResult<BoostControl> {
+/// golden-section refinement after the grid bracket. `selection` is
+/// `"inbag"`, `"oob"` or `"cv"` (see `mboostrs_core::SelectionRule`), with
+/// `selection_folds` folds and `selection_seed` fixing the partition and the
+/// per-step draws (`None` reads as 0; the Python `boost_control` draws and
+/// stores a seed before a fit under an out-of-fold rule).
+fn apply_step(
+    ctrl: BoostControl,
+    step: &str,
+    step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
+) -> PyResult<BoostControl> {
+    let selection_rule: SelectionRule = selection
+        .parse()
+        .map_err(|err: MboostrsError| pyo3::exceptions::PyValueError::new_err(err.to_string()))?;
+    let ctrl = ctrl
+        .with_selection(selection_rule, selection_folds, selection_seed.unwrap_or(0))
+        .map_err(|err| pyo3::exceptions::PyValueError::new_err(err.to_string()))?;
     let rule = match step {
         "fixed" => StepRule::Fixed,
         "line_search" => {
@@ -1005,7 +1041,7 @@ impl OffsetArg {
     }
 }
 
-#[pyfunction(signature = (x_matrix, y, weights, mstop, nu, family_name, family_params, learner_names, offset=None, risk="inbag", trace=false, component_fraction=None, subsample_seed=0, center=true, step="fixed", step_iterations=4, intercept=true))]
+#[pyfunction(signature = (x_matrix, y, weights, mstop, nu, family_name, family_params, learner_names, offset=None, risk="inbag", trace=false, component_fraction=None, subsample_seed=0, center=true, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, intercept=true))]
 #[allow(clippy::type_complexity)]
 #[allow(clippy::too_many_arguments)]
 fn fit_glmboost(
@@ -1026,6 +1062,9 @@ fn fit_glmboost(
     center: bool,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     intercept: bool,
 ) -> PyResult<FitResult> {
     let binding_started = trace.then(Instant::now);
@@ -1071,7 +1110,14 @@ fn fit_glmboost(
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind)
         .with_trace(trace);
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     let ctrl = apply_subsampling(ctrl, component_fraction, subsample_seed)?;
 
     let preparation_timer = trace.then(PreparationTimer::start);
@@ -1174,7 +1220,12 @@ fn fit_glmboost(
         binding_input_ns,
         binding_output_started,
     );
-    let execution_report = fit_report_to_py(py, &path.report)?;
+    let execution_report = fit_report_with_selection_to_py(
+        py,
+        &path.report,
+        &path.selection_fold,
+        &path.selection_criterion,
+    )?;
     Ok((
         offset_out,
         selected,
@@ -1859,7 +1910,7 @@ fn lss_row_nll<'py>(
 /// Each parameter is fitted with an intercept learner + one scalar-bols learner
 /// per column (centered), matching `fit_glmboost`, so the Python side can reuse
 /// `predict_glmboost` per parameter.
-#[pyfunction(signature = (x_all, param_ncols, learner_names, y, weights, mstop, nu, family_name, offsets=None, mstop_per_param=None, trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (x_all, param_ncols, learner_names, y, weights, mstop, nu, family_name, offsets=None, mstop_per_param=None, trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn fit_glmboostlss(
     py: Python<'_>,
@@ -1878,6 +1929,9 @@ fn fit_glmboostlss(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<LssFitResult> {
     use mboostrs_core::lss::try_fit_lss;
@@ -1911,7 +1965,14 @@ fn fit_glmboostlss(
     let ctrl = BoostControl::new(mstop, nu)
         .map_err(mboostrs_error_to_pyerr)?
         .with_trace(trace);
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization = stabilization;
     ctrl.nu_per_param = nu_per_param;
     ctrl = ctrl
@@ -2000,7 +2061,9 @@ fn fit_glmboostlss(
         binding_input_ns,
         binding_output_started,
     );
-    let execution_report = fit_report_to_py(py, &report)?;
+    let (selection_fold, selection_criterion) = path.selection_record();
+    let execution_report =
+        fit_report_with_selection_to_py(py, &report, &selection_fold, &selection_criterion)?;
     let param_risk = path.per_param.iter().map(|p| p.risk.clone()).collect();
     Ok((
         results,
@@ -2014,7 +2077,7 @@ fn fit_glmboostlss(
 /// Non-cyclic glmboostLSS (R's `method = "noncyclic"`): builds the same
 /// intercept + scalar-bols learners as `fit_glmboostlss`, then runs the
 /// non-cyclic driver (one parameter updated per step, chosen by risk reduction).
-#[pyfunction(signature = (x_all, param_ncols, learner_names, y, weights, mstop, nu, family_name, offsets=None, trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (x_all, param_ncols, learner_names, y, weights, mstop, nu, family_name, offsets=None, trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn fit_glmboostlss_noncyclic(
     py: Python<'_>,
@@ -2032,6 +2095,9 @@ fn fit_glmboostlss_noncyclic(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<LssFitResult> {
     use mboostrs_core::lss::try_fit_lss_noncyclic;
@@ -2047,7 +2113,14 @@ fn fit_glmboostlss_noncyclic(
     let ctrl = BoostControl::new(mstop, nu)
         .map_err(mboostrs_error_to_pyerr)?
         .with_trace(trace);
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization = stabilization;
     ctrl.nu_per_param = nu_per_param;
     ctrl = ctrl
@@ -2121,7 +2194,9 @@ fn fit_glmboostlss_noncyclic(
         binding_input_ns,
         binding_output_started,
     );
-    let execution_report = fit_report_to_py(py, &report)?;
+    let (selection_fold, selection_criterion) = path.selection_record();
+    let execution_report =
+        fit_report_with_selection_to_py(py, &report, &selection_fold, &selection_criterion)?;
     let param_risk = path.per_param.iter().map(|p| p.risk.clone()).collect();
     Ok((
         results,
@@ -2142,7 +2217,7 @@ fn fit_glmboostlss_noncyclic(
 /// `q` is stability selection's cap on distinct components: a fold stops as
 /// soon as it has selected that many, because nothing it selects afterwards
 /// reaches the reported frequencies. `None` runs every fold to `mstop`.
-#[pyfunction(signature = (x_all, param_ncols, y, weights, mstop, nu, family_name, folds, q=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (x_all, param_ncols, y, weights, mstop, nu, family_name, folds, q=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn stabsel_selected_glmboostlss(
     py: Python<'_>,
@@ -2159,6 +2234,9 @@ fn stabsel_selected_glmboostlss(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<Vec<usize>>> {
     use mboostrs_core::lss::try_fit_lss_noncyclic_capped;
@@ -2168,7 +2246,14 @@ fn stabsel_selected_glmboostlss(
     let n = wv.len();
     let family = make_lss_family_checked(family_name, param_ncols.len(), yv)?;
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -2257,7 +2342,7 @@ fn stabsel_selected_glmboostlss(
 /// no per-parameter intercept (parameter `p`'s learners occupy
 /// `[offset_p .. offset_p + param_nlearners[p])`). bbs learners are rebuilt per
 /// subsample so `df -> lambda` is recomputed from the subsample weights.
-#[pyfunction(signature = (bbs_x, param_nlearners, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_center, learner_names, y, weights, mstop, nu, family_name, folds, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (bbs_x, param_nlearners, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_center, learner_names, y, weights, mstop, nu, family_name, folds, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn stabsel_selected_gamboostlss(
     py: Python<'_>,
@@ -2279,6 +2364,9 @@ fn stabsel_selected_gamboostlss(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<Vec<usize>>> {
     let _ = weights;
@@ -2299,7 +2387,14 @@ fn stabsel_selected_gamboostlss(
     }
     let family = make_lss_family_checked(family_name, param_nlearners.len(), y_owned.view())?;
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -2395,7 +2490,7 @@ fn stabsel_selected_gamboostlss(
 /// learners as `fit_glmboostlss`, then evaluates per-fold out-of-bag risk for
 /// each grid point. `folds` is n x B in-bag weights; `grid[g]` is a per-parameter
 /// mstop vector. Returns a B x grid.len() matrix of per-fold OOB risks.
-#[pyfunction(signature = (x_all, param_ncols, learner_names, y, weights, mstop, nu, family_name, folds, grid, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (x_all, param_ncols, learner_names, y, weights, mstop, nu, family_name, folds, grid, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_glmboostlss(
     py: Python<'_>,
@@ -2413,6 +2508,9 @@ fn cvrisk_glmboostlss(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<Vec<f64>>> {
     use mboostrs_core::lss::try_cvrisk_lss;
@@ -2425,7 +2523,14 @@ fn cvrisk_glmboostlss(
 
     let family = make_lss_family_checked(family_name, param_ncols.len(), yv)?;
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -2492,7 +2597,7 @@ fn cvrisk_glmboostlss(
 /// `df -> lambda` penalty is recomputed from each fold's weights, matching R's
 /// per-fold `dpp`. `folds` is n x B in-bag weights; returns a B x grid.len()
 /// matrix of per-fold OOB risks.
-#[pyfunction(signature = (bbs_x, param_nlearners, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_center, learner_names, y, weights, mstop, nu, family_name, folds, grid, judge=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (bbs_x, param_nlearners, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_center, learner_names, y, weights, mstop, nu, family_name, folds, grid, judge=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboostlss(
     py: Python<'_>,
@@ -2516,6 +2621,9 @@ fn cvrisk_gamboostlss(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<Vec<f64>>> {
     use mboostrs_core::lss::try_cvrisk_lss_with;
@@ -2540,7 +2648,14 @@ fn cvrisk_gamboostlss(
 
     let family = make_lss_family_checked(family_name, param_nlearners.len(), y_owned.view())?;
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -2633,7 +2748,7 @@ type MixedGamLssFitResult = (
 /// (bbs) base-learners. Each parameter gets `param_nlearners[k]` bbs learners
 /// built from the flat `bbs_x` columns; there is no separate intercept learner
 /// (the per-parameter offset plays that role, matching R's gamboostLSS).
-#[pyfunction(signature = (bbs_x, param_nlearners, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_center, learner_names, y, weights, mstop, nu, family_name, offsets=None, mstop_per_param=None, trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (bbs_x, param_nlearners, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_center, learner_names, y, weights, mstop, nu, family_name, offsets=None, mstop_per_param=None, trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboostlss(
     py: Python<'_>,
@@ -2657,6 +2772,9 @@ fn fit_gamboostlss(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<GamLssFitResult> {
     use mboostrs_core::lss::try_fit_lss;
@@ -2686,7 +2804,14 @@ fn fit_gamboostlss(
     let ctrl = BoostControl::new(mstop, nu)
         .map_err(mboostrs_error_to_pyerr)?
         .with_trace(trace);
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization = stabilization;
     ctrl.nu_per_param = nu_per_param;
     ctrl = ctrl
@@ -2763,7 +2888,9 @@ fn fit_gamboostlss(
         binding_input_ns,
         binding_output_started,
     );
-    let execution_report = fit_report_to_py(py, &report)?;
+    let (selection_fold, selection_criterion) = path.selection_record();
+    let execution_report =
+        fit_report_with_selection_to_py(py, &report, &selection_fold, &selection_criterion)?;
     Ok((results, path.risk, path.selection_order, execution_report))
 }
 
@@ -2824,7 +2951,7 @@ fn lss_auto_response_scale(
     ))
 }
 
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, offsets=None, mstop_per_param=None, method="cyclic", trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, offsets=None, mstop_per_param=None, method="cyclic", trace=false, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboostlss_mixed(
     py: Python<'_>,
@@ -2842,6 +2969,9 @@ fn fit_gamboostlss_mixed(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<MixedGamLssFitResult> {
     use mboostrs_core::lss::{try_fit_lss, try_fit_lss_noncyclic};
@@ -2867,7 +2997,14 @@ fn fit_gamboostlss_mixed(
     let ctrl = BoostControl::new(mstop, nu)
         .map_err(mboostrs_error_to_pyerr)?
         .with_trace(trace);
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization = stabilization;
     ctrl.nu_per_param = nu_per_param;
     ctrl = ctrl
@@ -2949,7 +3086,9 @@ fn fit_gamboostlss_mixed(
         binding_input_ns,
         binding_output_started,
     );
-    let execution_report = fit_report_to_py(py, &report)?;
+    let (selection_fold, selection_criterion) = path.selection_record();
+    let execution_report =
+        fit_report_with_selection_to_py(py, &report, &selection_fold, &selection_criterion)?;
     let param_risk = path.per_param.iter().map(|p| p.risk.clone()).collect();
     Ok((
         results,
@@ -3004,7 +3143,7 @@ fn prepare_gamboostlss_stores(
 /// Cross-validated risk for heterogeneous `gamboostLSS` learner sets. Every
 /// fold prepares the same blueprints with its effective in-bag weights, while
 /// spline designs and penalties remain cached inside the blueprint.
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, folds, grid, judge=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, folds, grid, judge=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboostlss_mixed(
     py: Python<'_>,
@@ -3021,6 +3160,9 @@ fn cvrisk_gamboostlss_mixed(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<Vec<f64>>> {
     use mboostrs_core::lss::try_cvrisk_lss_with;
@@ -3032,7 +3174,14 @@ fn cvrisk_gamboostlss_mixed(
     let judge_arr = judge_mask_from_readonly(judge, y_owned.len())?;
     let family = make_lss_family_checked(family_name, blueprints.len(), y_owned.view())?;
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -3067,7 +3216,7 @@ fn cvrisk_gamboostlss_mixed(
 /// `(risk, curve, grid, best, at_boundary, ends)`: the per-fold risk on the
 /// final grid, the aggregated curve on it, the final grid's step counts, the
 /// optimum, whether it lies in the boundary band, and the grid ends evaluated.
-#[pyfunction(signature = (learner_specs, y, weights, nu, family_name, folds, ends, grids, boundary_share, judge=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None, method="cyclic"))]
+#[pyfunction(signature = (learner_specs, y, weights, nu, family_name, folds, ends, grids, boundary_share, judge=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None, method="cyclic"))]
 #[allow(clippy::too_many_arguments)]
 fn search_gamboostlss_grid(
     py: Python<'_>,
@@ -3085,6 +3234,9 @@ fn search_gamboostlss_grid(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
     method: &str,
 ) -> PyResult<(Vec<Vec<f64>>, Vec<f64>, Vec<usize>, usize, bool, Vec<usize>)> {
@@ -3112,7 +3264,14 @@ fn search_gamboostlss_grid(
     let judge_arr = judge_mask_from_readonly(judge, y_owned.len())?;
     let family = make_lss_family_checked(family_name, blueprints.len(), y_owned.view())?;
     let ctrl = BoostControl::new(max_end as u32, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -3234,7 +3393,7 @@ fn search_fold_scores(
 /// `q` is stability selection's cap on distinct components: a fold stops as
 /// soon as it has selected that many, because nothing it selects afterwards
 /// reaches the reported frequencies. `None` runs every fold to `mstop`.
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, folds, q=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, response_scale=None))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, folds, q=None, stabilization="none", nu_per_param=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, response_scale=None))]
 #[allow(clippy::too_many_arguments)]
 fn stabsel_selected_gamboostlss_mixed(
     py: Python<'_>,
@@ -3250,6 +3409,9 @@ fn stabsel_selected_gamboostlss_mixed(
     nu_per_param: Option<Vec<f64>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     response_scale: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<Vec<usize>>> {
     use mboostrs_core::lss::try_fit_lss_noncyclic_capped;
@@ -3268,7 +3430,14 @@ fn stabsel_selected_gamboostlss_mixed(
     }
     let family = make_lss_family_checked(family_name, blueprints.len(), y_owned.view())?;
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let mut ctrl = apply_step(ctrl, step, step_iterations)?;
+    let mut ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     ctrl.stabilization =
         mboostrs_core::lss::Stabilization::parse(stabilization).map_err(mboostrs_error_to_pyerr)?;
     ctrl.nu_per_param = nu_per_param;
@@ -3607,7 +3776,12 @@ fn run_gamboost_fit(
         binding_input_ns,
         binding_output_started,
     );
-    let execution_report = fit_report_to_py(py, &path.report)?;
+    let execution_report = fit_report_with_selection_to_py(
+        py,
+        &path.report,
+        &path.selection_fold,
+        &path.selection_criterion,
+    )?;
 
     Ok((
         offset_out,
@@ -3907,7 +4081,7 @@ fn prepare_learner_store(
     )
 }
 
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, offset=None, multinomial_n_classes=None, risk="inbag", trace=false, component_fraction=None, subsample_seed=0, step="fixed", step_iterations=4))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, offset=None, multinomial_n_classes=None, risk="inbag", trace=false, component_fraction=None, subsample_seed=0, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None))]
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboost_specs(
     py: Python<'_>,
@@ -3926,6 +4100,9 @@ fn fit_gamboost_specs(
     subsample_seed: u64,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
 ) -> PyResult<GamFitResult> {
     let offset = extract_offset_arg(offset.as_ref())?;
     let binding_started = trace.then(Instant::now);
@@ -3952,7 +4129,14 @@ fn fit_gamboost_specs(
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind)
         .with_trace(trace);
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     let ctrl = apply_subsampling(ctrl, component_fraction, subsample_seed)?;
 
     // An empty `learner_specs` is the offset-only model: the engine runs no
@@ -4019,7 +4203,7 @@ fn fit_gamboost_specs(
 /// zero. The retained nuisance rows keep every path position aligned with
 /// risk, including slices before the resume point. `increments` are not
 /// supplied; path-dependent families are refused by the caller.
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, warm_fitted, warm_offset, warm_risk, warm_selected, warm_coefs, warm_residual, step="fixed", step_iterations=4, warm_nuisance=None))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, warm_fitted, warm_offset, warm_risk, warm_selected, warm_coefs, warm_residual, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, warm_nuisance=None))]
 #[allow(clippy::too_many_arguments)]
 fn fit_gamboost_continue_specs(
     py: Python<'_>,
@@ -4038,6 +4222,9 @@ fn fit_gamboost_continue_specs(
     warm_residual: PyReadonlyArray1<'_, f64>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     warm_nuisance: Option<Vec<Vec<f64>>>,
 ) -> PyResult<GamFitResult> {
     let risk_kind = RiskKind::Inbag;
@@ -4052,7 +4239,14 @@ fn fit_gamboost_continue_specs(
     let ctrl = BoostControl::new(mstop, nu)
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind);
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
 
     let blueprints = parse_learner_blueprint_list(py, learner_specs)?;
     let prepared: Result<Vec<(PreparedLearner, BasisInfo)>, _> = blueprints
@@ -4090,6 +4284,8 @@ fn fit_gamboost_continue_specs(
         nuisance_at_resume: scalar_nuisance.last().copied().flatten(),
         nuisance_vec_at_resume: warm_nuisance.last().map(Vec::as_slice).unwrap_or(&[]),
         residual: residual.view(),
+        selection_fold: &[],
+        selection_criterion: &[],
     };
 
     let family_name_owned = family_name.to_string();
@@ -4121,7 +4317,12 @@ fn fit_gamboost_continue_specs(
             basis_info,
         },
     )?;
-    let execution_report = fit_report_to_py(py, &path.report)?;
+    let execution_report = fit_report_with_selection_to_py(
+        py,
+        &path.report,
+        &path.selection_fold,
+        &path.selection_criterion,
+    )?;
     Ok((
         offset_out,
         selected,
@@ -4136,7 +4337,7 @@ fn fit_gamboost_continue_specs(
     ))
 }
 
-#[pyfunction(signature = (scalar_x, scalar_names, scalar_lambda, scalar_center, scalar_df, bbs_x, bbs_names, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_lambda, bbs_center, bbs_cyclic, bbs_boundary_knots_lo, bbs_boundary_knots_hi, bbs_deriv, bmono_x, bmono_names, bmono_knots, bmono_degree, bmono_differences, bmono_df, bmono_constraint, bmono_type, bmono_lambda2, bmono_niter, bmono_center, btree_x, btree_names, btree_minbucket, btree_minsplit, btree_maxdepth, bmrf_levels, bmrf_names, bmrf_k, bmrf_df, bmrf_lambda, bmrf_center, bspatial_x1, bspatial_x2, bspatial_names, bspatial_knots, bspatial_degree, bspatial_differences, bspatial_df, bspatial_lambda, bspatial_center, y, weights, mstop, nu, family_name, family_params, offset=None, scalar_by=None, bbs_by=None, bmono_by=None, btree_by=None, bmrf_by=None, bspatial_by=None, bkernel_x=None, bkernel_names=None, bkernel_bandwidth=None, bkernel_df=None, bkernel_kernel=None, bkernel_center=None, bkernel_by=None, brandom_x=None, brandom_names=None, brandom_n_levels=None, brandom_df=None, brandom_lambda=None, brandom_center=None, brandom_by=None, bmono_C=None, buser_X=None, buser_K=None, buser_names=None, buser_df=None, buser_lambda=None, buser_center=None, buser_by=None, multinomial_n_classes=None, risk="inbag", trace=false, component_fraction=None, subsample_seed=0, step="fixed", step_iterations=4))]
+#[pyfunction(signature = (scalar_x, scalar_names, scalar_lambda, scalar_center, scalar_df, bbs_x, bbs_names, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_lambda, bbs_center, bbs_cyclic, bbs_boundary_knots_lo, bbs_boundary_knots_hi, bbs_deriv, bmono_x, bmono_names, bmono_knots, bmono_degree, bmono_differences, bmono_df, bmono_constraint, bmono_type, bmono_lambda2, bmono_niter, bmono_center, btree_x, btree_names, btree_minbucket, btree_minsplit, btree_maxdepth, bmrf_levels, bmrf_names, bmrf_k, bmrf_df, bmrf_lambda, bmrf_center, bspatial_x1, bspatial_x2, bspatial_names, bspatial_knots, bspatial_degree, bspatial_differences, bspatial_df, bspatial_lambda, bspatial_center, y, weights, mstop, nu, family_name, family_params, offset=None, scalar_by=None, bbs_by=None, bmono_by=None, btree_by=None, bmrf_by=None, bspatial_by=None, bkernel_x=None, bkernel_names=None, bkernel_bandwidth=None, bkernel_df=None, bkernel_kernel=None, bkernel_center=None, bkernel_by=None, brandom_x=None, brandom_names=None, brandom_n_levels=None, brandom_df=None, brandom_lambda=None, brandom_center=None, brandom_by=None, bmono_C=None, buser_X=None, buser_K=None, buser_names=None, buser_df=None, buser_lambda=None, buser_center=None, buser_by=None, multinomial_n_classes=None, risk="inbag", trace=false, component_fraction=None, subsample_seed=0, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None))]
 #[allow(clippy::type_complexity)]
 #[allow(clippy::too_many_arguments)]
 #[allow(non_snake_case)]
@@ -4232,6 +4433,9 @@ fn fit_gamboost(
     subsample_seed: u64,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
 ) -> PyResult<GamFitResult> {
     let binding_started = trace.then(Instant::now);
     let offset = extract_offset_arg(offset.as_ref())?;
@@ -4376,7 +4580,14 @@ fn fit_gamboost(
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind)
         .with_trace(trace);
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     let ctrl = apply_subsampling(ctrl, component_fraction, subsample_seed)?;
 
     let scalar_by_vecs: Vec<Option<Vec<f64>>> = scalar_by.unwrap_or_else(|| vec![None; n_scalar]);
@@ -8305,7 +8516,7 @@ fn cv_weights(
     Ok(folds.into_pyarray(py).unbind())
 }
 
-#[pyfunction(signature = (x_matrix, y, weights, mstop, nu, family_name, family_params, learner_names, folds, judge=None, offset=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", step="fixed", step_iterations=4, intercept=true, center=true))]
+#[pyfunction(signature = (x_matrix, y, weights, mstop, nu, family_name, family_params, learner_names, folds, judge=None, offset=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, intercept=true, center=true))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_glmboost(
     py: Python<'_>,
@@ -8326,6 +8537,9 @@ fn cvrisk_glmboost(
     fold_label: &str,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     intercept: bool,
     center: bool,
 ) -> PyResult<(Py<PyArray2<f64>>, Py<PyArray1<f64>>, Vec<usize>, usize)> {
@@ -8396,7 +8610,14 @@ fn cvrisk_glmboost(
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind)
         .with_trace(trace);
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
 
     let y_owned = y_arr.to_owned();
     let w_owned = w_arr.to_owned();
@@ -8430,7 +8651,7 @@ fn cvrisk_glmboost(
     Ok((risk_matrix, aggregate, grid, opt))
 }
 
-#[pyfunction(signature = (x_matrix, y, weights, mstop, nu, family_name, family_params, learner_names, folds, offset=None, step="fixed", step_iterations=4, intercept=true, center=true))]
+#[pyfunction(signature = (x_matrix, y, weights, mstop, nu, family_name, family_params, learner_names, folds, offset=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, intercept=true, center=true))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_selected_glmboost(
     py: Python<'_>,
@@ -8446,6 +8667,9 @@ fn cvrisk_selected_glmboost(
     offset: Option<Bound<'_, PyAny>>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     intercept: bool,
     center: bool,
 ) -> PyResult<Py<PyArray2<u64>>> {
@@ -8489,7 +8713,14 @@ fn cvrisk_selected_glmboost(
     let folds_arr = fold_matrix_from_py(folds, n)?;
 
     let ctrl = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
 
     let y_owned = y_arr.to_owned();
     let w_owned = w_arr.to_owned();
@@ -8549,6 +8780,9 @@ fn cvrisk_gamboost_specs_impl(
     multinomial_n_classes: Option<usize>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     rule: Option<mboostrs_core::ExtendRule>,
 ) -> PyResult<(
     (Py<PyArray2<f64>>, Py<PyArray1<f64>>, Vec<usize>, usize),
@@ -8611,7 +8845,14 @@ fn cvrisk_gamboost_specs_impl(
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind)
         .with_trace(trace);
-    let control = apply_step(control, step, step_iterations)?;
+    let control = apply_step(
+        control,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     let offset = extract_offset_arg(offset.as_ref())?;
     let offset_vec_owned = offset
         .vector()
@@ -8675,7 +8916,7 @@ fn cvrisk_gamboost_specs_impl(
     ))
 }
 
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, folds, judge=None, offset=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", multinomial_n_classes=None, step="fixed", step_iterations=4))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, folds, judge=None, offset=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", multinomial_n_classes=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboost_specs(
     py: Python<'_>,
@@ -8696,6 +8937,9 @@ fn cvrisk_gamboost_specs(
     multinomial_n_classes: Option<usize>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
 ) -> PyResult<(Py<PyArray2<f64>>, Py<PyArray1<f64>>, Vec<usize>, usize)> {
     cvrisk_gamboost_specs_impl(
         py,
@@ -8716,6 +8960,9 @@ fn cvrisk_gamboost_specs(
         multinomial_n_classes,
         step,
         step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
         None,
     )
     .map(|(out, _)| out)
@@ -8725,7 +8972,7 @@ fn cvrisk_gamboost_specs(
 /// turns (`mboostrs_core::try_cvrisk_extending`): each fold's path is resumed
 /// rather than refitted. Returns the usual four values plus the grid end
 /// after each extension and whether the search stopped at the boundary.
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, folds, judge=None, offset=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", multinomial_n_classes=None, step="fixed", step_iterations=4, max_mstop=10000, patience=None, boundary_share=0.02, max_extensions=None))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, folds, judge=None, offset=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", multinomial_n_classes=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None, max_mstop=10000, patience=None, boundary_share=0.02, max_extensions=None))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_gamboost_specs_extending(
     py: Python<'_>,
@@ -8746,6 +8993,9 @@ fn cvrisk_gamboost_specs_extending(
     multinomial_n_classes: Option<usize>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
     max_mstop: u32,
     patience: Option<u32>,
     boundary_share: f64,
@@ -8781,13 +9031,16 @@ fn cvrisk_gamboost_specs_extending(
         multinomial_n_classes,
         step,
         step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
         Some(rule),
     )?;
     let report = report.expect("an extension rule yields a report");
     Ok((out, report.grid_ends, report.at_boundary))
 }
 
-#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, folds, offset=None, multinomial_n_classes=None, step="fixed", step_iterations=4))]
+#[pyfunction(signature = (learner_specs, y, weights, mstop, nu, family_name, family_params, folds, offset=None, multinomial_n_classes=None, step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None))]
 #[allow(clippy::too_many_arguments)]
 fn cvrisk_selected_gamboost_specs(
     py: Python<'_>,
@@ -8803,6 +9056,9 @@ fn cvrisk_selected_gamboost_specs(
     multinomial_n_classes: Option<usize>,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
 ) -> PyResult<Py<PyArray2<u64>>> {
     let offset = extract_offset_arg(offset.as_ref())?;
     let blueprints = parse_learner_blueprint_list(py, learner_specs)?;
@@ -8834,7 +9090,14 @@ fn cvrisk_selected_gamboost_specs(
         }
     };
     let control = BoostControl::new(mstop, nu).map_err(mboostrs_error_to_pyerr)?;
-    let control = apply_step(control, step, step_iterations)?;
+    let control = apply_step(
+        control,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
     let preparer = BlueprintPreparer {
         blueprints,
         family_name: family_name.to_string(),
@@ -8876,7 +9139,7 @@ fn cvrisk_selected_gamboost_specs(
         .unbind())
 }
 
-#[pyfunction(signature = (scalar_x, scalar_names, scalar_lambda, scalar_center, scalar_df, bbs_x, bbs_names, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_lambda, bbs_center, bbs_cyclic, bbs_boundary_knots_lo, bbs_boundary_knots_hi, bbs_deriv, bmono_x, bmono_names, bmono_knots, bmono_degree, bmono_differences, bmono_df, bmono_constraint, bmono_type, bmono_lambda2, bmono_niter, bmono_center, btree_x, btree_names, btree_minbucket, btree_minsplit, btree_maxdepth, y, weights, mstop, nu, family_name, family_params, folds, judge=None, offset=None, scalar_by=None, bbs_by=None, bmono_by=None, btree_by=None, bmrf_levels=None, bmrf_names=None, bmrf_k=None, bmrf_df=None, bmrf_lambda=None, bmrf_center=None, bmrf_by=None, bspatial_x1=None, bspatial_x2=None, bspatial_names=None, bspatial_knots=None, bspatial_degree=None, bspatial_differences=None, bspatial_df=None, bspatial_lambda=None, bspatial_center=None, bspatial_by=None, bkernel_x=None, bkernel_names=None, bkernel_bandwidth=None, bkernel_df=None, bkernel_kernel=None, bkernel_center=None, bkernel_by=None, brandom_x=None, brandom_names=None, brandom_n_levels=None, brandom_df=None, brandom_lambda=None, brandom_center=None, brandom_by=None, bmono_C=None, buser_X=None, buser_K=None, buser_names=None, buser_df=None, buser_lambda=None, buser_center=None, buser_by=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", step="fixed", step_iterations=4))]
+#[pyfunction(signature = (scalar_x, scalar_names, scalar_lambda, scalar_center, scalar_df, bbs_x, bbs_names, bbs_knots, bbs_degree, bbs_differences, bbs_df, bbs_lambda, bbs_center, bbs_cyclic, bbs_boundary_knots_lo, bbs_boundary_knots_hi, bbs_deriv, bmono_x, bmono_names, bmono_knots, bmono_degree, bmono_differences, bmono_df, bmono_constraint, bmono_type, bmono_lambda2, bmono_niter, bmono_center, btree_x, btree_names, btree_minbucket, btree_minsplit, btree_maxdepth, y, weights, mstop, nu, family_name, family_params, folds, judge=None, offset=None, scalar_by=None, bbs_by=None, bmono_by=None, btree_by=None, bmrf_levels=None, bmrf_names=None, bmrf_k=None, bmrf_df=None, bmrf_lambda=None, bmrf_center=None, bmrf_by=None, bspatial_x1=None, bspatial_x2=None, bspatial_names=None, bspatial_knots=None, bspatial_degree=None, bspatial_differences=None, bspatial_df=None, bspatial_lambda=None, bspatial_center=None, bspatial_by=None, bkernel_x=None, bkernel_names=None, bkernel_bandwidth=None, bkernel_df=None, bkernel_kernel=None, bkernel_center=None, bkernel_by=None, brandom_x=None, brandom_names=None, brandom_n_levels=None, brandom_df=None, brandom_lambda=None, brandom_center=None, brandom_by=None, bmono_C=None, buser_X=None, buser_K=None, buser_names=None, buser_df=None, buser_lambda=None, buser_center=None, buser_by=None, risk="inbag", trace=false, parallel=true, fold_label="bootstrap", step="fixed", step_iterations=4, selection="inbag", selection_folds=5, selection_seed=None))]
 #[allow(clippy::type_complexity)]
 #[allow(non_snake_case)]
 fn cvrisk_gamboost(
@@ -8972,6 +9235,9 @@ fn cvrisk_gamboost(
     fold_label: &str,
     step: &str,
     step_iterations: u32,
+    selection: &str,
+    selection_folds: usize,
+    selection_seed: Option<u64>,
 ) -> PyResult<(Py<PyArray2<f64>>, Py<PyArray1<f64>>, Vec<usize>, usize)> {
     let risk_kind = match risk {
         "inbag" => RiskKind::Inbag,
@@ -9332,7 +9598,14 @@ fn cvrisk_gamboost(
         .map_err(mboostrs_error_to_pyerr)?
         .with_risk(risk_kind)
         .with_trace(trace);
-    let ctrl = apply_step(ctrl, step, step_iterations)?;
+    let ctrl = apply_step(
+        ctrl,
+        step,
+        step_iterations,
+        selection,
+        selection_folds,
+        selection_seed,
+    )?;
 
     let y_owned = y_arr.to_owned();
     let w_owned = w_arr.to_owned();

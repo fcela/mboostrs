@@ -568,7 +568,8 @@ def refit_with_updates(model, mstop, updates: dict):
     """`model` fitted again with the keyword arguments of `update()` applied.
 
     A keyword is either a `BoostControl` field (`nu`, `risk`, `trace`, `step`,
-    `step_iterations`), a whole `control=` record, or one of the fit arguments
+    `step_iterations`, `selection`, `selection_folds`, `selection_seed`), a
+    whole `control=` record, or one of the fit arguments
     in `_UPDATE_FIT_ARGUMENTS`. Every argument not named keeps the value the
     fit used, and the control's `mstop` is the model's current one unless
     `mstop` (or `control=`) sets another. An unsupported name raises

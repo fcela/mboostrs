@@ -195,6 +195,9 @@ pub enum FallbackReason {
     PureScalarModel,
     /// At least one learner type is unsupported by the Gram route.
     UnsupportedLearnerForGram,
+    /// The base-learner selection rule is out-of-fold, which scores
+    /// candidates through each learner's own fit on held-out rows.
+    SelectionIsNotInbag,
 }
 
 impl FallbackReason {
@@ -208,6 +211,7 @@ impl FallbackReason {
             Self::RiskIsNotInbag => "risk_is_not_inbag",
             Self::PureScalarModel => "pure_scalar_model",
             Self::UnsupportedLearnerForGram => "unsupported_learner_for_gram",
+            Self::SelectionIsNotInbag => "selection_is_not_inbag",
         }
     }
 }
@@ -224,6 +228,7 @@ impl std::str::FromStr for FallbackReason {
             "risk_is_not_inbag" => Ok(Self::RiskIsNotInbag),
             "pure_scalar_model" => Ok(Self::PureScalarModel),
             "unsupported_learner_for_gram" => Ok(Self::UnsupportedLearnerForGram),
+            "selection_is_not_inbag" => Ok(Self::SelectionIsNotInbag),
             other => Err(format!("unknown fallback reason {other:?}")),
         }
     }
