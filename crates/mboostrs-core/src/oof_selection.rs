@@ -566,4 +566,318 @@ mod tests {
             }
         }
     }
+
+    // ─── engine-level behaviour ─────────────────────────────────────────
+
+    use crate::families::Gaussian;
+    use crate::learners::prepare_btree;
+    use rand::RngExt;
+
+    /// `y = 1.5 x1 + noise`, and three candidates: the signal column, a
+    /// 30-column block of pure noise with a light ridge, and a single noise
+    /// column.
+    fn biased_problem(n: usize, w: &[f64]) -> (Vec<PreparedLearner>, Array1<f64>) {
+        let mut rng = ChaCha8Rng::seed_from_u64(42);
+        let x1: Vec<f64> = (0..n).map(|_| rng.random::<f64>() * 2.0 - 1.0).collect();
+        let x3: Vec<f64> = (0..n).map(|_| rng.random::<f64>() * 2.0 - 1.0).collect();
+        let noise_block = Array2::from_shape_fn((n, 30), |_| rng.random::<f64>() * 2.0 - 1.0);
+        let y = Array1::from_shape_fn(n, |i| {
+            1.5 * x1[i]
+                + (rng.random::<f64>() + rng.random::<f64>() + rng.random::<f64>() - 1.5) * 2.0
+        });
+        let weights = Array1::from(w.to_vec());
+        let column = |v: &[f64]| Array2::from_shape_fn((n, 1), |(i, _)| v[i]);
+        let learners = vec![
+            prepare_block_bols(
+                column(&x1),
+                weights.view(),
+                Array2::zeros((1, 1)),
+                true,
+                "x1",
+            ),
+            prepare_block_bols(
+                noise_block,
+                weights.view(),
+                Array2::eye(30) * 2.0,
+                true,
+                "noise30",
+            ),
+            prepare_block_bols(
+                column(&x3),
+                weights.view(),
+                Array2::zeros((1, 1)),
+                true,
+                "x3",
+            ),
+        ];
+        (learners, y)
+    }
+
+    fn fit_rule(
+        rule: SelectionRule,
+        seed: u64,
+        w: &[f64],
+        y_override: Option<&Array1<f64>>,
+    ) -> crate::BoostingPath {
+        let n = w.len();
+        let (mut learners, y) = biased_problem(n, w);
+        let y = y_override.cloned().unwrap_or(y);
+        let mut control = BoostControl::new(150, 0.1).unwrap();
+        if rule != SelectionRule::Inbag {
+            control = control.with_selection(rule, 5, seed).unwrap();
+        }
+        crate::engine::try_fit(
+            &mut learners,
+            y.view(),
+            Array1::from(w.to_vec()).view(),
+            &mut Gaussian,
+            &control,
+            None,
+        )
+        .unwrap()
+    }
+
+    fn share(path: &crate::BoostingPath, learner: usize) -> f64 {
+        path.selected.iter().filter(|&&s| s == learner).count() as f64 / path.selected.len() as f64
+    }
+
+    #[test]
+    fn out_of_fold_rules_stop_selecting_a_flexible_noise_learner() {
+        let w = vec![1.0; 400];
+        let inbag = fit_rule(SelectionRule::Inbag, 0, &w, None);
+        let oob = fit_rule(SelectionRule::Oob, 1, &w, None);
+        let cv = fit_rule(SelectionRule::Cv, 1, &w, None);
+        let shares = |p: &crate::BoostingPath| [share(p, 0), share(p, 1), share(p, 2)];
+        let (si, so, sc) = (shares(&inbag), shares(&oob), shares(&cv));
+        assert!(si[1] > 0.3, "in-sample noise-block share {si:?}");
+        assert!(so[1] < 0.1, "oob noise-block share {so:?}");
+        assert!(sc[1] < 0.1, "cv noise-block share {sc:?}");
+        assert!(
+            so[0] > 0.6 && sc[0] > 0.6,
+            "signal shares oob {so:?} cv {sc:?}"
+        );
+        assert!(inbag.selection_fold.is_empty() && inbag.selection_criterion.is_empty());
+    }
+
+    #[test]
+    fn out_of_fold_path_records_folds_and_is_reproducible() {
+        let w = vec![1.0; 400];
+        let a = fit_rule(SelectionRule::Oob, 7, &w, None);
+        let b = fit_rule(SelectionRule::Oob, 7, &w, None);
+        let c = fit_rule(SelectionRule::Oob, 8, &w, None);
+        assert_eq!(a.selected, b.selected);
+        assert_eq!(a.fitted, b.fitted);
+        assert_eq!(a.selection_fold, b.selection_fold);
+        assert_eq!(a.selection_criterion, b.selection_criterion);
+        assert_ne!(
+            a.selection_fold, c.selection_fold,
+            "the seed moves the draws"
+        );
+        assert_eq!(a.selection_fold.len(), a.selected.len());
+        assert!(a
+            .selection_fold
+            .iter()
+            .all(|f| matches!(f, Some(k) if *k < 5)));
+        assert!(a
+            .selection_criterion
+            .iter()
+            .all(|v| v.is_finite() && *v >= 0.0));
+
+        let cv = fit_rule(SelectionRule::Cv, 7, &w, None);
+        assert_eq!(cv.selection_fold, vec![None; cv.selected.len()]);
+        assert_eq!(cv.selection_criterion.len(), cv.selected.len());
+    }
+
+    /// The update is the winner's fit on all rows: replaying the selections
+    /// with in-sample fits of the recorded learners gives the same model.
+    #[test]
+    fn out_of_fold_update_is_the_full_data_fit() {
+        let w = vec![1.0; 400];
+        let path = fit_rule(SelectionRule::Oob, 3, &w, None);
+        let (mut learners, y) = biased_problem(400, &w);
+        let weights = Array1::from(w.clone());
+        let mut f = Array1::from_elem(400, path.offset);
+        for &s in &path.selected {
+            let u = &y - &f;
+            let (_, pred, _) = learners[s].fit_step_ref(u.view(), weights.view());
+            f = f + 0.1 * &Array1::from(pred.to_vec());
+        }
+        let max = (&f - &path.fitted)
+            .iter()
+            .fold(0.0f64, |m, d| m.max(d.abs()));
+        assert!(max < 1e-10, "replayed fit differs by {max}");
+    }
+
+    /// A zero-weight row is in no fold and enters no fit: changing its
+    /// response leaves the out-of-fold path unchanged.
+    #[test]
+    fn zero_weight_rows_do_not_affect_out_of_fold_selection() {
+        let mut w = vec![1.0; 400];
+        for i in (0..400).step_by(7) {
+            w[i] = 0.0;
+        }
+        let (_, y) = biased_problem(400, &w);
+        let mut y_garbage = y.clone();
+        for i in (0..400).step_by(7) {
+            y_garbage[i] = 1.0e6;
+        }
+        for rule in [SelectionRule::Oob, SelectionRule::Cv] {
+            let clean = fit_rule(rule, 5, &w, Some(&y));
+            let dirty = fit_rule(rule, 5, &w, Some(&y_garbage));
+            assert_eq!(clean.selected, dirty.selected, "{rule:?}");
+            assert_eq!(clean.selection_fold, dirty.selection_fold, "{rule:?}");
+            for (a, b) in clean
+                .selection_criterion
+                .iter()
+                .zip(dirty.selection_criterion.iter())
+            {
+                assert!((a - b).abs() <= 1e-9 * a.abs().max(1.0), "{rule:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn trees_are_selected_out_of_fold() {
+        let n = 300;
+        let mut rng = ChaCha8Rng::seed_from_u64(9);
+        let x = Array2::from_shape_fn((n, 2), |_| rng.random::<f64>());
+        let y = Array1::from_shape_fn(n, |i| {
+            let step = if x[[i, 0]] > 0.5 { 1.0 } else { -1.0 };
+            step + rng.random::<f64>() - 0.5
+        });
+        let w = Array1::from_elem(n, 1.0);
+        let mut learners = vec![
+            prepare_btree(
+                x.slice(ndarray::s![.., 0..1]),
+                w.view(),
+                7,
+                20,
+                1,
+                None,
+                "t1",
+            ),
+            prepare_btree(
+                x.slice(ndarray::s![.., 1..2]),
+                w.view(),
+                7,
+                20,
+                1,
+                None,
+                "t2",
+            ),
+        ];
+        let control = BoostControl::new(60, 0.1)
+            .unwrap()
+            .with_selection(SelectionRule::Oob, 4, 2)
+            .unwrap();
+        let path = crate::engine::try_fit(
+            &mut learners,
+            y.view(),
+            w.view(),
+            &mut Gaussian,
+            &control,
+            None,
+        )
+        .unwrap();
+        assert_eq!(path.selection_fold.len(), 60);
+        assert!(
+            share(&path, 0) > 0.6,
+            "tree on the signal column share {}",
+            share(&path, 0)
+        );
+    }
+
+    #[test]
+    fn continuing_an_out_of_fold_path_is_refused() {
+        let w = vec![1.0; 100];
+        let path = fit_rule(SelectionRule::Inbag, 0, &w, None);
+        let (mut learners, y) = biased_problem(100, &w);
+        let control = BoostControl::new(200, 0.1)
+            .unwrap()
+            .with_selection(SelectionRule::Oob, 5, 0)
+            .unwrap();
+        let warm = crate::engine::WarmStart::from_path(&path);
+        let err = crate::engine::try_fit_continue(
+            &mut learners,
+            y.view(),
+            Array1::from(w).view(),
+            &mut Gaussian,
+            &control,
+            &warm,
+        )
+        .err()
+        .unwrap();
+        assert!(err.to_string().contains("selection='inbag'"), "{err}");
+    }
+
+    #[test]
+    fn invalid_fold_count_is_rejected() {
+        let err = BoostControl::new(10, 0.1)
+            .unwrap()
+            .with_selection(SelectionRule::Oob, 1, 0)
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("at least 2"), "{err}");
+        assert!("bogus".parse::<SelectionRule>().is_err());
+        assert_eq!("cv".parse::<SelectionRule>().unwrap(), SelectionRule::Cv);
+    }
+
+    /// Distributional fits: the location depends on x1 only. Both LSS
+    /// methods record one fold and criterion per parameter update, and the
+    /// out-of-fold rule selects the noise block for the location far less
+    /// often than the in-sample rule does.
+    #[test]
+    fn distributional_fits_select_out_of_fold() {
+        let n = 400;
+        let w = vec![1.0; n];
+        let ws = Array1::from(w.clone());
+        let fit = |noncyclic: bool, rule: SelectionRule| {
+            let (learners, y) = biased_problem(n, &w);
+            let mut per_param = vec![learners.clone(), learners];
+            let family = crate::lss::make_family("gaussianlss", 2).unwrap();
+            let mut control = BoostControl::new(120, 0.1).unwrap();
+            if rule != SelectionRule::Inbag {
+                control = control.with_selection(rule, 5, 4).unwrap();
+            }
+            if noncyclic {
+                crate::lss::try_fit_lss_noncyclic(
+                    &mut per_param,
+                    y.view(),
+                    ws.view(),
+                    family.as_ref(),
+                    &control,
+                    None,
+                )
+            } else {
+                crate::lss::try_fit_lss(
+                    &mut per_param,
+                    y.view(),
+                    ws.view(),
+                    family.as_ref(),
+                    &control,
+                    None,
+                    None,
+                )
+            }
+            .unwrap()
+        };
+        for noncyclic in [false, true] {
+            let inbag = fit(noncyclic, SelectionRule::Inbag);
+            let oob = fit(noncyclic, SelectionRule::Oob);
+            for param in &oob.per_param {
+                assert_eq!(param.selection_fold.len(), param.selected.len());
+                assert_eq!(param.selection_criterion.len(), param.selected.len());
+                assert!(param.selection_fold.iter().all(|f| f.is_some()));
+            }
+            for param in &inbag.per_param {
+                assert!(param.selection_fold.is_empty());
+            }
+            let (si, so) = (share(&inbag.per_param[0], 1), share(&oob.per_param[0], 1));
+            assert!(!oob.per_param[0].selected.is_empty());
+            assert!(
+                so < 0.5 * si && so < 0.15,
+                "noncyclic={noncyclic}: mu noise share inbag {si} oob {so}"
+            );
+        }
+    }
 }
