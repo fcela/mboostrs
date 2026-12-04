@@ -15,15 +15,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   split into `selection_folds` folds once; `"oob"` draws one fold per
   iteration (seeded by `selection_seed` and the iteration), fits each candidate
   on the other folds and scores it on the drawn fold, and `"cv"` sums that
-  score over all folds. The model's update is the selected learner fitted on
-  all rows times `nu`, as under the in-sample rule. The in-sample rule
-  favours learners with more effective degrees of freedom, which fit part of
-  the gradient's noise (Hofner, Mayr, Robinzonov and Schmid 2011); on
-  `y = sin(2 pi x1) + noise` with candidates `bbs(x1, df=4)`, a centered
-  `bbs(x1) %X% bbs(x2)` tensor and `bbs(x3, df=4)`, the tensor wins 46% of
-  200 in-sample iterations and none under `"oob"` or `"cv"`. Each learner
-  factorizes its normal equations once per fold complement before the first
-  iteration, so a step is a cached solve per candidate. Supported for
+  score over all folds. Each fold is scored against the gradient of a copy of
+  the model fitted without that fold. The model's update is the selected
+  learner fitted on all rows times `nu`, as under the in-sample rule. The
+  in-sample rule favours learners with more effective degrees of freedom,
+  which fit part of the gradient's noise (Hofner, Mayr, Robinzonov and Schmid
+  2011); on `y = sin(2 pi x1) + noise` (600 rows, 200 iterations) with
+  candidates `bbs(x1, df=4)`, a centered `bbs(x1) %X% bbs(x2)` tensor and
+  `bbs(x3, df=4)`, the tensor wins 80% of the iterations in sample, 24% under
+  `"oob"` and 2% under `"cv"`. `"oob"` scores one fold per iteration and
+  chooses nearly at random among signal-free learners once the signal is
+  fitted (`bbs(x3)` took 26% of its iterations). Each learner factorizes its
+  normal equations once per fold complement before the first iteration, so a
+  step is a cached solve per candidate. Supported for
   `gamboost`, `glmboost`, trees (fitted on the fold complement), multinomial
   Kronecker learners (folds keep a row's classes together), and `gamboostLSS`:
   `"cyclic"` chooses the learner within each parameter out of fold and

@@ -134,8 +134,15 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
       errors: `selection_folds` times the cost of ``"oob"``, with no
       iteration-to-iteration randomness in the choice.
 
-    Under every rule the update applied to the model is the selected learner
-    fitted on all rows, so only the choice of learner is made out of sample.
+    The gradient a fold is scored against comes from a copy of the model
+    that never saw that fold: it starts at the same offset and, at every
+    iteration, moves by the selected learner's fit on the other folds. The
+    full model cannot be used for this, because it has already fitted part
+    of the held-out rows' noise along every learner it selected, which makes
+    those learners look worse out of fold than an unused learner of pure
+    noise. Under every rule the update applied to the model is the selected
+    learner fitted on all rows, so only the choice of learner is made out of
+    sample.
 
     The out-of-fold rules remove a bias of the in-sample rule. A learner with
     more effective degrees of freedom -- a tensor-product surface, a
@@ -151,6 +158,17 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
     counterpart of stochastic gradient boosting, which fits each iteration on
     a random subsample of the rows (Friedman 2002, "Stochastic gradient
     boosting", *Computational Statistics & Data Analysis* 38(4)).
+
+    One fold is a noisy score. While the gradient still holds signal the
+    learner that carries it wins; once the signal is fitted, ``"oob"``
+    chooses among learners that carry none nearly at random, so a noise
+    term can still collect a sizeable share of the late iterations. On
+    ``y = sin(2 pi x1) + noise`` (600 rows, 200 iterations) with
+    ``bbs(x1, df=4)``, a centered ``bbs(x1) %X% bbs(x2)`` tensor and
+    ``bbs(x3, df=4)``, the tensor was selected in 80% of the iterations
+    under ``"inbag"``, 24% under ``"oob"`` and 2% under ``"cv"``, and
+    ``bbs(x3)`` in 6%, 26% and 2%. Use ``"cv"`` when the selection
+    frequencies themselves are of interest.
 
     Each learner factorizes its penalized normal equations once per fold
     complement before the first iteration, so an ``"oob"`` iteration costs
