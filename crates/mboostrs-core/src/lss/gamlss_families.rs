@@ -2033,6 +2033,36 @@ impl LssFamily for LogisticLSS {
     fn clone_box(&self) -> Box<dyn LssFamily> {
         Box::new(LogisticLSS)
     }
+    /// The exact negative Hessian in `(mu, log sigma)`. With
+    /// `z = (y - mu) / sigma`, `F` the logistic CDF at `z` and `f = F (1 - F)`:
+    /// `-l_mumu = 2 f / sigma^2`, `-l_mus = (2 f z + 2 F - 1) / sigma` and
+    /// `-l_ss = 2 z^2 f + z (2 F - 1)`. The trait's central differences use a
+    /// step of `1e-5 (1 + |mu|)`, which is not small against `sigma` when the
+    /// response is far from zero and the scale is small (a response near 120
+    /// with `sigma` below 1e-3 in the refit that motivated this); the
+    /// differenced information was then too inaccurate for Newton's method
+    /// in `gamlss_refit` to converge.
+    fn neg_hessian(&self, y: &[f64], etas: &[Array1<f64>], out: &mut [f64]) {
+        let eta_mu = etas[0].as_slice().expect("eta contiguous");
+        let eta_sigma = etas[1].as_slice().expect("eta contiguous");
+        for i in 0..y.len() {
+            let sigma = eta_sigma[i].exp();
+            let z = (y[i] - eta_mu[i]) / sigma;
+            let logistic = if z >= 0.0 {
+                1.0 / (1.0 + (-z).exp())
+            } else {
+                let e = z.exp();
+                e / (1.0 + e)
+            };
+            let f = logistic * (1.0 - logistic);
+            let centred = 2.0 * logistic - 1.0;
+            out[i * 4] = 2.0 * f / (sigma * sigma);
+            let cross = (2.0 * f * z + centred) / sigma;
+            out[i * 4 + 1] = cross;
+            out[i * 4 + 2] = cross;
+            out[i * 4 + 3] = 2.0 * z * z * f + z * centred;
+        }
+    }
 }
 
 // ─── ZeroAdjustedGammaLSS (ZAGA) — 3 param, log/log/logit ──────

@@ -69,7 +69,11 @@ def test_selection_record_is_on_the_execution_report(fits):
     assert len(oob.selection_fold) == 200 == len(oob.selection_criterion)
     assert all(fold in range(5) for fold in oob.selection_fold)
     assert all(np.isfinite(value) and value >= 0 for value in oob.selection_criterion)
-    assert "selection_is_not_inbag" in oob.fallback_reasons
+    # A Gaussian fit of linear learners selects out of fold from cached
+    # cross-products.
+    assert oob.route == "gaussian_gram_oof"
+    assert oob.fallback_reasons == ()
+    assert fits["cv"].execution_report().route == "gaussian_gram_oof"
 
     cv = fits["cv"].execution_report()
     assert cv.selection_fold == (None,) * 200
@@ -79,6 +83,18 @@ def test_selection_record_is_on_the_execution_report(fits):
     sliced = fits["oob"][50].execution_report()
     assert sliced.selection_fold == oob.selection_fold[:50]
     assert sliced.to_dict()["selection_criterion"] == list(oob.selection_criterion[:50])
+
+
+def test_other_families_select_out_of_fold_on_the_general_route():
+    data = _data(n=300, seed=2)
+    control = mb.boost_control(40, 0.1, selection="oob", selection_seed=3)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        model = mb.gamboost(FORMULA, data=data, control=control, family=mb.Laplace())
+    report = model.execution_report()
+    assert report.route != "gaussian_gram_oof"
+    assert "selection_is_not_inbag" in report.fallback_reasons
+    assert len(report.selection_fold) == 40
 
 
 def test_seed_reproduces_the_path_and_changes_it():

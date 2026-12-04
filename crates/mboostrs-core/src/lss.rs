@@ -1016,20 +1016,13 @@ impl LssOof {
             u,
             ..
         } = self;
-        for (fold, fold_etas) in etas.iter_mut().enumerate() {
-            let eta = &mut fold_etas[p];
-            folds.complement_fit(
-                &mut learners[learner],
-                &mut states[p][learner],
-                fold,
-                u[p][fold].view(),
-                |pred| {
-                    for (e, &v) in eta.iter_mut().zip(pred.iter()) {
-                        *e += scale * v;
-                    }
-                },
-            );
-        }
+        folds.advance(
+            &mut learners[learner],
+            &mut states[p][learner],
+            &u[p],
+            etas.iter_mut().map(|fold_etas| &mut fold_etas[p]).collect(),
+            scale,
+        );
     }
 }
 

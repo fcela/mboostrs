@@ -1791,6 +1791,44 @@ mod tests {
     }
 
     #[test]
+    fn logistic_lss_neg_hessian_is_exact_for_a_small_scale_far_from_zero() {
+        // A response near 120 with sigma about 1e-3: differences of the
+        // gradient with steps scaled to sigma, against the exact Hessian.
+        let y = [120.0004, 119.9991, 120.0013, 119.9998];
+        let n = y.len();
+        let etas = vec![
+            Array1::from(vec![120.0, 120.0005, 120.0001, 119.9993]),
+            Array1::from(vec![-7.0, -6.5, -7.4, -6.9]),
+        ];
+        let mut hess = vec![0.0; n * 4];
+        LogisticLSS.neg_hessian(&y, &etas, &mut hess);
+        let ones = vec![1.0; n];
+        for b in 0..2 {
+            for i in 0..n {
+                let step = if b == 0 {
+                    1e-6 * etas[1][i].exp()
+                } else {
+                    1e-6
+                };
+                let (mut up, mut down) = (etas.clone(), etas.clone());
+                up[b][i] += step;
+                down[b][i] -= step;
+                for a in 0..2 {
+                    let (mut gu, mut gd) = (vec![0.0; n], vec![0.0; n]);
+                    LogisticLSS.ngradient(a, &y, &up, &ones, &mut gu);
+                    LogisticLSS.ngradient(a, &y, &down, &ones, &mut gd);
+                    let fd = -(gu[i] - gd[i]) / (2.0 * step);
+                    let got = hess[i * 4 + a * 2 + b];
+                    assert!(
+                        (got - fd).abs() < 1e-5 * (1.0 + fd.abs()),
+                        "obs {i} d2/d eta_{a} d eta_{b}: {got} != {fd}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn inverse_gaussian_lss_risk_matches_gamlss_dist() {
         // -sum(dIG(y, mu, sigma, log = TRUE)) from gamlss.dist, computed on the
         // same point before this family was written.

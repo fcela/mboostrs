@@ -124,8 +124,10 @@ impl RefitFamily {
 /// tolerance), `stationary` (the parameters and criterion stopped moving),
 /// `flat` (no descent step, gradient below 1e-4 of the criterion's size),
 /// `no_smoothing_parameters`, and the non-converged `no_descent`,
-/// `iteration_limit`, `pirls_iteration_limit` and `outer_iteration_limit`.
-pub const STOP_REASONS: [&str; 8] = [
+/// `iteration_limit`, `pirls_iteration_limit`, `outer_iteration_limit` and
+/// `damped_steps` (the outer iteration of a LAML refit accepted only short
+/// steps several times in a row; see `laml::optimize`).
+pub const STOP_REASONS: [&str; 9] = [
     "gradient",
     "stationary",
     "flat",
@@ -134,6 +136,7 @@ pub const STOP_REASONS: [&str; 8] = [
     "iteration_limit",
     "pirls_iteration_limit",
     "outer_iteration_limit",
+    "damped_steps",
 ];
 
 /// Relative size of the smallest change in a REML or LAML criterion that the
