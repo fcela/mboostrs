@@ -48,9 +48,9 @@ MIN_GAIN = 0.01
 MAX_TERMS = 15
 #: Pair surfaces with the largest effect also get a finer (20-knot) version.
 DENSE_PAIRS = 3
-ROWS = 30000
+ROWS = int(os.environ.get("KUMO_DISTILL_ROWS", 30000))
 NU = 0.3
-STEPS = 20000
+STEPS = int(os.environ.get("KUMO_DISTILL_STEPS", 20000))
 #: Candidate fits run in parallel processes, each with this many Rayon threads.
 WORKERS = 5
 THREADS = 2

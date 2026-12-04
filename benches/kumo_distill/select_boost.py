@@ -19,6 +19,7 @@ smallest one whose training CRPS is within 1% of the best on the grid; it is
 then fitted to the real outcomes (stylized.fit_real).
 """
 import json
+import os
 import sys
 import time
 
@@ -86,7 +87,7 @@ def main(tid, seed, selection):
            "real": fit_real(chosen, family, L["TR"], L["TE"], L["ytr"], L["yte"], seed),
            "seconds": round(time.perf_counter() - t0)}
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / f"boost_{tid}__{seed}__{selection}.json").write_text(json.dumps(res, indent=1))
+    (RESULTS / f"boost_{tid}__{seed}__{selection}{os.environ.get('KUMO_DISTILL_TAG', '')}.json").write_text(json.dumps(res, indent=1))
     print(json.dumps({k: res[k] for k in ("task", "selection", "kumo_crps_test", "kept", "model", "seconds")}))
 
 
