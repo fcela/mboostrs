@@ -114,10 +114,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   others are computed the first time it is selected. Selections, criteria,
   coefficients and fitted values agree with the previous route to rounding
   error. On 30,000 rows with 13 learners (8 `bols`/centered `bbs` main effects
-  and 5 centered tensor surfaces, two of them 22 x 22 coefficients), 2,000
-  steps took OOB_BEFORE s with `"oob"` and CV_BEFORE s with `"cv"` and now take
-  OOB_AFTER s and CV_AFTER s, against INBAG s with `"inbag"` (wall time on a
-  loaded 10-core machine). The route holds held-out Grams and complement
+  and 5 centered tensor surfaces, two of them 576 coefficients each; 1,816
+  coefficients in all), 2,000 steps with `nu=0.3` took 107 s with `"oob"` and
+  306 s with `"cv"` and now take 33 s and 37 s, against 20 s with `"inbag"`
+  (best of three on a shared 10-core machine; CPU time fell from 218 s and
+  741 s to 37 s and 44 s; `benches/bench_oob_selection_tensors.py`). The route holds held-out Grams and complement
   factorizations for every learner and, per selected learner, `K + 1`
   matrices of `P x p` values (`P` total coefficients, `K` folds); it runs only
   when that cache, with every learner selected, fits in 1 GiB (about 4,700
@@ -127,7 +128,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   families fit scalar and block `bols` learners on the fold complements
   without swapping the fold's factorization into the learner, so each
   (candidate, fold) pair is a parallel task and only the fold's rows are
-  predicted when scoring.
+  predicted when scoring; on `benches/bench_oob_selection.py laplace`
+  (20,000 rows, 30 `bbs`, 100 steps) `"oob"` went from 1.5 s to 1.1 s and
+  `"cv"` from 2.5 s to 1.9 s.
 - **Options that had no effect are refused or honoured.** `knot_placement=
   "quantile"` on a tensor margin was accepted and ignored; it now sets the
   margin's knots. A `bbs` with a factor `by=` and `knot_placement="quantile"`
