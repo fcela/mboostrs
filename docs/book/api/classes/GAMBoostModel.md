@@ -35,7 +35,7 @@ GAMBoostModel(
 
 Fitted generalized additive boosting model.
 
-Source: [`python/mboostrs/gamboost.py` lines 904-4951](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L904-L4951)
+Source: [`python/mboostrs/gamboost.py` lines 904-4957](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L904-L4957)
 
 ## Members
 
@@ -1435,7 +1435,8 @@ replaced and every other argument as the original fit had it.
   grows the existing model; with them it is the refit's `mstop`,
   which otherwise stays at the current one.
 - `kwargs` (dict): Arguments to change in the refit: the control fields `nu`,
-  `risk`, `trace`, `step` and `step_iterations`, a whole
+  `risk`, `trace`, `step`, `step_iterations`,
+  `selection`, `selection_folds` and `selection_seed`, a whole
   `control=` record, or the fit arguments `family`, `weights`,
   `offset`, `bins`, `subsample`, `subsample_seed` and
   `weight_policy`. Any other name raises `TypeError`.
@@ -1445,7 +1446,7 @@ replaced and every other argument as the original fit had it.
 GAMBoostModel
     Updated model.
 
-Source: [`python/mboostrs/gamboost.py` lines 4714-4748](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4714-L4748)
+Source: [`python/mboostrs/gamboost.py` lines 4714-4749](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4714-L4749)
 
 (gamboostmodel-continue_to)=
 ## `GAMBoostModel.continue_to`
@@ -1488,4 +1489,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamboost.py` lines 4750-4813](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4750-L4813)
+Source: [`python/mboostrs/gamboost.py` lines 4751-4814](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamboost.py#L4751-L4814)

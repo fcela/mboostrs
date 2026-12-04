@@ -12,7 +12,10 @@ BoostControl(
     risk: ForwardRef('str'),
     trace: ForwardRef('bool'),
     step: ForwardRef('str') = 'fixed',
-    step_iterations: ForwardRef('int') = 4
+    step_iterations: ForwardRef('int') = 4,
+    selection: ForwardRef('str') = 'inbag',
+    selection_folds: ForwardRef('int') = 5,
+    selection_seed: ForwardRef('int | None') = None
 )
 ```
 
@@ -42,8 +45,15 @@ How long to boost, and how far each step goes.
 - `step_iterations` (int, default 4): Golden-section refinement steps per boosting iteration under
   `step="line_search"`. The grid has already bracketed the minimum, so
   small values suffice.
+- `selection` ({"inbag", "oob", "cv"}, default "inbag"): How each iteration chooses its base learner; see
+  `boost_control`.
+- `selection_folds` (int, default 5): Number of folds the out-of-fold selection rules use.
+- `selection_seed` (int or None): Seed of the fold partition and of the per-iteration fold draw. A
+  control built with `selection_seed=None` under `"oob"` or
+  `"cv"` holds the seed drawn for it, so the fitted model records the
+  seed that reproduces it.
 
-Source: [`python/mboostrs/_control.py` lines 25-78](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L25-L78)
+Source: [`python/mboostrs/_control.py` lines 30-101](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L30-L101)
 
 ## Members
 
@@ -68,4 +78,4 @@ str
     For example `"100 iterations at nu=0.1, risk='inbag'"`; the step
     rule is appended when it is not `"fixed"`.
 
-Source: [`python/mboostrs/_control.py` lines 67-78](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L67-L78)
+Source: [`python/mboostrs/_control.py` lines 85-101](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L85-L101)
