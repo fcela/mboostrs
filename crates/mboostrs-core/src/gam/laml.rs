@@ -333,10 +333,29 @@ pub(crate) struct LamlOptimum {
     pub hessian: Array2<f64>,
 }
 
+/// A line search that accepts less than this fraction of its step has taken
+/// a damped step.
+pub(crate) const DAMPED_STEP: f64 = 1.0 / 16.0;
+
+/// Consecutive damped BFGS iterations after which [`optimize`] stops without
+/// convergence (stop reason `damped_steps`).
+const MAX_DAMPED_ITERATIONS: usize = 2;
+
 /// BFGS on `rho` in `[-bound, bound]^m`, from `rho0` with starting Hessian
 /// `hess0` (made positive definite) and coefficients `beta0`. `evaluate`
 /// returns the criterion and its gradient at `rho`, starting its inner
 /// optimization from the coefficients it is given.
+///
+/// A damped iteration (the line search accepted less than [`DAMPED_STEP`]
+/// of a quasi-Newton step that promised a decrease above the criterion's
+/// resolution) shows that the inverse-Hessian approximation
+/// predicts steps far too long. It is then replaced by the scaled identity
+/// `(s'y / y'y) I` from that step instead of updated. After
+/// [`MAX_DAMPED_ITERATIONS`] damped iterations in a row the iteration stops,
+/// not converged, with stop reason `damped_steps`. Without this rule a
+/// location-scale refit whose criterion keeps falling toward smoothing
+/// parameters at which the penalized likelihood has no regular maximum ran
+/// all 200 iterations, each with ten or more line-search trials.
 pub(crate) fn optimize(
     evaluate: &Evaluator<'_>,
     rho0: &Array1<f64>,
@@ -363,6 +382,7 @@ pub(crate) fn optimize(
     let mut iterations = 0;
     let mut converged = m == 0;
     let mut gradient_norm = 0.0;
+    let mut damped = 0;
     let mut stop = if m == 0 {
         "no_smoothing_parameters"
     } else {
@@ -406,6 +426,8 @@ pub(crate) fn optimize(
         if longest > 5.0 {
             step *= 5.0 / longest;
         }
+        // The decrease the whole step promises to first order.
+        let predicted = -step.dot(&g_free);
         let mut alpha = 1.0;
         let mut accepted = None;
         let mut trials = 0;
@@ -457,7 +479,21 @@ pub(crate) fn optimize(
         let s = &trial - &rho;
         let yv = &new_eval.grad - &eval.grad;
         let sy = s.dot(&yv);
-        if sy > 1e-12 {
+        // A short step near the optimum, where the whole step promises less
+        // than the criterion's rounding, is not a damped step.
+        if alpha < DAMPED_STEP && predicted > criterion_resolution(eval.value) {
+            damped += 1;
+        } else {
+            damped = 0;
+        }
+        if damped > 0 {
+            // Restart from the scaled identity: the BFGS matrix predicted a
+            // step at least 16 times too long.
+            let yy = yv.dot(&yv);
+            if sy > 1e-12 && yy > 0.0 {
+                hinv = Array2::eye(m) * (sy / yy);
+            }
+        } else if sy > 1e-12 {
             // BFGS update of the inverse Hessian.
             let hy = hinv.dot(&yv);
             let yhy = yv.dot(&hy);
@@ -476,6 +512,10 @@ pub(crate) fn optimize(
         {
             converged = true;
             stop = "stationary";
+        }
+        if !converged && damped >= MAX_DAMPED_ITERATIONS {
+            stop = "damped_steps";
+            break;
         }
     }
     if trace {
@@ -502,4 +542,85 @@ pub(crate) fn optimize(
         stop,
         hessian,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    /// A one-parameter criterion value and gradient with empty fit pieces.
+    fn eval_at(value: f64, grad: f64) -> LamlEval {
+        LamlEval {
+            value,
+            grad: Array1::from(vec![grad]),
+            beta: Array1::zeros(1),
+            ainv: Array2::zeros((1, 1)),
+            xtwx: Array2::zeros((1, 1)),
+        }
+    }
+
+    #[test]
+    fn optimize_stops_after_consecutive_damped_iterations() {
+        // V(rho) = rho falls without bound, but the criterion can only be
+        // evaluated within 0.01 of the lowest point evaluated so far, as a
+        // refit can only be evaluated where its inner solve converges. Every
+        // BFGS step is cut to about 1/128 of its length.
+        let lowest = Cell::new(0.0f64);
+        let calls = Cell::new(0usize);
+        let evaluate = |rho: &Array1<f64>, _: &Array1<f64>| {
+            calls.set(calls.get() + 1);
+            let r = rho[0];
+            if r < lowest.get() - 0.01 {
+                return None;
+            }
+            lowest.set(lowest.get().min(r));
+            Some(eval_at(r, 1.0))
+        };
+        let opt = optimize(
+            &evaluate,
+            &Array1::zeros(1),
+            &Array2::eye(1),
+            &Array1::zeros(1),
+            20.0,
+            200,
+            1e-7,
+        )
+        .unwrap();
+        assert!(!opt.converged);
+        assert_eq!(opt.stop, "damped_steps");
+        assert_eq!(opt.iterations, MAX_DAMPED_ITERATIONS);
+        // One start evaluation and at most 30 line-search trials per
+        // iteration; without the rule the iteration ran to its limit of 200.
+        assert!(
+            calls.get() <= 1 + 30 * MAX_DAMPED_ITERATIONS,
+            "{}",
+            calls.get()
+        );
+    }
+
+    #[test]
+    fn optimize_recovers_from_one_damped_iteration() {
+        // A steep quadratic, V = 1e4 (rho - 0.99)^2, started at rho = 1 with
+        // an identity Hessian: the first step is cut to 1/256 of its length.
+        // The inverse Hessian is then reset to s'y / y'y = 1 / 2e4, which is
+        // exact, and the next step reaches the minimum.
+        let evaluate = |rho: &Array1<f64>, _: &Array1<f64>| {
+            let d = rho[0] - 0.99;
+            Some(eval_at(1e4 * d * d, 2e4 * d))
+        };
+        let opt = optimize(
+            &evaluate,
+            &Array1::from(vec![1.0]),
+            &Array2::eye(1),
+            &Array1::zeros(1),
+            20.0,
+            200,
+            1e-7,
+        )
+        .unwrap();
+        assert!(opt.converged, "stopped at {}", opt.stop);
+        assert!((opt.rho[0] - 0.99).abs() < 1e-6, "{}", opt.rho[0]);
+        assert!(opt.iterations <= 4, "{} iterations", opt.iterations);
+    }
 }

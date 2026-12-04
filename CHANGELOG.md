@@ -137,6 +137,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `mb.gamlss_refit` stops in bounded time when the penalized likelihood has no
+  regular maximum. With several smooths over the same variables (centred
+  tensors and `bbs(x, by=factor)` terms), the mean can interpolate a few rows
+  at small smoothing parameters, and the scale's linear predictor at those
+  rows then falls toward minus infinity. The inner Newton iteration for the
+  coefficients ran to its 200-iteration limit at every REML criterion
+  evaluation there, and a 1,200-row LogisticLSS refit ran for more than 30
+  minutes. The inner solve now stops, not converged, after 8 consecutive
+  steps that the line search had to cut below 1/16, or when Newton's
+  decrement has not halved in 20 iterations, and the criterion is not
+  evaluated at that smoothing parameter. The smoothing-parameter iteration
+  (BFGS) restarts its Hessian approximation after a step cut below 1/16 and
+  stops after two such iterations in a row with stop reason `damped_steps`.
+  `gamlss_refit` now warns when its smoothing-parameter iteration did not
+  converge, as `gam_refit` does, and `refit.convergence["inner_failures"]`
+  counts the inner solves that did not converge. LogisticLSS has an exact
+  Hessian; the finite differences it replaces used a step of `1e-5 (1 + |mu|)`,
+  which is 11% wrong at a response near 120 with sigma 1e-3. Refits that
+  converged before reach the same optimum (fitted values within 1e-5).
 - **`bspatial(x, z, center=TRUE)` in `gam_refit` and `gamlss_refit`.** The
   refit ignored `center=TRUE` and built the uncentered bivariate spline. It now
   uses the centered reparametrization of the boosted term: the design times the

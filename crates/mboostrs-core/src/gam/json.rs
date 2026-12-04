@@ -236,6 +236,7 @@ impl LssRefitResult {
             "stop_reason": self.stop_reason, "evaluations": self.evaluations,
             "restarted": self.restarted, "restart_iterations": self.restart_iterations,
             "seconds": self.seconds, "inner_iterations": self.inner_iterations,
+            "inner_failures": self.inner_failures,
             "information_floored": self.information_floored, "edf_total": self.edf_total,
             "n": self.n,
         })
@@ -296,6 +297,7 @@ impl LssRefitResult {
                 .get("inner_iterations")
                 .and_then(Value::as_u64)
                 .unwrap_or(0) as usize,
+            inner_failures: v.get("inner_failures").and_then(Value::as_u64).unwrap_or(0) as usize,
             information_floored: bool_of(v, "information_floored")?,
             edf_total: f64_of(v, "edf_total")?,
             n: usize_of(v, "n")?,
