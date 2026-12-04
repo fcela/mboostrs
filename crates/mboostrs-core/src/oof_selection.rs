@@ -378,7 +378,7 @@ mod tests {
         let folds = SelectionFolds::new(&control(SelectionRule::Cv, 4, 9), &w, 1)
             .unwrap()
             .unwrap();
-        let mut seen = vec![0usize; 23];
+        let mut seen = [0usize; 23];
         let mut sizes = Vec::new();
         for fold in 0..4 {
             sizes.push(folds.rows(fold).len());
@@ -787,27 +787,71 @@ mod tests {
         );
     }
 
+    /// A path continued from its first 60 steps takes the steps a cold fit
+    /// of the full length takes, and carries the whole selection record.
     #[test]
-    fn continuing_an_out_of_fold_path_is_refused() {
-        let w = vec![1.0; 100];
-        let path = fit_rule(SelectionRule::Inbag, 0, &w, None);
-        let (mut learners, y) = biased_problem(100, &w);
-        let control = BoostControl::new(200, 0.1)
-            .unwrap()
-            .with_selection(SelectionRule::Oob, 5, 0)
-            .unwrap();
-        let warm = crate::engine::WarmStart::from_path(&path);
+    fn continuing_an_out_of_fold_path_matches_a_cold_fit() {
+        let w = vec![1.0; 300];
+        let weights = Array1::from(w.clone());
+        let control = |mstop: u32| {
+            BoostControl::new(mstop, 0.1)
+                .unwrap()
+                .with_selection(SelectionRule::Oob, 5, 13)
+                .unwrap()
+        };
+        let (mut learners, y) = biased_problem(300, &w);
+        let short = crate::engine::try_fit(
+            &mut learners,
+            y.view(),
+            weights.view(),
+            &mut Gaussian,
+            &control(60),
+            None,
+        )
+        .unwrap();
+        let (mut learners, _) = biased_problem(300, &w);
+        let warm = crate::engine::WarmStart::from_path(&short);
+        let continued = crate::engine::try_fit_continue(
+            &mut learners,
+            y.view(),
+            weights.view(),
+            &mut Gaussian,
+            &control(150),
+            &warm,
+        )
+        .unwrap();
+        let (mut learners, _) = biased_problem(300, &w);
+        let cold = crate::engine::try_fit(
+            &mut learners,
+            y.view(),
+            weights.view(),
+            &mut Gaussian,
+            &control(150),
+            None,
+        )
+        .unwrap();
+        assert_eq!(continued.selected, cold.selected);
+        assert_eq!(continued.selection_fold, cold.selection_fold);
+        assert_eq!(continued.selection_criterion.len(), 150);
+        let max = (&continued.fitted - &cold.fitted)
+            .iter()
+            .fold(0.0f64, |m, d| m.max(d.abs()));
+        assert!(max < 1e-10, "continued differs from cold by {max}");
+
+        let mut bare = crate::engine::WarmStart::from_path(&short);
+        bare.selection_fold = &[];
+        let (mut learners, _) = biased_problem(300, &w);
         let err = crate::engine::try_fit_continue(
             &mut learners,
             y.view(),
-            Array1::from(w).view(),
+            weights.view(),
             &mut Gaussian,
-            &control,
-            &warm,
+            &control(150),
+            &bare,
         )
         .err()
         .unwrap();
-        assert!(err.to_string().contains("selection='inbag'"), "{err}");
+        assert!(err.to_string().contains("selection record"), "{err}");
     }
 
     #[test]

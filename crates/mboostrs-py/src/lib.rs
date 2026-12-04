@@ -4284,6 +4284,8 @@ fn fit_gamboost_continue_specs(
         nuisance_at_resume: scalar_nuisance.last().copied().flatten(),
         nuisance_vec_at_resume: warm_nuisance.last().map(Vec::as_slice).unwrap_or(&[]),
         residual: residual.view(),
+        selection_fold: &[],
+        selection_criterion: &[],
     };
 
     let family_name_owned = family_name.to_string();

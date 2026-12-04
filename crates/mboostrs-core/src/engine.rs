@@ -114,6 +114,14 @@ pub struct WarmStart<'a> {
     /// retained, in which case it is recomputed and the continued path agrees
     /// with a cold one to machine precision rather than bit for bit.
     pub residual: ArrayView1<'a, f64>,
+    /// The retained path's out-of-fold selection record
+    /// ([`BoostingPath::selection_fold`]); empty for an in-sample path. A
+    /// continuation under an out-of-fold rule needs one entry per retained
+    /// iteration.
+    pub selection_fold: &'a [Option<usize>],
+    /// The retained path's out-of-fold criterion per iteration
+    /// ([`BoostingPath::selection_criterion`]).
+    pub selection_criterion: &'a [f64],
 }
 
 impl<'a> WarmStart<'a> {
@@ -135,6 +143,8 @@ impl<'a> WarmStart<'a> {
                 .map(Vec::as_slice)
                 .unwrap_or(&[]),
             residual: path.residual.view(),
+            selection_fold: &path.selection_fold,
+            selection_criterion: &path.selection_criterion,
         }
     }
 
@@ -1113,12 +1123,21 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     // through the learners' own fits; the Gram and packed routes select by
     // in-sample identities only, so these rules run on the general route.
     let oof_selection = control.selection != SelectionRule::Inbag;
-    if oof_selection && warm.is_some() {
-        return Err(MboostrsError::Control(format!(
-            "continuing a boosting path is supported for selection='inbag' \
-             only; refit selection='{}' from the start",
-            control.selection.as_str()
-        )));
+    // The fold partition depends only on the seed and the weights, and each
+    // step's draw only on the seed and the iteration, so a continued path
+    // takes the steps a cold one would. It needs the retained steps' record
+    // to report the whole path.
+    if let Some(state) = warm.filter(|_| oof_selection) {
+        let retained = state.selected.len();
+        if state.selection_fold.len() != retained || state.selection_criterion.len() != retained {
+            return Err(MboostrsError::Control(format!(
+                "continuing a selection='{}' path needs its out-of-fold \
+                 selection record for each of the {retained} retained \
+                 iterations; the warm start carries {}. Refit from the start",
+                control.selection.as_str(),
+                state.selection_fold.len()
+            )));
+        }
     }
     if options.collect_report && oof_selection {
         fallback_reasons.push(FallbackReason::SelectionIsNotInbag);
@@ -1361,6 +1380,10 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         .map(|folds| folds.states(learners, parallel_block));
     let mut selection_fold: Vec<Option<usize>> = Vec::new();
     let mut selection_criterion: Vec<f64> = Vec::new();
+    if let Some(state) = warm.filter(|_| oof_selection) {
+        selection_fold.extend_from_slice(state.selection_fold);
+        selection_criterion.extend_from_slice(state.selection_criterion);
+    }
 
     let risk_w: Array1<f64> = match (control.risk, options.oob_weights.as_ref()) {
         (RiskKind::Oobag, Some(held_out)) => held_out.clone(),
