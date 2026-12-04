@@ -1,0 +1,164 @@
+{
+ "task": "44973",
+ "seed": 5000,
+ "family": "normal",
+ "family_misfit": {
+  "normal": 0.024083358815994355,
+  "logistic": 0.04020091839141496,
+  "t5": 0.061984012746346476,
+  "laplace": 0.1047336959433029
+ },
+ "kumo_crps_test": 0.001770054264363703,
+ "kumo_mse_test": 2.2811511359683454e-05,
+ "index": [
+  {
+   "c0": -0.093,
+   "c1": -0.148,
+   "c2": -0.204,
+   "c3": -0.197,
+   "c4": -0.002,
+   "c5": -0.0,
+   "c6": -0.0,
+   "c7": 0.0,
+   "c8": -0.484,
+   "c9": -0.46,
+   "c10": -0.433,
+   "c11": -0.505
+  },
+  {
+   "c0": 0.655,
+   "c1": -0.729,
+   "c2": 0.101,
+   "c3": -0.036,
+   "c4": -0.0,
+   "c5": 0.0,
+   "c6": 0.0,
+   "c7": -0.0,
+   "c8": -0.083,
+   "c9": 0.143,
+   "c10": 0.019,
+   "c11": -0.002
+  }
+ ],
+ "frontier": [
+  {
+   "terms": 0,
+   "added": null,
+   "crps_train": 0.030456080874834937,
+   "crps_test": 0.030114661892379928
+  },
+  {
+   "terms": 1,
+   "added": "loc:index:s1",
+   "steps": 123,
+   "crps_train": 0.019668886133685455,
+   "crps_test": 0.019736002913818235,
+   "candidates": 43,
+   "seconds": 14
+  },
+  {
+   "terms": 2,
+   "added": "loc:index:s2",
+   "steps": 59,
+   "crps_train": 0.017502101446955864,
+   "crps_test": 0.01747613654968395,
+   "candidates": 42,
+   "seconds": 27
+  },
+  {
+   "terms": 3,
+   "added": "loc:main:c1",
+   "steps": 177,
+   "crps_train": 0.01605307501814805,
+   "crps_test": 0.015812232287613463,
+   "candidates": 41,
+   "seconds": 41
+  },
+  {
+   "terms": 4,
+   "added": "loc:main:c3",
+   "steps": 177,
+   "crps_train": 0.01446133333175609,
+   "crps_test": 0.014278863839479562,
+   "candidates": 40,
+   "seconds": 53
+  },
+  {
+   "terms": 5,
+   "added": "loc:main:c2",
+   "steps": 4671,
+   "crps_train": 0.013172857638414788,
+   "crps_test": 0.013109763337469462,
+   "candidates": 39,
+   "seconds": 66
+  },
+  {
+   "terms": 6,
+   "added": "loc:pair:c2xc10",
+   "steps": 20000,
+   "crps_train": 0.012280989341984419,
+   "crps_test": 0.012454397469800824,
+   "candidates": 38,
+   "seconds": 79
+  },
+  {
+   "terms": 7,
+   "added": "loc:pair:c0xc8",
+   "steps": 20000,
+   "crps_train": 0.011424216385865183,
+   "crps_test": 0.011777592146939441,
+   "candidates": 37,
+   "seconds": 96
+  },
+  {
+   "terms": 8,
+   "added": "loc:pair:c1xc9",
+   "steps": 20000,
+   "crps_train": 0.010535234295453453,
+   "crps_test": 0.010798703408132167,
+   "candidates": 36,
+   "seconds": 114
+  },
+  {
+   "terms": 9,
+   "added": "loc:pair:c3xc11",
+   "steps": 20000,
+   "crps_train": 0.009731635433050875,
+   "crps_test": 0.010139300349128693,
+   "candidates": 35,
+   "seconds": 135
+  },
+  {
+   "terms": 10,
+   "added": "loc:pair:c3xc0",
+   "steps": 20000,
+   "crps_train": 0.009381871684630408,
+   "crps_test": 0.009793938859079811,
+   "candidates": 34,
+   "seconds": 157
+  }
+ ],
+ "model": {
+  "loc": [
+   "index:s1",
+   "index:s2",
+   "main:c1",
+   "main:c3",
+   "main:c2",
+   "pair:c2xc10",
+   "pair:c0xc8",
+   "pair:c1xc9",
+   "pair:c3xc11",
+   "pair:c3xc0"
+  ],
+  "scale": []
+ },
+ "real": {
+  "formulas": {
+   "mu": "y ~ bbs(s1, knot_placement='quantile', knots=20) + bbs(s2, knot_placement='quantile', knots=20) + bols(c1) + bbs(c1, center=TRUE, df=1) + bols(c3) + bbs(c3, center=TRUE, df=1) + bols(c2) + bbs(c2, center=TRUE, df=1) + bbs(c2, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c10, knots=10, knot_placement='quantile', center=TRUE) + bbs(c0, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=10, knot_placement='quantile', center=TRUE) + bbs(c1, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c9, knots=10, knot_placement='quantile', center=TRUE) + bbs(c3, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c11, knots=10, knot_placement='quantile', center=TRUE) + bbs(c3, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=10, knot_placement='quantile', center=TRUE)",
+   "sigma": "y ~ 1"
+  },
+  "boosted_steps": 20000,
+  "boosted_crps_test": 0.008103683182148493
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "task": "44973",
+ "family": "Gaussian",
+ "crps_test": 0.003729106207996392,
+ "crps_test_empirical": 0.003657017224982308,
+ "crps_test_family": 0.003729106207996392,
+ "rmse_test": 0.007028833824917001,
+ "sd": 0.006919800689680294,
+ "spec": "y ~ bbs(c0, df=4) + bbs(c1, df=4) + bbs(c2, df=4) + bbs(c3, df=4) + bols(c6) + bbs(c8, df=4) + bbs(c9, df=4) + bbs(c10, df=4) + bbs(c11, df=4) + btree(c0, c2, c3, c10, c1, c9, c8, c11, random_seed=0)",
+ "seconds": 647.3
+}

@@ -1,0 +1,14 @@
+{
+ "task": "44980",
+ "seed": 5000,
+ "nu": 0.1,
+ "family": "normal",
+ "real": {
+  "formulas": {
+   "mu": "y ~ bols(one, intercept=FALSE) + bbs(s1, knot_placement='quantile', knots=20) + bols(c2) + bbs(c2, center=TRUE, df=1) + bols(c4) + bbs(c4, center=TRUE, df=1) + bbs(s2, knot_placement='quantile', knots=20) + bbs(c7, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c3, knots=10, knot_placement='quantile', center=TRUE) + bbs(c6, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c3, knots=10, knot_placement='quantile', center=TRUE) + bbs(c5, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c3, knots=10, knot_placement='quantile', center=TRUE) + bbs(c4, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c5, knots=10, knot_placement='quantile', center=TRUE) + bbs(c4, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c6, knots=10, knot_placement='quantile', center=TRUE) + bbs(c2, knots=10, knot_placement='quantile', center=TRUE) %X% bbs(c4, knots=10, knot_placement='quantile', center=TRUE)",
+   "sigma": "y ~ bols(one, intercept=FALSE)"
+  },
+  "boosted_steps": 254,
+  "boosted_crps_test": 0.09272830571525272
+ }
+}
