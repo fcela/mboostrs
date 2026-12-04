@@ -28,7 +28,8 @@ Fit one model and return it with the trail of how it was chosen.
 returns the fitted model with a trail containing the input declarations,
 specification decision, active final formula (terms carrying at least 1%
 of risk reduction or effect variance, or intercept-only when the CV curve
-is flat), family, and stopping iteration.
+is flat), family, and stopping iteration. The stopping iteration is
+cross-validated on all rows after the search (see `budget`).
 
 The returned model predicts unseen categorical or `brandom` levels as
 the average group by default (override per call with
@@ -64,6 +65,18 @@ preserve support) and the final model is fitted on all rows.
   measured). The trail's `budget` records both limits and the fits
   spent, and `degradations` says when a limit stopped the search and
   which of those outcomes occurred.
+
+  After the search, the step count of the final model is
+  cross-validated on all rows (trail step `final_mstop`), on folds
+  that follow the search's design: random row folds, whole groups held
+  out, or rolling origin. The path starts at the search's step count and
+  doubles while the held-out risk is still falling at its end, up to
+  10,000 steps; the trail records the chosen count, the path length and
+  whether the cap stopped it. This tuning runs whichever limit stopped
+  the search, so a search cut short by its time limit still yields a
+  model whose step count was measured. Its fits (one per fold and one on
+  all rows) are added to the trail's `spent` and are not charged
+  against the search's fit limit.
 - `uncertainty` ({"none", "stability", "bootstrap", "conformal"}): Post-fit uncertainty quantification computed and attached to the
   returned `Fit` (`fit.stability`, `fit.bootstrap`, or
   `fit.conformal`) and recorded in `trail.uncertainty`.
@@ -80,4 +93,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 776-1047](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L776-L1047)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 944-1322](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L944-L1322)

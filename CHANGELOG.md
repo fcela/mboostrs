@@ -137,6 +137,60 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **`mb.fit` cross-validates the step count of its final model on all rows.**
+  The final model used the step count the search returned. When the search's
+  time limit expired before its first model fit, that was `autospec`'s
+  budget-0 default of 100 steps, which nothing had measured; when the search
+  ran on a subsample, it was the subsample's optimum scaled by the square root
+  of the row ratio. After the search, `fit` now cross-validates the chosen
+  specification on all rows, on folds that follow the search's design (random
+  row folds, whole groups held out, or rolling origin; recorded by `autospec`
+  as the new `SpecRecommendation.fold_rule`). Each fold's path starts at the
+  search's step count and is resumed to twice its length while the lowest
+  held-out risk lies in the last 5% of the path, up to 10,000 steps. The trail
+  records the decision as step `final_mstop` (chosen count, the search's count,
+  path length, whether the cap stopped it, the cross-validated risk and the
+  fits), the fits are added to `budget.spent`, and reaching the cap is listed
+  in `budget.degradations`. A specification whose step count was never
+  measured and whose family has a log link (GammaReg, Poisson, NBinomial) is
+  tuned with both the fixed step and the line search, and the lower
+  cross-validated risk is kept, the comparison `autospec` makes for these
+  families when it has a budget: on kin8nm (OpenML 44980) the unmeasured
+  GammaReg at the fixed step 0.3 rose in training risk on 50 of its first 100
+  steps, and its cross-validated optimum was one step. Raising the cap to
+  40,000 lowered test RMSE by 1.4% on airfoil and 0.4% on sarcos, left grid
+  stability unchanged (its risk turned at 12,002 steps) and took 3-5 times
+  longer to tune.
+- **The fast search's screen runs scikit-learn on one OpenMP thread.** Its
+  gradient-boosted trees ran with scikit-learn's default of one thread per
+  core. On a 10-core machine whose cores were all busy with other work, one
+  1,600-row screening fit took 15-40 s instead of 0.06 s on one thread, the
+  screen used up `mb.fit`'s 120 s time limit before the search made a model
+  fit, and five of the six regression tables below fell back to the budget-0
+  specification.
+- **The fast search grows each candidate's path until the held-out risk turns
+  or reaches its cap** (4,800 steps for the additive model, 2,400 for smooth
+  pairs, 3,200 for trees). It stopped doubling when the second half of the
+  path had lowered the risk by less than 1.2%, and the tree challengers stopped
+  after two doublings at 1,600 steps. Each doubling refitted every fold from
+  the first step; the paths are now resumed, so a candidate costs one fit per
+  fold however far it grows. On the six tables below the chosen specifications
+  did not change, and the search spent 10 to 35 fewer fits on five of them
+  (airfoil and sarcos no longer reached the 64-fit budget).
+
+  Test RMSE of `mb.fit(train, "y", seed=0)` on the held-out split of
+  `benches/bench_kumo_lead.py` (`split(tid, 5000)`), measured with
+  `benches/bench_mbfit_mstop.py` on a heavily loaded machine (before: five of
+  six searches hit the time limit):
+
+  | table (OpenML) | before | after | final step count |
+  |---|---|---|---|
+  | kin8nm (44980) | 0.253 | 0.094 | 2,882 |
+  | airfoil (44957) | 4.95 | 1.28 | 10,000 (cap) |
+  | california (44977) | 72,222 | 50,365 | 893 |
+  | white wine (44971) | 0.649 | 0.650 | 527 |
+  | grid stability (44973) | 0.0169 | 0.0070 | 9,866 (cap) |
+  | sarcos (44976) | 5.84 | 4.59 | 9,980 (cap) |
 - `mb.gamlss_refit` stops in bounded time when the penalized likelihood has no
   regular maximum. With several smooths over the same variables (centred
   tensors and `bbs(x, by=factor)` terms), the mean can interpolate a few rows
