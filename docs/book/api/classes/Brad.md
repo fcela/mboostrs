@@ -14,23 +14,30 @@ Brad(
     lambda_value=None,
     theta=None,
     center=False,
-    by=None
+    by=None,
+    scale=False,
+    weights=None,
+    kernel='matern32',
+    centre_method='farthest',
+    theta_scale=1.0,
+    seed=0
 )
 ```
 
-Radial-basis base-learner (R `brad`).
+Radial-basis base-learner (R `brad`, extended with ARD scaling and kernels).
 
-Places `knots` centres over the predictor space, evaluates a Matérn
+Places `knots` centres over the predictor space, evaluates a radial
 covariance from every observation to every centre, and whitens the result
 by the centres' own covariance so a plain ridge penalty applies:
 
     X = C(x, knots) @ C(knots, knots)^(-1/2),    K = I
 
-That is the construction `mboost::brad` uses. Being a penalized linear
-smoother, it lowers to `Buser` — no new engine variant — so it works
-everywhere `buser` does, including cross-validation and stability
-selection. The centres, range and whitening matrix are retained for
-`design(newdata)` and automatic model prediction at new locations.
+Being a penalized linear smoother, it lowers to `Buser` — no new
+engine variant — so it works everywhere `buser` does, including
+cross-validation, stability selection, `gamboostLSS`, and JSON
+serialization. The centres, range, whitening matrix, and any scaling/ARD
+weights are retained for `design(newdata)` and automatic prediction at
+new locations.
 
 Use it for smooth surfaces over two or more coordinates where a
 tensor-product spline (`bspatial`) is awkward: scattered spatial data,
@@ -45,16 +52,31 @@ Args:
         distinct rows).
     df: degrees of freedom (default 4).
     lambda_value: penalty weight, used instead of calibrating from `df`.
-    theta: Matérn range. Defaults to the range making correlation at the
-        training data diameter equal to 1e-3.
+    theta: kernel lengthscale. When `scale=False` and using the default
+        `matern32` + `farthest` construction, defaults to the range making
+        correlation at the training diameter equal to 1e-3 (R parity). When
+        `scale=True`, `weights` is given, `kernel != 'matern32'`, or
+        `centre_method='density'`, defaults to `theta_scale * median_distance`
+        among the centres.
     center: centre the design (default False).
     by: optional varying-coefficient variable name.
+    scale: standardize each coordinate to zero mean and unit training SD
+        before computing distances (default False for R parity; recommended
+        `True` whenever predictors have different units).
+    weights: optional per-coordinate ARD relevance weights, either a dict
+        mapping column name -> positive weight (e.g. `spec.ard_weights`
+        from `onceover_kumo`) or a sequence of length `len(names)`.
+        Normalized to unit RMS so `theta` stays scale-invariant.
+    kernel: radial covariance kernel: `'matern12'` (exponential/Laplace),
+        `'matern32'` (default), `'matern52'`, or `'rbf'`.
+    centre_method: how to pick centres: `'farthest'` (default greedy
+        farthest-point, matching R) or `'density'` (deterministic random
+        subsample matching the data density, recommended for p >= 4).
+    theta_scale: positive multiplier on the automatic median-distance
+        bandwidth (default 1.0). Useful for multi-scale radial boosting.
+    seed: random seed for `centre_method='density'` (default 0).
 
-Note this will not reproduce R's `brad` to machine precision: R selects
-centres with `fields::cover.design` and this uses greedy farthest-point
-selection. Both are space-filling; neither choice is canonical.
-
-Source: [`python/mboostrs/learners.py` lines 1294-1393](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1294-L1393)
+Source: [`python/mboostrs/learners.py` lines 1359-1608](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1359-L1608)
 
 ## Members
 
@@ -75,7 +97,7 @@ Brad.design(newdata)
 
 Whitened design at new locations, using the retained training recipe.
 
-Returns an `(n_new, n_centres)` NumPy matrix. Fitting applies `by`
+Returns an `(n_new, n_basis)` NumPy matrix. Fitting applies `by`
 and weighted centering after this construction, as for a user design.
 
 **Exceptions raised in the body**
@@ -84,7 +106,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/learners.py` lines 1368-1377](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1368-L1377)
+Source: [`python/mboostrs/learners.py` lines 1585-1593](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1585-L1593)
 
 (brad-name)=
 ## `Brad.name`
@@ -97,7 +119,7 @@ Brad.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 1379-1381](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1379-L1381)
+Source: [`python/mboostrs/learners.py` lines 1595-1597](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1595-L1597)
 
 (brad-as_buser)=
 ## `Brad.as_buser`
@@ -116,4 +138,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/learners.py` lines 1383-1393](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1383-L1393)
+Source: [`python/mboostrs/learners.py` lines 1599-1608](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1599-L1608)

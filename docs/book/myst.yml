@@ -78,6 +78,7 @@ project:
         - file: methodology/worked_example.ipynb
         - file: methodology/base_learners.ipynb
         - file: methodology/tree_learners.ipynb
+        - file: methodology/radial_learners.ipynb
         - file: methodology/penalties_df.ipynb
         - file: methodology/penalized_reml.ipynb
         - file: methodology/families.ipynb
@@ -111,6 +112,7 @@ project:
         - file: cases/learner_flexibility.ipynb
         - file: cases/beyond_the_data.ipynb
         - file: cases/buser.ipynb
+        - file: cases/radial_ard_surfaces.ipynb
         - file: cases/monotone_five.ipynb
         - file: cases/working_a_model.ipynb
         - file: cases/term_choice.ipynb

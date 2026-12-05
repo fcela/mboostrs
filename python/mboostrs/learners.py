@@ -1263,6 +1263,10 @@ class Buser:
 # prediction path replays the retained radial geometry at new locations.
 
 
+_BRAD_KERNELS = ("matern12", "matern32", "matern52", "rbf")
+_BRAD_CENTRE_METHODS = ("farthest", "density")
+
+
 def _matern_32(distance, theta):
     """Matérn 3/2 correlations, evaluated by the shared Rust core."""
     from mboostrs import _rust
@@ -1278,33 +1282,95 @@ def _effective_range(x, eps=1e-3):
     return _rust.brad_effective_range(np.atleast_2d(np.asarray(x, dtype=np.float64)), float(eps))
 
 
+def _pairwise_euclidean(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """BLAS-accelerated pairwise Euclidean distances between rows of a and b."""
+    a = np.ascontiguousarray(a, dtype=np.float64)
+    b = np.ascontiguousarray(b, dtype=np.float64)
+    a2 = np.sum(a * a, axis=1, keepdims=True)
+    b2 = np.sum(b * b, axis=1, keepdims=True).T
+    sq = np.maximum(a2 + b2 - 2.0 * (a @ b.T), 0.0)
+    return np.sqrt(sq)
+
+
+def _eval_radial_kernel(distance: np.ndarray, theta: float, kernel: str) -> np.ndarray:
+    """Evaluate radial covariance kernel at Euclidean distances `distance`."""
+    r = np.asarray(distance, dtype=np.float64) / float(theta)
+    if kernel == "matern12":
+        return np.exp(-r)
+    if kernel == "matern32":
+        s = np.sqrt(3.0) * r
+        return (1.0 + s) * np.exp(-s)
+    if kernel == "matern52":
+        s = np.sqrt(5.0) * r
+        return (1.0 + s + (5.0 / 3.0) * r * r) * np.exp(-s)
+    if kernel == "rbf":
+        return np.exp(-0.5 * r * r)
+    raise ValueError(f"unknown brad kernel {kernel!r}; expected one of {_BRAD_KERNELS}")
+
+
+def _extract_radial_coords(data, names: list[str]) -> np.ndarray:
+    columns = []
+    for name in names:
+        values = data[name]
+        arr = np.asarray(
+            values.to_numpy() if hasattr(values, "to_numpy") else values,
+            dtype=np.float64,
+        ).ravel()
+        if not np.all(np.isfinite(arr)):
+            raise ValueError(f"brad coordinate {name!r} must contain only finite values")
+        columns.append(arr)
+    return np.ascontiguousarray(np.column_stack(columns), dtype=np.float64)
+
+
+def _transform_radial_coords(coords: np.ndarray, recipe: dict) -> np.ndarray:
+    means = recipe.get("means")
+    scales = recipe.get("scales")
+    weights = recipe.get("weights")
+    out = coords
+    if means is not None and scales is not None:
+        out = (out - np.asarray(means, dtype=np.float64)) / np.asarray(scales, dtype=np.float64)
+    if weights is not None:
+        out = out * np.asarray(weights, dtype=np.float64)
+    return np.ascontiguousarray(out, dtype=np.float64)
+
+
 def _radial_design(data, recipe):
-    """Convert named coordinates and replay the stored basis in Rust."""
+    """Convert named coordinates and replay the stored radial basis."""
     from mboostrs import _rust
 
-    columns = []
-    for name in recipe["names"]:
-        values = data[name]
-        columns.append(np.asarray(values.to_numpy() if hasattr(values, "to_numpy") else values,
-                                  dtype=np.float64).ravel())
-    return _rust.brad_design(np.ascontiguousarray(np.column_stack(columns)),
-                             recipe["centres"], recipe["whitening"], recipe["theta"])
+    coords = _extract_radial_coords(data, recipe["names"])
+    kernel = recipe.get("kernel", "matern32")
+    has_affine = (
+        recipe.get("means") is not None
+        or recipe.get("scales") is not None
+        or recipe.get("weights") is not None
+    )
+    if not has_affine and kernel == "matern32":
+        return _rust.brad_design(
+            coords, recipe["centres"], recipe["whitening"], recipe["theta"]
+        )
+    scaled = _transform_radial_coords(coords, recipe)
+    centres = np.asarray(recipe["centres"], dtype=np.float64)
+    whitening = np.asarray(recipe["whitening"], dtype=np.float64)
+    cov = _eval_radial_kernel(_pairwise_euclidean(scaled, centres), float(recipe["theta"]), kernel)
+    return np.ascontiguousarray(cov @ whitening, dtype=np.float64)
 
 
 class Brad:
-    """Radial-basis base-learner (R `brad`).
+    """Radial-basis base-learner (R `brad`, extended with ARD scaling and kernels).
 
-    Places `knots` centres over the predictor space, evaluates a Matérn
+    Places `knots` centres over the predictor space, evaluates a radial
     covariance from every observation to every centre, and whitens the result
     by the centres' own covariance so a plain ridge penalty applies:
 
         X = C(x, knots) @ C(knots, knots)^(-1/2),    K = I
 
-    That is the construction `mboost::brad` uses. Being a penalized linear
-    smoother, it lowers to :class:`Buser` — no new engine variant — so it works
-    everywhere `buser` does, including cross-validation and stability
-    selection. The centres, range and whitening matrix are retained for
-    ``design(newdata)`` and automatic model prediction at new locations.
+    Being a penalized linear smoother, it lowers to :class:`Buser` — no new
+    engine variant — so it works everywhere `buser` does, including
+    cross-validation, stability selection, ``gamboostLSS``, and JSON
+    serialization. The centres, range, whitening matrix, and any scaling/ARD
+    weights are retained for ``design(newdata)`` and automatic prediction at
+    new locations.
 
     Use it for smooth surfaces over two or more coordinates where a
     tensor-product spline (`bspatial`) is awkward: scattered spatial data,
@@ -1319,18 +1385,49 @@ class Brad:
             distinct rows).
         df: degrees of freedom (default 4).
         lambda_value: penalty weight, used instead of calibrating from `df`.
-        theta: Matérn range. Defaults to the range making correlation at the
-            training data diameter equal to 1e-3.
+        theta: kernel lengthscale. When ``scale=False`` and using the default
+            ``matern32`` + ``farthest`` construction, defaults to the range making
+            correlation at the training diameter equal to 1e-3 (R parity). When
+            ``scale=True``, ``weights`` is given, ``kernel != 'matern32'``, or
+            ``centre_method='density'``, defaults to ``theta_scale * median_distance``
+            among the centres.
         center: centre the design (default False).
         by: optional varying-coefficient variable name.
-
-    Note this will not reproduce R's `brad` to machine precision: R selects
-    centres with `fields::cover.design` and this uses greedy farthest-point
-    selection. Both are space-filling; neither choice is canonical.
+        scale: standardize each coordinate to zero mean and unit training SD
+            before computing distances (default False for R parity; recommended
+            ``True`` whenever predictors have different units).
+        weights: optional per-coordinate ARD relevance weights, either a dict
+            mapping column name -> positive weight (e.g. ``spec.ard_weights``
+            from ``onceover_kumo``) or a sequence of length ``len(names)``.
+            Normalized to unit RMS so ``theta`` stays scale-invariant.
+        kernel: radial covariance kernel: ``'matern12'`` (exponential/Laplace),
+            ``'matern32'`` (default), ``'matern52'``, or ``'rbf'``.
+        centre_method: how to pick centres: ``'farthest'`` (default greedy
+            farthest-point, matching R) or ``'density'`` (deterministic random
+            subsample matching the data density, recommended for p >= 4).
+        theta_scale: positive multiplier on the automatic median-distance
+            bandwidth (default 1.0). Useful for multi-scale radial boosting.
+        seed: random seed for ``centre_method='density'`` (default 0).
     """
 
-    def __init__(self, names, data=None, *, knots=100, df=4, lambda_value=None,
-                 theta=None, center=False, by=None):
+    def __init__(
+        self,
+        names,
+        data=None,
+        *,
+        knots=100,
+        df=4,
+        lambda_value=None,
+        theta=None,
+        center=False,
+        by=None,
+        scale=False,
+        weights=None,
+        kernel="matern32",
+        centre_method="farthest",
+        theta_scale=1.0,
+        seed=0,
+    ):
         if isinstance(names, str):
             names = [names]
         self.names = list(names)
@@ -1342,39 +1439,158 @@ class Brad:
             _nonnegative("lambda_value", lambda_value)
         if theta is not None:
             _positive("theta", theta)
+        if kernel not in _BRAD_KERNELS:
+            raise ValueError(f"brad kernel must be one of {_BRAD_KERNELS}, got {kernel!r}")
+        if centre_method not in _BRAD_CENTRE_METHODS:
+            raise ValueError(
+                f"brad centre_method must be one of {_BRAD_CENTRE_METHODS}, got {centre_method!r}"
+            )
+        _positive("theta_scale", theta_scale)
         self.df, self.lambda_value, self.center, self.by = df, lambda_value, center, by
+        self.scale = bool(scale)
+        self.kernel = str(kernel)
+        self.centre_method = str(centre_method)
+        self.theta_scale = float(theta_scale)
+        self.seed = int(seed)
+        self._weights_requested = weights
         self._theta_requested = theta
         self.theta = theta
         # The artifact decoder restores fitted arrays after this lazy constructor.
         self.data = None
         self.centres = self.whitening = self.X = self.K = None
+        self.means = self.scales = self.weights = None
         if data is not None:
             self._build(data)
 
+    def _resolve_weights(self) -> np.ndarray | None:
+        raw = self._weights_requested
+        if raw is None:
+            return None
+        if isinstance(raw, dict):
+            vec = np.array([float(raw.get(n, 1.0)) for n in self.names], dtype=np.float64)
+        else:
+            vec = np.asarray(raw, dtype=np.float64).ravel()
+            if vec.shape[0] != len(self.names):
+                raise ValueError(
+                    f"brad weights length ({vec.shape[0]}) must match number of predictors ({len(self.names)})"
+                )
+        if not np.all(np.isfinite(vec)) or np.any(vec < 0.0) or float(np.max(vec)) <= 0.0:
+            raise ValueError("brad weights must be finite, non-negative, and not all zero")
+        rms = float(np.sqrt(np.mean(vec * vec)))
+        return vec / max(rms, 1e-12)
+
     def _coordinates(self, data):
-        columns = []
-        for name in self.names:
-            values = data[name]
-            columns.append(np.asarray(values.to_numpy() if hasattr(values, "to_numpy")
-                                      else values, dtype=np.float64).ravel())
-        return np.ascontiguousarray(np.column_stack(columns))
+        return _extract_radial_coords(data, self.names)
+
+    def _uses_legacy_rust_path(self) -> bool:
+        return (
+            not self.scale
+            and self._weights_requested is None
+            and self.kernel == "matern32"
+            and self.centre_method == "farthest"
+            and self.theta_scale == 1.0
+        )
 
     def _build(self, data):
         from mboostrs import _rust
 
-        self.X, self.K, self.centres, self.whitening, self.theta = _rust.brad_basis(
-            self._coordinates(data), self.knots, self._theta_requested)
+        coords = self._coordinates(data)
+        if self._uses_legacy_rust_path():
+            self.means = self.scales = self.weights = None
+            self.X, self.K, self.centres, self.whitening, self.theta = _rust.brad_basis(
+                coords, self.knots, self._theta_requested
+            )
+            return
+
+        if self.scale:
+            means = np.mean(coords, axis=0)
+            scales = np.std(coords, axis=0)
+            scales = np.where(scales > 1e-12, scales, 1.0)
+            self.means = means
+            self.scales = scales
+            work = (coords - means) / scales
+        else:
+            self.means = self.scales = None
+            work = coords.copy()
+
+        w = self._resolve_weights()
+        self.weights = w
+        if w is not None:
+            work = work * w[None, :]
+        work = np.ascontiguousarray(work, dtype=np.float64)
+
+        n = work.shape[0]
+        # Deduplicate rows deterministically before placing centres
+        _, uniq_idx = np.unique(np.round(work, 12), axis=0, return_index=True)
+        uniq_idx = np.sort(uniq_idx)
+        m = min(self.knots, int(uniq_idx.size))
+
+        if self.centre_method == "density":
+            rng = np.random.default_rng(self.seed)
+            chosen = np.sort(rng.choice(uniq_idx, size=m, replace=False))
+            centres = work[chosen]
+        else:
+            # Greedy farthest-point cover on unique rows (matches R/Rust geometry)
+            pool = work[uniq_idx]
+            chosen_local = [0]
+            min_d2 = np.sum((pool - pool[0]) ** 2, axis=1)
+            for _ in range(1, m):
+                nxt = int(np.argmax(min_d2))
+                chosen_local.append(nxt)
+                d2 = np.sum((pool - pool[nxt]) ** 2, axis=1)
+                min_d2 = np.minimum(min_d2, d2)
+            centres = pool[chosen_local]
+
+        d_cc = _pairwise_euclidean(centres, centres)
+        if self._theta_requested is not None:
+            theta = float(self._theta_requested)
+        else:
+            tri = d_cc[np.triu_indices(m, k=1)] if m > 1 else np.array([1.0])
+            pos = tri[tri > 1e-12]
+            med = float(np.median(pos)) if pos.size > 0 else 1.0
+            theta = max(med * self.theta_scale, 1e-6)
+
+        k_cc = _eval_radial_kernel(d_cc, theta, self.kernel)
+        eigvals, eigvecs = np.linalg.eigh(k_cc)
+        max_ev = float(np.max(eigvals)) if eigvals.size else 1.0
+        floor = max(1e-7 * max_ev, 1e-10)
+        keep = eigvals > floor
+        whitening = np.ascontiguousarray(
+            eigvecs[:, keep] * (eigvals[keep] ** -0.5)[None, :], dtype=np.float64
+        )
+        d_nc = _pairwise_euclidean(work, centres)
+        x_mat = np.ascontiguousarray(
+            _eval_radial_kernel(d_nc, theta, self.kernel) @ whitening, dtype=np.float64
+        )
+        self.centres = np.ascontiguousarray(centres, dtype=np.float64)
+        self.whitening = whitening
+        self.theta = theta
+        self.X = x_mat
+        self.K = np.eye(x_mat.shape[1], dtype=np.float64)
+
+    def _recipe(self) -> dict:
+        recipe = {
+            "names": self.names,
+            "centres": self.centres,
+            "whitening": self.whitening,
+            "theta": self.theta,
+        }
+        if not self._uses_legacy_rust_path():
+            recipe["kernel"] = self.kernel
+            recipe["means"] = self.means
+            recipe["scales"] = self.scales
+            recipe["weights"] = self.weights
+        return recipe
 
     def design(self, newdata):
         """Whitened design at new locations, using the retained training recipe.
 
-        Returns an ``(n_new, n_centres)`` NumPy matrix. Fitting applies ``by``
+        Returns an ``(n_new, n_basis)`` NumPy matrix. Fitting applies ``by``
         and weighted centering after this construction, as for a user design.
         """
         if self.centres is None:
             raise ValueError("Brad.design requires a training design; supply data when constructing Brad")
-        return _radial_design(newdata, {"names": self.names, "centres": self.centres,
-                                      "whitening": self.whitening, "theta": self.theta})
+        return _radial_design(newdata, self._recipe())
 
     @property
     def name(self):
@@ -1388,8 +1604,7 @@ class Brad:
             raise ValueError("Brad requires training data before lowering to Buser")
         learner = Buser(self.name, X=self.X, K=self.K, df=self.df,
                         lambda_value=self.lambda_value, center=self.center, by=self.by)
-        learner._radial_basis = {"names": self.names, "centres": self.centres,
-                                 "whitening": self.whitening, "theta": self.theta}
+        learner._radial_basis = self._recipe()
         return learner
 
 

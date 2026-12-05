@@ -178,7 +178,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`Bns`](classes/Bns.md) | Ridge-penalized B-spline base-learner (mboostrs extension). |
 | [`Bols`](classes/Bols.md) | Ordinary least-squares base-learner (R `bols`). |
 | [`BoostControl`](classes/BoostControl.md) | How long to boost, and how far each step goes. |
-| [`Brad`](classes/Brad.md) | Radial-basis base-learner (R `brad`). |
+| [`Brad`](classes/Brad.md) | Radial-basis base-learner (R `brad`, extended with ARD scaling and kernels). |
 | [`Brandom`](classes/Brandom.md) | Random-effects base-learner (R `brandom`). |
 | [`Bspatial`](classes/Bspatial.md) | Tensor-product P-spline base-learner (R `bspatial`). |
 | [`Btree`](classes/Btree.md) | Tree base-learner (R `btree`). Fits decision stumps by default. |

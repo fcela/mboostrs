@@ -769,7 +769,10 @@ _LEARNER_PARAMETERS: dict[str, tuple[str, ...]] = {
         "by",
     ),
     "buser": ("X", "K", "df", "lambda", "lambda_value", "center", "by"),
-    "brad": ("knots", "df", "lambda", "lambda_value", "theta", "center", "by"),
+    "brad": (
+        "knots", "df", "lambda", "lambda_value", "theta", "center", "by",
+        "scale", "weights", "kernel", "centre_method", "theta_scale", "seed",
+    ),
 }
 
 
@@ -1230,16 +1233,26 @@ def parse_gamboost_formula(
             kwargs = {}
             for match in _kwarg_matches(m_brad.group(2) or "", "brad"):
                 key, value = match.group(1), _kwarg_value(match)
-                if key == "knots":
+                if key in ("knots", "seed"):
                     kwargs[key] = _kwarg_number(value, key, "brad", int)
-                elif key in ("df", "theta"):
+                elif key in ("df", "theta", "theta_scale"):
                     kwargs[key] = _kwarg_number(value, key, "brad")
                 elif key in ("lambda", "lambda_value"):
                     kwargs["lambda_value"] = _kwarg_number(value, key, "brad")
-                elif key == "center":
+                elif key in ("center", "scale"):
                     kwargs[key] = _kwarg_bool(value, key, "brad")
-                elif key == "by":
+                elif key in ("by", "kernel", "centre_method"):
                     kwargs[key] = value
+                elif key == "weights":
+                    if env is not None and value in env:
+                        kwargs["weights"] = env[value]
+                    else:
+                        raise MboostrsValueError(
+                            f"brad weights={value!r} was not found in env",
+                            code="missing_env_symbol",
+                            subject="brad",
+                            details=value,
+                        )
                 else:
                     _raise_unknown_parameter("brad", key)
             learners.append(Brad(names, **kwargs))

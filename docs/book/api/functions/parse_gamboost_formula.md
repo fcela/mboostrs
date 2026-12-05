@@ -42,6 +42,7 @@ tuple
 Found by reading the function's `raise` statements; conditions are in the source.
 
 - `ValueError`
+- `MboostrsValueError`
 
 **Examples**
 
@@ -51,4 +52,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 ('y', ['Bbs', 'Bols'])
 ```
 
-Source: [`python/mboostrs/formula.py` lines 1171-1349](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/formula.py#L1171-L1349)
+Source: [`python/mboostrs/formula.py` lines 1174-1362](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/formula.py#L1174-L1362)
