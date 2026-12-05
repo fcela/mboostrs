@@ -1,0 +1,62 @@
+{
+ "task": "44957",
+ "spec_seconds": 21.5,
+ "ard_weights": {
+  "c0": 1.1563421839411223,
+  "c1": 0.26055428544977166,
+  "c2": 0.495511056516884,
+  "c3": 0.31766673318152566,
+  "c4": 0.8097665390740443
+ },
+ "fidelity": {
+  "r2_additive": 0.47079289023989723,
+  "r2_ga2m": 0.8433579266987163,
+  "glass_box_sufficient": false,
+  "residual_share": 0.15664207330128366,
+  "higher_order_features": [
+   "c0",
+   "c4",
+   "c2",
+   "c1",
+   "c3"
+  ]
+ },
+ "distribution": {
+  "target_transform": "identity",
+  "mean_var_slope": 0.0,
+  "mean_var_r2": 0.0,
+  "tail_ratio": 2.696009031901357,
+  "scale_cv": 0.5358970824931765,
+  "heteroscedastic": true,
+  "recommended_family": "Gaussian"
+ },
+ "dropped": [],
+ "formulas": {
+  "spec": "y ~ bbs(c0, df=4, knots=10, knot_placement='quantile') + bbs(log_c4, df=6, knots=20, knot_placement='quantile') + bbs(c2, df=4, knots=4) + bols(c3) + bbs(c1, df=6, knots=13, knot_placement='quantile') + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(log_c4, knots=10, knot_placement='quantile', center=TRUE) + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c2, knots=4, center=TRUE) + bbs(c1, knots=7, knot_placement='quantile') %X% bols(c3) + bbs(c0, knots=7, knot_placement='quantile') %X% bols(c3) + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c1, knots=7, knot_placement='quantile', center=TRUE)",
+  "spec+brad": "y ~ bbs(c0, df=4, knots=10, knot_placement='quantile') + bbs(log_c4, df=6, knots=20, knot_placement='quantile') + bbs(c2, df=4, knots=4) + bols(c3) + bbs(c1, df=6, knots=13, knot_placement='quantile') + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(log_c4, knots=10, knot_placement='quantile', center=TRUE) + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c2, knots=4, center=TRUE) + bbs(c1, knots=7, knot_placement='quantile') %X% bols(c3) + bbs(c0, knots=7, knot_placement='quantile') %X% bols(c3) + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c1, knots=7, knot_placement='quantile', center=TRUE) + brad(c0, log_c4, c2, c3, c1, knots=400, df=48, scale=True, kernel='matern32', centre_method='density', weights=ard)",
+  "spec+brad0": "y ~ bbs(c0, df=4, knots=10, knot_placement='quantile') + bbs(log_c4, df=6, knots=20, knot_placement='quantile') + bbs(c2, df=4, knots=4) + bols(c3) + bbs(c1, df=6, knots=13, knot_placement='quantile') + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(log_c4, knots=10, knot_placement='quantile', center=TRUE) + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c2, knots=4, center=TRUE) + bbs(c1, knots=7, knot_placement='quantile') %X% bols(c3) + bbs(c0, knots=7, knot_placement='quantile') %X% bols(c3) + bbs(c0, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c1, knots=7, knot_placement='quantile', center=TRUE) + brad(c0, log_c4, c2, c3, c1, knots=400, df=48, scale=True, kernel='matern32', centre_method='density')"
+ },
+ "fits": {
+  "spec": {
+   "mstop": 19996,
+   "at_boundary": true,
+   "rmse_test": 2.159128406742155,
+   "crps_test": 1.1898720492012878,
+   "seconds": 82.2
+  },
+  "spec+brad": {
+   "mstop": 12453,
+   "at_boundary": false,
+   "rmse_test": 1.5621792110382444,
+   "crps_test": 0.8418432482159002,
+   "seconds": 181.1
+  },
+  "spec+brad0": {
+   "mstop": 19997,
+   "at_boundary": true,
+   "rmse_test": 1.5631549417616948,
+   "crps_test": 0.8360660465136207,
+   "seconds": 144.7
+  }
+ }
+}

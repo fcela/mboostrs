@@ -57,14 +57,18 @@ def main(tid):
     tr = spec.apply_transforms(train, include_indices=False)
     te = spec.apply_transforms(test, include_indices=False)
     hold = np.random.default_rng(11).random(train.height) < 0.2
-    env = {"ard": dict(spec.ard_weights)}
+    # spec.ard_weights is keyed by the original feature name; the formula reads
+    # log_<name> for a log-transformed feature, and brad uses weight 1.0 for a
+    # name it does not find, so register each weight under both names.
+    ard = dict(spec.ard_weights)
+    env = {"ard": {**ard, **{f"log_{k}": v for k, v in ard.items()}}}
     formulas = {
         "spec": spec.to_mboostrs_formula(include_interactions=True),
         "spec+brad": spec.to_mboostrs_formula(include_interactions=True, include_radial=True,
                                               radial_weights="ard"),
         "spec+brad0": spec.to_mboostrs_formula(include_interactions=True, include_radial=True),
     }
-    res = {"task": tid, "spec_seconds": spec_seconds, "ard_weights": env["ard"],
+    res = {"task": tid, "spec_seconds": spec_seconds, "ard_weights": ard,
            "fidelity": spec.fidelity, "distribution": spec.distribution,
            "dropped": spec.dropped_features, "formulas": formulas, "fits": {}}
     print(f"{tid}: spec in {spec_seconds}s; fidelity {spec.fidelity}", flush=True)
