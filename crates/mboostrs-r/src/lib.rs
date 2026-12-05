@@ -6064,11 +6064,11 @@ fn r_brad_design(
             .unwrap_or_else(|e| throw_r_error(format!("brad prediction shape: {e}")))
     };
     let x = matrix(n as usize, p as usize, x);
-    let recipe = mboostrs_core::radial::RadialBasis {
-        centres: matrix(k as usize, p as usize, centres),
-        whitening: matrix(k as usize, k as usize, whitening),
+    let recipe = mboostrs_core::radial::RadialBasis::from_parts(
+        matrix(k as usize, p as usize, centres),
+        matrix(k as usize, k as usize, whitening),
         theta,
-    };
+    );
     recipe
         .design(x.view())
         .unwrap_or_else(|e| throw_r_error(e.to_string()))

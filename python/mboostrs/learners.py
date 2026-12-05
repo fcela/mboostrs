@@ -3,6 +3,7 @@ import warnings
 import numpy as np
 
 from mboostrs._control import boost_control
+from mboostrs._errors import MboostrsValueError
 from mboostrs._reference_settings import note as _note_setting
 from mboostrs._validate import (
     check_boundary_knots,
@@ -1282,32 +1283,6 @@ def _effective_range(x, eps=1e-3):
     return _rust.brad_effective_range(np.atleast_2d(np.asarray(x, dtype=np.float64)), float(eps))
 
 
-def _pairwise_euclidean(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """BLAS-accelerated pairwise Euclidean distances between rows of a and b."""
-    a = np.ascontiguousarray(a, dtype=np.float64)
-    b = np.ascontiguousarray(b, dtype=np.float64)
-    a2 = np.sum(a * a, axis=1, keepdims=True)
-    b2 = np.sum(b * b, axis=1, keepdims=True).T
-    sq = np.maximum(a2 + b2 - 2.0 * (a @ b.T), 0.0)
-    return np.sqrt(sq)
-
-
-def _eval_radial_kernel(distance: np.ndarray, theta: float, kernel: str) -> np.ndarray:
-    """Evaluate radial covariance kernel at Euclidean distances `distance`."""
-    r = np.asarray(distance, dtype=np.float64) / float(theta)
-    if kernel == "matern12":
-        return np.exp(-r)
-    if kernel == "matern32":
-        s = np.sqrt(3.0) * r
-        return (1.0 + s) * np.exp(-s)
-    if kernel == "matern52":
-        s = np.sqrt(5.0) * r
-        return (1.0 + s + (5.0 / 3.0) * r * r) * np.exp(-s)
-    if kernel == "rbf":
-        return np.exp(-0.5 * r * r)
-    raise ValueError(f"unknown brad kernel {kernel!r}; expected one of {_BRAD_KERNELS}")
-
-
 def _extract_radial_coords(data, names: list[str]) -> np.ndarray:
     columns = []
     for name in names:
@@ -1322,38 +1297,26 @@ def _extract_radial_coords(data, names: list[str]) -> np.ndarray:
     return np.ascontiguousarray(np.column_stack(columns), dtype=np.float64)
 
 
-def _transform_radial_coords(coords: np.ndarray, recipe: dict) -> np.ndarray:
-    means = recipe.get("means")
-    scales = recipe.get("scales")
-    weights = recipe.get("weights")
-    out = coords
-    if means is not None and scales is not None:
-        out = (out - np.asarray(means, dtype=np.float64)) / np.asarray(scales, dtype=np.float64)
-    if weights is not None:
-        out = out * np.asarray(weights, dtype=np.float64)
-    return np.ascontiguousarray(out, dtype=np.float64)
-
-
 def _radial_design(data, recipe):
-    """Convert named coordinates and replay the stored radial basis."""
+    """Convert named coordinates and replay the stored radial basis in Rust."""
     from mboostrs import _rust
 
     coords = _extract_radial_coords(data, recipe["names"])
-    kernel = recipe.get("kernel", "matern32")
-    has_affine = (
-        recipe.get("means") is not None
-        or recipe.get("scales") is not None
-        or recipe.get("weights") is not None
+
+    def optional(key):
+        value = recipe.get(key)
+        return None if value is None else np.asarray(value, dtype=np.float64).ravel().tolist()
+
+    return _rust.brad_design(
+        coords,
+        np.asarray(recipe["centres"], dtype=np.float64),
+        np.asarray(recipe["whitening"], dtype=np.float64),
+        float(recipe["theta"]),
+        recipe.get("kernel", "matern32"),
+        optional("means"),
+        optional("scales"),
+        optional("weights"),
     )
-    if not has_affine and kernel == "matern32":
-        return _rust.brad_design(
-            coords, recipe["centres"], recipe["whitening"], recipe["theta"]
-        )
-    scaled = _transform_radial_coords(coords, recipe)
-    centres = np.asarray(recipe["centres"], dtype=np.float64)
-    whitening = np.asarray(recipe["whitening"], dtype=np.float64)
-    cov = _eval_radial_kernel(_pairwise_euclidean(scaled, centres), float(recipe["theta"]), kernel)
-    return np.ascontiguousarray(cov @ whitening, dtype=np.float64)
 
 
 class Brad:
@@ -1397,9 +1360,11 @@ class Brad:
             before computing distances (default False for R parity; recommended
             ``True`` whenever predictors have different units).
         weights: optional per-coordinate ARD relevance weights, either a dict
-            mapping column name -> positive weight (e.g. ``spec.ard_weights``
-            from ``onceover_kumo``) or a sequence of length ``len(names)``.
-            Normalized to unit RMS so ``theta`` stays scale-invariant.
+            mapping column name -> non-negative weight, or a sequence of
+            length ``len(names)``. A dict must contain every coordinate name
+            (a missing name raises ``MboostrsValueError``); extra keys are
+            ignored. Weights are divided by their RMS so ``theta`` stays
+            scale-invariant.
         kernel: radial covariance kernel: ``'matern12'`` (exponential/Laplace),
             ``'matern32'`` (default), ``'matern52'``, or ``'rbf'``.
         centre_method: how to pick centres: ``'farthest'`` (default greedy
@@ -1467,7 +1432,17 @@ class Brad:
         if raw is None:
             return None
         if isinstance(raw, dict):
-            vec = np.array([float(raw.get(n, 1.0)) for n in self.names], dtype=np.float64)
+            missing = [n for n in self.names if n not in raw]
+            if missing:
+                raise MboostrsValueError(
+                    f"brad weights are missing coordinates {missing}; "
+                    f"supplied keys are {sorted(map(str, raw))}. Every brad coordinate "
+                    "name must be a key of the weights dict.",
+                    code="missing_brad_weight",
+                    subject="brad",
+                    details=missing,
+                )
+            vec = np.array([float(raw[n]) for n in self.names], dtype=np.float64)
         else:
             vec = np.asarray(raw, dtype=np.float64).ravel()
             if vec.shape[0] != len(self.names):
@@ -1476,8 +1451,7 @@ class Brad:
                 )
         if not np.all(np.isfinite(vec)) or np.any(vec < 0.0) or float(np.max(vec)) <= 0.0:
             raise ValueError("brad weights must be finite, non-negative, and not all zero")
-        rms = float(np.sqrt(np.mean(vec * vec)))
-        return vec / max(rms, 1e-12)
+        return vec
 
     def _coordinates(self, data):
         return _extract_radial_coords(data, self.names)
@@ -1495,78 +1469,30 @@ class Brad:
         from mboostrs import _rust
 
         coords = self._coordinates(data)
-        if self._uses_legacy_rust_path():
-            self.means = self.scales = self.weights = None
-            self.X, self.K, self.centres, self.whitening, self.theta = _rust.brad_basis(
-                coords, self.knots, self._theta_requested
-            )
-            return
-
-        if self.scale:
-            means = np.mean(coords, axis=0)
-            scales = np.std(coords, axis=0)
-            scales = np.where(scales > 1e-12, scales, 1.0)
-            self.means = means
-            self.scales = scales
-            work = (coords - means) / scales
-        else:
-            self.means = self.scales = None
-            work = coords.copy()
-
-        w = self._resolve_weights()
-        self.weights = w
-        if w is not None:
-            work = work * w[None, :]
-        work = np.ascontiguousarray(work, dtype=np.float64)
-
-        n = work.shape[0]
-        # Deduplicate rows deterministically before placing centres
-        _, uniq_idx = np.unique(np.round(work, 12), axis=0, return_index=True)
-        uniq_idx = np.sort(uniq_idx)
-        m = min(self.knots, int(uniq_idx.size))
-
-        if self.centre_method == "density":
-            rng = np.random.default_rng(self.seed)
-            chosen = np.sort(rng.choice(uniq_idx, size=m, replace=False))
-            centres = work[chosen]
-        else:
-            # Greedy farthest-point cover on unique rows (matches R/Rust geometry)
-            pool = work[uniq_idx]
-            chosen_local = [0]
-            min_d2 = np.sum((pool - pool[0]) ** 2, axis=1)
-            for _ in range(1, m):
-                nxt = int(np.argmax(min_d2))
-                chosen_local.append(nxt)
-                d2 = np.sum((pool - pool[nxt]) ** 2, axis=1)
-                min_d2 = np.minimum(min_d2, d2)
-            centres = pool[chosen_local]
-
-        d_cc = _pairwise_euclidean(centres, centres)
-        if self._theta_requested is not None:
-            theta = float(self._theta_requested)
-        else:
-            tri = d_cc[np.triu_indices(m, k=1)] if m > 1 else np.array([1.0])
-            pos = tri[tri > 1e-12]
-            med = float(np.median(pos)) if pos.size > 0 else 1.0
-            theta = max(med * self.theta_scale, 1e-6)
-
-        k_cc = _eval_radial_kernel(d_cc, theta, self.kernel)
-        eigvals, eigvecs = np.linalg.eigh(k_cc)
-        max_ev = float(np.max(eigvals)) if eigvals.size else 1.0
-        floor = max(1e-7 * max_ev, 1e-10)
-        keep = eigvals > floor
-        whitening = np.ascontiguousarray(
-            eigvecs[:, keep] * (eigvals[keep] ** -0.5)[None, :], dtype=np.float64
+        weights = self._resolve_weights()
+        (
+            self.X,
+            self.K,
+            self.centres,
+            self.whitening,
+            self.theta,
+            means,
+            scales,
+            normalized,
+        ) = _rust.brad_basis(
+            coords,
+            self.knots,
+            self._theta_requested,
+            scale=self.scale,
+            weights=None if weights is None else weights.tolist(),
+            kernel=self.kernel,
+            centre_method=self.centre_method,
+            theta_scale=self.theta_scale,
+            seed=self.seed,
         )
-        d_nc = _pairwise_euclidean(work, centres)
-        x_mat = np.ascontiguousarray(
-            _eval_radial_kernel(d_nc, theta, self.kernel) @ whitening, dtype=np.float64
-        )
-        self.centres = np.ascontiguousarray(centres, dtype=np.float64)
-        self.whitening = whitening
-        self.theta = theta
-        self.X = x_mat
-        self.K = np.eye(x_mat.shape[1], dtype=np.float64)
+        self.means = None if means is None else np.asarray(means, dtype=np.float64)
+        self.scales = None if scales is None else np.asarray(scales, dtype=np.float64)
+        self.weights = None if normalized is None else np.asarray(normalized, dtype=np.float64)
 
     def _recipe(self) -> dict:
         recipe = {
