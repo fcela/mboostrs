@@ -6815,53 +6815,94 @@ fn lss_quantile(
     Ok((out.values, out.unconverged))
 }
 
-/// Build a Matérn radial design and its retained whitening recipe.
-#[pyfunction(signature = (x, knots=100, theta=None))]
+/// Build a radial design and its retained recipe; see
+/// `mboostrs_core::radial::RadialBasis::build`. Returns the design, the ridge
+/// penalty, the centres, the whitening matrix, the range, and the training
+/// means, scales and normalized weights (each `None` when not used).
+#[pyfunction(signature = (x, knots=100, theta=None, *, scale=false, weights=None, kernel="matern32", centre_method="farthest", theta_scale=1.0, seed=0))]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn brad_basis(
     py: Python<'_>,
     x: PyReadonlyArray2<'_, f64>,
     knots: usize,
     theta: Option<f64>,
+    scale: bool,
+    weights: Option<Vec<f64>>,
+    kernel: &str,
+    centre_method: &str,
+    theta_scale: f64,
+    seed: u64,
 ) -> PyResult<(
     Py<PyArray2<f64>>,
     Py<PyArray2<f64>>,
     Py<PyArray2<f64>>,
     Py<PyArray2<f64>>,
     f64,
+    Option<Vec<f64>>,
+    Option<Vec<f64>>,
+    Option<Vec<f64>>,
 )> {
+    use mboostrs_core::radial::{CentreMethod, Kernel, RadialBasis, RadialOptions};
+    let centre_method = match centre_method {
+        "farthest" => CentreMethod::Farthest,
+        "density" => CentreMethod::Density { seed },
+        other => {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "brad centre_method must be 'farthest' or 'density', got {other:?}"
+            )))
+        }
+    };
+    let options = RadialOptions {
+        knots,
+        kernel: Kernel::parse(kernel).map_err(mboostrs_error_to_pyerr)?,
+        centre_method,
+        theta,
+        theta_scale,
+        standardize: scale,
+        weights,
+    };
     let x = x.as_array().to_owned();
     let (recipe, design) = py
-        .detach(|| {
-            let recipe = mboostrs_core::radial::RadialBasis::new(x.view(), knots, theta)?;
-            let design = recipe.design(x.view())?;
-            Ok::<_, mboostrs_core::MboostrsError>((recipe, design))
-        })
+        .detach(|| RadialBasis::build(x.view(), &options))
         .map_err(mboostrs_error_to_pyerr)?;
-    let penalty = ndarray::Array2::eye(recipe.centres.nrows());
+    let penalty = ndarray::Array2::eye(recipe.whitening.ncols());
     Ok((
         design.into_pyarray(py).unbind(),
         penalty.into_pyarray(py).unbind(),
         recipe.centres.into_pyarray(py).unbind(),
         recipe.whitening.into_pyarray(py).unbind(),
         recipe.theta,
+        recipe.means.map(|v| v.to_vec()),
+        recipe.scales.map(|v| v.to_vec()),
+        recipe.weights.map(|v| v.to_vec()),
     ))
 }
 
 /// Evaluate a retained radial recipe without selecting new centres.
-#[pyfunction]
+#[pyfunction(signature = (x, centres, whitening, theta, kernel="matern32", means=None, scales=None, weights=None))]
+#[allow(clippy::too_many_arguments)]
 fn brad_design(
     py: Python<'_>,
     x: PyReadonlyArray2<'_, f64>,
     centres: PyReadonlyArray2<'_, f64>,
     whitening: PyReadonlyArray2<'_, f64>,
     theta: f64,
+    kernel: &str,
+    means: Option<Vec<f64>>,
+    scales: Option<Vec<f64>>,
+    weights: Option<Vec<f64>>,
 ) -> PyResult<Py<PyArray2<f64>>> {
     let x = x.as_array().to_owned();
-    let recipe = mboostrs_core::radial::RadialBasis {
-        centres: centres.as_array().to_owned(),
-        whitening: whitening.as_array().to_owned(),
+    let mut recipe = mboostrs_core::radial::RadialBasis::from_parts(
+        centres.as_array().to_owned(),
+        whitening.as_array().to_owned(),
         theta,
-    };
+    );
+    recipe.kernel =
+        mboostrs_core::radial::Kernel::parse(kernel).map_err(mboostrs_error_to_pyerr)?;
+    recipe.means = means.map(ndarray::Array1::from_vec);
+    recipe.scales = scales.map(ndarray::Array1::from_vec);
+    recipe.weights = weights.map(ndarray::Array1::from_vec);
     let design = py
         .detach(|| recipe.design(x.view()))
         .map_err(mboostrs_error_to_pyerr)?;

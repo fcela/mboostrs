@@ -64,9 +64,11 @@ Args:
         before computing distances (default False for R parity; recommended
         `True` whenever predictors have different units).
     weights: optional per-coordinate ARD relevance weights, either a dict
-        mapping column name -> positive weight (e.g. `spec.ard_weights`
-        from `onceover_kumo`) or a sequence of length `len(names)`.
-        Normalized to unit RMS so `theta` stays scale-invariant.
+        mapping column name -> non-negative weight, or a sequence of
+        length `len(names)`. A dict must contain every coordinate name
+        (a missing name raises `MboostrsValueError`); extra keys are
+        ignored. Weights are divided by their RMS so `theta` stays
+        scale-invariant.
     kernel: radial covariance kernel: `'matern12'` (exponential/Laplace),
         `'matern32'` (default), `'matern52'`, or `'rbf'`.
     centre_method: how to pick centres: `'farthest'` (default greedy
@@ -76,7 +78,7 @@ Args:
         bandwidth (default 1.0). Useful for multi-scale radial boosting.
     seed: random seed for `centre_method='density'` (default 0).
 
-Source: [`python/mboostrs/learners.py` lines 1359-1608](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1359-L1608)
+Source: [`python/mboostrs/learners.py` lines 1322-1534](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1322-L1534)
 
 ## Members
 
@@ -106,7 +108,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/learners.py` lines 1585-1593](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1585-L1593)
+Source: [`python/mboostrs/learners.py` lines 1511-1519](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1511-L1519)
 
 (brad-name)=
 ## `Brad.name`
@@ -119,7 +121,7 @@ Brad.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 1595-1597](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1595-L1597)
+Source: [`python/mboostrs/learners.py` lines 1521-1523](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1521-L1523)
 
 (brad-as_buser)=
 ## `Brad.as_buser`
@@ -138,4 +140,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/learners.py` lines 1599-1608](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1599-L1608)
+Source: [`python/mboostrs/learners.py` lines 1525-1534](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1525-L1534)

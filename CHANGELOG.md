@@ -8,6 +8,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **`brad` numerics run in the Rust core for every option.** Coordinate
+  standardization, per-coordinate ARD weights, the `matern12`, `matern32`,
+  `matern52` and `rbf` kernels, farthest and density centres, the
+  median-distance bandwidth times `theta_scale`, eigenvalue-floored whitening
+  and replay at new data are all computed by `mboostrs-core`; the Python class
+  only validates arguments and holds the recipe. The default configuration
+  produces the same design as before. `centre_method="density"` now draws the
+  centres with a seeded Rust generator, so the chosen centres for a given
+  `seed` differ from the NumPy draw of the previous unreleased version, and
+  remain the same from run to run. Recipes saved by the previous version load
+  and predict identically.
+- **`brad(weights=...)` with a dict now requires every coordinate name.** A
+  dict that lacks a coordinate raises `MboostrsValueError` (code
+  `missing_brad_weight`) naming the missing coordinates and the supplied keys;
+  previously the missing coordinate silently received weight 1. Keys that are
+  not brad coordinates are ignored.
 - **Out-of-fold base-learner selection: `boost_control(selection="oob" | "cv",
   selection_folds=5, selection_seed=None)`.** Each iteration still fits every
   candidate learner to the negative gradient, but measures the candidate's

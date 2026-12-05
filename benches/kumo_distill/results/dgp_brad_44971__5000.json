@@ -1,0 +1,69 @@
+{
+ "task": "44971",
+ "spec_seconds": 53.9,
+ "ard_weights": {
+  "c0": 0.2215080404504511,
+  "c1": 0.2841744003968736,
+  "c10": 0.29603972915595794,
+  "c2": 0.1967522982454203,
+  "c3": 0.34784078392260565,
+  "c4": 0.21090441649056413,
+  "c5": 0.2571552449049567,
+  "c6": 0.2168952870000793,
+  "c7": 0.35818568974655296,
+  "c8": 0.2616629962739445,
+  "c9": 0.17665513499798316
+ },
+ "fidelity": {
+  "r2_additive": 0.570080504951411,
+  "r2_ga2m": 0.6158422618081868,
+  "glass_box_sufficient": false,
+  "residual_share": 0.3841577381918132,
+  "higher_order_features": [
+   "c7",
+   "c3",
+   "c10",
+   "c8",
+   "c1",
+   "c5"
+  ]
+ },
+ "distribution": {
+  "target_transform": "identity",
+  "mean_var_slope": 0.0,
+  "mean_var_r2": 0.0,
+  "tail_ratio": 2.4127355910256485,
+  "scale_cv": 0.6290178356990385,
+  "heteroscedastic": true,
+  "recommended_family": "Gaussian"
+ },
+ "dropped": [],
+ "formulas": {
+  "spec": "y ~ bmono(c7, constraint='decreasing') + bmono(c3, constraint='increasing') + bbs(c10, df=6, knots=20, knot_placement='quantile') + bmono(c8, constraint='increasing') + bmono(log_c1, constraint='decreasing') + bmono(log_c5, constraint='increasing') + bbs(c6, df=6, knots=20, knot_placement='quantile') + bbs(c0, df=6, knots=20, knot_placement='quantile') + bmono(log_c4, constraint='decreasing') + bbs(c9, df=6, knots=20, knot_placement='quantile') + bbs(c2, df=6, knots=20, knot_placement='quantile') + bbs(c7, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=7, knot_placement='quantile', center=TRUE) + bbs(c10, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=7, knot_placement='quantile', center=TRUE) + bbs(c7, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=7, knot_placement='quantile', center=TRUE) + bbs(c3, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c10, knots=7, knot_placement='quantile', center=TRUE) + bbs(c10, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=7, knot_placement='quantile', center=TRUE)",
+  "spec+brad": "y ~ bmono(c7, constraint='decreasing') + bmono(c3, constraint='increasing') + bbs(c10, df=6, knots=20, knot_placement='quantile') + bmono(c8, constraint='increasing') + bmono(log_c1, constraint='decreasing') + bmono(log_c5, constraint='increasing') + bbs(c6, df=6, knots=20, knot_placement='quantile') + bbs(c0, df=6, knots=20, knot_placement='quantile') + bmono(log_c4, constraint='decreasing') + bbs(c9, df=6, knots=20, knot_placement='quantile') + bbs(c2, df=6, knots=20, knot_placement='quantile') + bbs(c7, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=7, knot_placement='quantile', center=TRUE) + bbs(c10, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=7, knot_placement='quantile', center=TRUE) + bbs(c7, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=7, knot_placement='quantile', center=TRUE) + bbs(c3, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c10, knots=7, knot_placement='quantile', center=TRUE) + bbs(c10, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=7, knot_placement='quantile', center=TRUE) + brad(c7, c3, c10, c8, log_c1, log_c5, c6, c0, log_c4, c9, knots=400, df=48, scale=True, kernel='matern32', centre_method='density', weights=ard)",
+  "spec+brad0": "y ~ bmono(c7, constraint='decreasing') + bmono(c3, constraint='increasing') + bbs(c10, df=6, knots=20, knot_placement='quantile') + bmono(c8, constraint='increasing') + bmono(log_c1, constraint='decreasing') + bmono(log_c5, constraint='increasing') + bbs(c6, df=6, knots=20, knot_placement='quantile') + bbs(c0, df=6, knots=20, knot_placement='quantile') + bmono(log_c4, constraint='decreasing') + bbs(c9, df=6, knots=20, knot_placement='quantile') + bbs(c2, df=6, knots=20, knot_placement='quantile') + bbs(c7, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=7, knot_placement='quantile', center=TRUE) + bbs(c10, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=7, knot_placement='quantile', center=TRUE) + bbs(c7, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c0, knots=7, knot_placement='quantile', center=TRUE) + bbs(c3, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c10, knots=7, knot_placement='quantile', center=TRUE) + bbs(c10, knots=7, knot_placement='quantile', center=TRUE) %X% bbs(c8, knots=7, knot_placement='quantile', center=TRUE) + brad(c7, c3, c10, c8, log_c1, log_c5, c6, c0, log_c4, c9, knots=400, df=48, scale=True, kernel='matern32', centre_method='density')"
+ },
+ "fits": {
+  "spec": {
+   "mstop": 478,
+   "at_boundary": false,
+   "rmse_test": 0.7212816793980851,
+   "crps_test": 0.41112229614731005,
+   "seconds": 20.1
+  },
+  "spec+brad": {
+   "mstop": 549,
+   "at_boundary": false,
+   "rmse_test": 0.7000103765335702,
+   "crps_test": 0.39759567889880104,
+   "seconds": 35.3
+  },
+  "spec+brad0": {
+   "mstop": 554,
+   "at_boundary": false,
+   "rmse_test": 0.6997377150895027,
+   "crps_test": 0.3975907871506217,
+   "seconds": 42.2
+  }
+ }
+}
