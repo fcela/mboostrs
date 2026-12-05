@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+import warnings as _warnings
 
 from mboostrs._procedure._stages import inputs_step
 from mboostrs._procedure._trail import DecisionTrail
@@ -1031,7 +1032,18 @@ def fit(
     **kwargs
         Passed through to ``autospec``. ``interactions`` defaults to
         ``"adopt"`` and ``residual_tree`` defaults to ``"auto"``.
+
+    .. deprecated:: 0.2.12
+        ``mboostrs.fit`` is deprecated in favour of :func:`mboostrs.autofit`
+        (and :func:`mboostrs.staged` for interactive multi-stage boosting).
     """
+    _warnings.warn(
+        "mboostrs.fit() is deprecated and will be removed in a future release; "
+        "use mboostrs.autofit(data, target, surrogate='auto'|'kumo'|'none') or "
+        "mboostrs.staged(data, target, ...) instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     if budget not in _BUDGETS:
         raise ValueError(
             f"budget must be one of {_BUDGETS}, got {budget!r}; for an explicit "

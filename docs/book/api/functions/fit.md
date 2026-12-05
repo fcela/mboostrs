@@ -86,6 +86,8 @@ preserve support) and the final model is fitted on all rows.
   missing values cleanly; pass `"omit"` or `"error"` to override.
 - `**kwargs`: Passed through to `autospec`. `interactions` defaults to
   `"adopt"` and `residual_tree` defaults to `"auto"`.
+- `.. deprecated:: 0.2.12`: `mboostrs.fit` is deprecated in favour of `mboostrs.autofit`
+  (and `mboostrs.staged` for interactive multi-stage boosting).
 
 **Exceptions raised in the body**
 
@@ -93,4 +95,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/_procedure/_fit.py` lines 944-1322](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L944-L1322)
+Source: [`python/mboostrs/_procedure/_fit.py` lines 945-1334](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_procedure/_fit.py#L945-L1334)

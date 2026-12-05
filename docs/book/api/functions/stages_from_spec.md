@@ -1,0 +1,21 @@
+# `stages_from_spec`
+
+Defined in `mboostrs.staged`; exported as `mboostrs.stages_from_spec`.
+
+
+*Function*
+
+```python
+stages_from_spec(
+    spec: Any,
+    radial_kernel: str = 'matern32',
+    include_radial: bool = True,
+    include_tree: bool = True,
+    tree_maxdepth: int = 5,
+    max_tree_features: int = 12
+) -> tuple[list[tuple[str, str, dict[str, Any] | None]], dict[str, float]]
+```
+
+Decompose a DGP specification (e.g. `onceover_kumo.DgpSpec`) into stages.
+
+Source: [`python/mboostrs/staged.py` lines 1206-1304](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1206-L1304)

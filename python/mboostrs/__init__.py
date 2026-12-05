@@ -288,6 +288,14 @@ from mboostrs.serialize import load_model, save_model
 from mboostrs.specification_curve import SpecificationCurve, specification_curve
 from mboostrs.split_refit import SplitRefitResult, split_refit
 from mboostrs.stabsel import StabSelResult, stabsel
+from mboostrs.staged import (
+    FittedStage,
+    StageSpec,
+    StagedBoostModel,
+    autofit,
+    staged,
+    stages_from_spec,
+)
 from mboostrs.summary import Summary, SummaryTable, compare_summaries
 from mboostrs.survival_evaluation import SurvivalEvaluationResult, evaluate_survival
 from mboostrs.terms import (
@@ -673,6 +681,12 @@ __all__ = [
     "AicResult",
     "stabsel",
     "StabSelResult",
+    "staged",
+    "autofit",
+    "stages_from_spec",
+    "StagedBoostModel",
+    "StageSpec",
+    "FittedStage",
     "validate",
     "compare_models",
     "CompareReport",

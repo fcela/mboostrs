@@ -15,6 +15,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`aipw`](functions/aipw.md) | Cross-fitted augmented inverse-probability estimate for binary treatment. |
 | [`api_card`](functions/api_card.md) | A bounded card for one function, method or class. |
 | [`auto_policy`](functions/auto_policy.md) | Choose a specification with measured comparisons and a workflow budget. |
+| [`autofit`](functions/autofit.md) | Automatically discover structure and fit a CV-gated :class:`StagedBoostModel`. |
 | [`autospec`](functions/autospec.md) | Guess a complete boosting specification for ``data``. |
 | [`average_elasticity`](functions/average_elasticity.md) | Average a finite elasticity or semi-elasticity of response prediction. |
 | [`average_marginal_effect`](functions/average_marginal_effect.md) | Average row-specific finite derivatives of the full fitted prediction. |
@@ -139,6 +140,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`stabsel`](functions/stabsel.md) | Stability selection for mboostrs models. |
 | [`stabsel_gamboostLSS`](functions/stabsel_gamboostLSS.md) | Stability selection for a mixed structured ``gamboostLSS`` model. |
 | [`stabsel_glmboostLSS`](functions/stabsel_glmboostLSS.md) | Stability selection for a linear GAMLSS (R's stabsel.mboostLSS). |
+| [`stages_from_spec`](functions/stages_from_spec.md) | Decompose a DGP specification (e.g. ``onceover_kumo.DgpSpec``) into stages. |
 | [`stratified_folds`](functions/stratified_folds.md) | K-fold splits that preserve the class proportions of ``y``. |
 | [`substitution_sets`](functions/substitution_sets.md) | Learners that stability selection picks in turn rather than together. |
 | [`suggest_specifications`](functions/suggest_specifications.md) | Rank candidate changes by their expected held-out gain. |
@@ -216,6 +218,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`Finding`](classes/Finding.md) | One thing the discovery pipeline found, and what to do about it. |
 | [`Fit`](classes/Fit.md) | A fitted model wrapped with the trail that produced it. |
 | [`FitCache`](classes/FitCache.md) | Memo for evaluated specifications within a Python process. |
+| [`FittedStage`](classes/FittedStage.md) | Immutable record of one completed (kept or skipped) boosting stage. |
 | [`FoldScheme`](classes/FoldScheme.md) | An ``(n, B)`` in-bag weight matrix, and what it means. |
 | [`GAMBoostModel`](classes/GAMBoostModel.md) | Fitted generalized additive boosting model. |
 | [`GLMBoostModel`](classes/GLMBoostModel.md) | Fitted gradient boosting model. |
@@ -294,6 +297,8 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`Spent`](classes/Spent.md) | Fit, time and memory charges recorded during a procedure. |
 | [`SplitRefitResult`](classes/SplitRefitResult.md) | The output of :func:`split_refit`: the aggregate, and the per-repeat records. |
 | [`StabSelResult`](classes/StabSelResult.md) | Stability-selection frequencies, selected learners, and error bound. |
+| [`StageSpec`](classes/StageSpec.md) | Declarative specification of one boosting stage. |
+| [`StagedBoostModel`](classes/StagedBoostModel.md) | Immutable multi-stage boosted model with exact fold-local OOF CV. |
 | [`StoppingBudget`](classes/StoppingBudget.md) | How far a fitted model was boosted, in the same shape for every model. |
 | [`StudentTLSS`](classes/StudentTLSS.md) | Student's t family: ``mu`` (identity link), ``sigma`` (log link, scale), |
 | [`SubstitutionSets`](classes/SubstitutionSets.md) | Substitute pairs and the groups they form, from a stability selection run. |
