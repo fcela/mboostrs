@@ -295,7 +295,7 @@ def _family_loss(
     elif cname == "Laplace":
         losses = np.abs(y - eta)
     elif cname == "Huber":
-        d = float(getattr(family, "d", 1.0) or 1.0)
+        d = float(getattr(family, "delta", None) or getattr(family, "d", None) or 1.0)
         r = np.abs(y - eta)
         losses = np.where(r <= d, 0.5 * r * r, d * (r - 0.5 * d))
     elif cname == "Quantile":
