@@ -43,8 +43,9 @@ import importlib
 import math
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -597,7 +598,6 @@ class StagedBoostModel:
             raise RuntimeError(
                 "Cannot drop an interior stage on a frozen model; slice a prefix m[:k] instead."
             )
-        prefix = self[:idx]
         # Refit remaining stages cleanly starting from a fresh prefix on raw data
         m = staged(
             self._raw_data,
@@ -1667,7 +1667,7 @@ def _pure_mboostrs_autofit(
             mean_w = float(np.mean(raw_w))
             norm_w = (raw_w / mean_w) if mean_w > 1e-12 else np.ones_like(raw_w)
             norm_w = np.maximum(norm_w, 0.25)
-            ard_dict = {c: float(w) for c, w in zip(num_cols, norm_w)}
+            ard_dict = {c: float(w) for c, w in zip(num_cols, norm_w, strict=True)}
             knots = max(120, min(400, n // 3))
             df_r = max(16, min(48, knots // 6))
             rad_rhs = (

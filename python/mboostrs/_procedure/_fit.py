@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
 import warnings as _warnings
+from typing import Any
 
 from mboostrs._procedure._stages import inputs_step
 from mboostrs._procedure._trail import DecisionTrail

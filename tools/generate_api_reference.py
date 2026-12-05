@@ -41,21 +41,27 @@ import mboostrs as mb  # noqa: E402
 #: result, resample, diagnose. Anything not matched falls into "Other", which
 #: is a signal that a new export needs a home rather than a place to leave it.
 SECTIONS: list[tuple[str, str, Any]] = [
-    ("Fitting", "`fit(data, response, ...)` selects and fits a specification "
-                "and returns a `Fit`: the fitted model plus its decision trail, a "
-                "JSON-serialisable record of the data, the folds, each candidate "
-                "change with its out-of-fold score, and the final specification. "
+    ("Fitting", "`autofit(data, target, ...)` and `staged(data, target, ...)` "
+                "build a leak-free sequential boosting ladder (additive main "
+                "effects, pairwise interactions, radial surfaces, and residual "
+                "trees) with strict out-of-fold stage gating and variance-share "
+                "attribution. `stages_from_spec(...)` extracts ordered stage "
+                "definitions from an `onceover` Kumo `DgpSpec`. "
+                "`fit(data, response, ...)` is the legacy specification-search "
+                "entry point returning a `Fit` and its decision trail. "
                 "`glmboost` and `gamboost` fit a supplied formula; `glmboostLSS` "
                 "and `gamboostLSS` fit distributional models (LSS: location, scale "
                 "and shape), in which each distribution parameter has its own "
                 "additive predictor. Arguments after `*` in a signature are "
                 "keyword-only.",
-     lambda name, obj: name in ("fit", "glmboost", "gamboost", "glmboostLSS",
+     lambda name, obj: name in ("autofit", "staged", "stages_from_spec",
+                                "fit", "glmboost", "gamboost", "glmboostLSS",
                                 "gamboostLSS", "gam", "gamlss", "quantile_boost")),
     ("Control", "Set the maximum iterations and update step length.",
      lambda name, obj: name in ("boost_control", "BoostControl")),
-    ("Fitted models", "Fitted-model classes and stopping budgets.",
-     lambda name, obj: name in ("Fit", "GLMBoostModel", "GAMBoostModel",
+    ("Fitted models", "Fitted-model classes, staged boosting containers, and stopping budgets.",
+     lambda name, obj: name in ("StagedBoostModel", "StageSpec", "FittedStage",
+                                "Fit", "GLMBoostModel", "GAMBoostModel",
                                 "LSSModel", "MultiQuantileModel", "StoppingBudget")),
     ("Families", "Each family defines the loss and response encoding used by "
                  "the fit. The *Python fit* and *R fit* columns give the evidence "
@@ -595,6 +601,34 @@ EXAMPLES: dict[str, str] = {
     "provenance": (
         'record = mb.provenance({"y": [1.0, 2.0, 3.0]}, seed=1)\n'
         'record["data"]["sha256"]'
+    ),
+    "staged": (
+        'df = mb.datasets.bodyfat()\n'
+        'm = (mb.staged(df, "DEXfat", folds=5, seed=0)\n'
+        '       .boost("bbs(waistcirc, df=4) + bbs(hipcirc, df=4)", name="main", mstop=200))\n'
+        'm.predict(df.head(5))'
+    ),
+    "autofit": (
+        'df = mb.datasets.bodyfat()\n'
+        'm = mb.autofit(df, "DEXfat", surrogate="none", folds=5, seed=0)\n'
+        'm.summary()'
+    ),
+    "stages_from_spec": (
+        'stages = mb.stages_from_spec(spec)  # ordered StageSpec list from an onceover DgpSpec\n'
+        'm = mb.staged(df, "y", folds=5).boost_all(stages)'
+    ),
+    "StagedBoostModel": (
+        'm = mb.autofit(mb.datasets.bodyfat(), "DEXfat", surrogate="none", folds=5, seed=0)\n'
+        'm.stage_table(), m.glass_box_share, m.predict(mb.datasets.bodyfat().head(3))'
+    ),
+    "StageSpec": (
+        'spec = mb.StageSpec(name="main", rhs="bbs(waistcirc, df=4)", mstop=200, nu=0.1)\n'
+        'm = mb.staged(mb.datasets.bodyfat(), "DEXfat", folds=5).boost(spec)'
+    ),
+    "FittedStage": (
+        'm = mb.autofit(mb.datasets.bodyfat(), "DEXfat", surrogate="none", folds=5, seed=0)\n'
+        'stage = m.stages[0]\n'
+        'stage.name, stage.kept, stage.variance_share'
     ),
     "fit": (
         'df = mb.datasets.bodyfat()\n'

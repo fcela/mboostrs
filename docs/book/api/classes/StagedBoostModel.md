@@ -17,7 +17,7 @@ StagedBoostModel(
     null_offset: float,
     null_cv_risk: float,
     stages: tuple[mboostrs.staged.FittedStage, ...],
-    transform: Optional[Callable[[polars.dataframe.frame.DataFrame], polars.dataframe.frame.DataFrame]] = None,
+    transform: collections.abc.Callable[[polars.dataframe.frame.DataFrame], polars.dataframe.frame.DataFrame] | None = None,
     positive_label: str | None = None,
     surrogate_used: str | None = None,
     surrogate_spec: Any = None,
@@ -37,7 +37,7 @@ Immutable multi-stage boosted model with exact fold-local OOF CV.
 Every `boost` call returns a new `StagedBoostModel` leaving the
 receiver unchanged, so branching and notebook re-runs are safe.
 
-Source: [`python/mboostrs/staged.py` lines 492-1199](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L492-L1199)
+Source: [`python/mboostrs/staged.py` lines 493-1199](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L493-L1199)
 
 ## Members
 
@@ -71,7 +71,7 @@ StagedBoostModel.stage_names  # -> list[str]
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/staged.py` lines 549-551](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L549-L551)
+Source: [`python/mboostrs/staged.py` lines 550-552](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L550-L552)
 
 (stagedboostmodel-active_stages)=
 ## `StagedBoostModel.active_stages`
@@ -84,7 +84,7 @@ StagedBoostModel.active_stages  # -> list[FittedStage]
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/staged.py` lines 553-555](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L553-L555)
+Source: [`python/mboostrs/staged.py` lines 554-556](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L554-L556)
 
 (stagedboostmodel-cv_risk)=
 ## `StagedBoostModel.cv_risk`
@@ -97,7 +97,7 @@ StagedBoostModel.cv_risk  # -> float
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/staged.py` lines 557-562](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L557-L562)
+Source: [`python/mboostrs/staged.py` lines 558-563](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L558-L563)
 
 (stagedboostmodel-recipe)=
 ## `StagedBoostModel.recipe`
@@ -110,7 +110,7 @@ StagedBoostModel.recipe  # -> list[StageSpec]
 
 Pure declarative stage specs reusable across datasets or CV splits.
 
-Source: [`python/mboostrs/staged.py` lines 564-567](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L564-L567)
+Source: [`python/mboostrs/staged.py` lines 565-568](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L565-L568)
 
 (stagedboostmodel-drop)=
 ## `StagedBoostModel.drop`
@@ -130,7 +130,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `KeyError`
 - `RuntimeError`
 
-Source: [`python/mboostrs/staged.py` lines 588-626](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L588-L626)
+Source: [`python/mboostrs/staged.py` lines 589-626](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L589-L626)
 
 (stagedboostmodel-freeze)=
 ## `StagedBoostModel.freeze`

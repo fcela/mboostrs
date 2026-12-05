@@ -290,8 +290,8 @@ from mboostrs.split_refit import SplitRefitResult, split_refit
 from mboostrs.stabsel import StabSelResult, stabsel
 from mboostrs.staged import (
     FittedStage,
-    StageSpec,
     StagedBoostModel,
+    StageSpec,
     autofit,
     staged,
     stages_from_spec,
