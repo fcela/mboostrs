@@ -9,8 +9,8 @@
 version: 1
 project:
   id: mboostrs-book
-  title: "mboostrs — structured additive & distributional boosting"
-  subtitle: "Version 0.2.12"
+  title: "mboostrs — structured additive and distributional boosting"
+  subtitle: "Version 0.2.13"
   description: >-
     Self-contained guide to structured additive, staged, and distributional
     gradient boosting in Rust, Python, and R.
@@ -48,7 +48,7 @@ project:
         - file: usage/multinomial.ipynb
         - file: usage/causal.ipynb
         - file: usage/real_data.ipynb
-        - title: "Integrations & reference guides"
+        - title: "Integrations and reference guides"
           children:
             - file: usage/sklearn.ipynb
             - file: usage/r_migration.ipynb
@@ -129,7 +129,7 @@ project:
             - file: cases/cz_inequality.ipynb
             - file: cases/cz_known_variance.ipynb
             - file: cases/county_positive_deviance.ipynb
-        - title: "Diagnostics, constraints & workflow studies"
+        - title: "Diagnostics, constraints and workflow studies"
           children:
             - file: cases/class_probability.ipynb
             - file: cases/many_models.ipynb
@@ -146,7 +146,7 @@ project:
             - file: cases/million_rows_binned.ipynb
             - file: cases/llm_explains_a_model.ipynb
             - file: cases/ishigami_recovery.ipynb
-        - title: "Library comparisons & search evaluations"
+        - title: "Library comparisons and search evaluations"
           children:
             - file: cases/library_comparison.ipynb
             - file: cases/library_comparison_interactions.ipynb
@@ -290,5 +290,5 @@ site:
   template: ./book-theme
   options:
     url: https://fcela.github.io/mboostrs
-    logo_text: "mboostrs 0.2.12"
+    logo_text: "mboostrs 0.2.13"
     style: custom.css

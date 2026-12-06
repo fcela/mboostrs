@@ -403,6 +403,95 @@ def _mixed_lines(body, n_cols, widths, small):
     return total
 
 
+def _split_cell_chunks(cell: str, max_chars: int) -> list[str]:
+    """Split an oversized LaTeX table cell at top-level `; ` or `, ` boundaries.
+
+    Never splits inside `{...}` groups so TeX commands remain balanced.
+    """
+    if len(_MARKUP.sub("", cell).strip()) <= max_chars:
+        return [cell]
+    # Find safe split indices (brace depth 0) right after '; ' or ', ' or ' '
+    chunks: list[str] = []
+    start = 0
+    last_semi = -1
+    last_comma = -1
+    last_space = -1
+    depth = 0
+    plain_len = 0
+    i = 0
+    n = len(cell)
+    while i < n:
+        ch = cell[i]
+        if ch == "\\" and i + 1 < n:
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}" and depth > 0:
+            depth -= 1
+        else:
+            plain_len += 1
+        if depth == 0 and i + 1 < n and cell[i + 1] == " ":
+            if ch == ";":
+                last_semi = i + 2
+            elif ch == ",":
+                last_comma = i + 2
+        if depth == 0 and ch == " ":
+            last_space = i + 1
+        if plain_len >= max_chars and depth == 0:
+            cut = last_semi if last_semi > start else (last_comma if last_comma > start else last_space)
+            if cut > start:
+                chunks.append(cell[start:cut].strip())
+                start = cut
+                last_semi = last_comma = last_space = -1
+                plain_len = len(_MARKUP.sub("", cell[start:i + 1]).strip())
+        i += 1
+    tail = cell[start:].strip()
+    if tail or not chunks:
+        chunks.append(tail)
+    return chunks
+
+
+def _split_oversized_longtable_rows(
+    body_after_head: str,
+    n_cols: int,
+    col_max_chars: list[int],
+) -> str:
+    """Split any longtable row whose cell would exceed one page into continuation rows.
+
+    LaTeX's longtable can only break pages between rows; a single 5,000-character
+    cell in a narrow column produces an unsplittable box taller than \\textheight
+    and triggers an unbounded empty-page loop.
+    """
+    rows = body_after_head.split(r"\\")
+    out: list[str] = []
+    for row in rows:
+        stripped = row.strip()
+        if (
+            not stripped
+            or _MULTICOLUMN.search(row)
+            or re.fullmatch(r"(?:\\(?:toprule|midrule|hline|bottomrule)\s*)+", stripped)
+        ):
+            out.append(row)
+            continue
+        lead_match = re.match(r"(\s*(?:\\(?:hline|toprule|midrule)\s*)*)", row)
+        lead = lead_match.group(1) if lead_match else ""
+        rest = row[len(lead):]
+        cells = rest.split("&")
+        if len(cells) != n_cols or all(
+            len(_MARKUP.sub("", c).strip()) <= col_max_chars[j]
+            for j, c in enumerate(cells)
+        ):
+            out.append(row)
+            continue
+        split_cells = [_split_cell_chunks(c, col_max_chars[j]) for j, c in enumerate(cells)]
+        n_sub = max(len(sc) for sc in split_cells)
+        for k in range(n_sub):
+            sub_row = " & ".join(sc[k] if k < len(sc) else "" for sc in split_cells)
+            out.append((lead if k == 0 else "\n") + sub_row)
+    return r"\\".join(out)
+
+
 def _header_end(body):
     """Index just after the rule closing the column headings.
 
@@ -459,7 +548,15 @@ def repair_generated_tables(content: str) -> str:
             if len(rows) > _MAX_TABULAR_ROWS or _mixed_lines(body, n_cols, widths, small) > page_lines:
                 spec = "".join(f or _long_column_spec(widths, 1 / n_long) for f in fixed)
                 end = _header_end(body)
-                paged_body = body[:end] + "\n\\endhead" + body[end:]
+                line_ems = _LINE_EMS * (11 / 9 if small else 1.0)
+                left = line_ems - sum(w for w in widths if w) - _padding_ems(n_cols, small)
+                long_chars = max(8, int(left / n_long / 0.5))
+                col_caps = [
+                    max(160, int((w / 0.5 if w else long_chars) * 24))
+                    for w in widths
+                ]
+                tail = _split_oversized_longtable_rows(body[end:], n_cols, col_caps)
+                paged_body = body[:end] + "\n\\endhead" + tail
                 return (f"{opening}\\begin{{longtable}}{{{spec}}}"
                         f"{paged_body}\\end{{longtable}}{closing}")
             spec = "".join(f or ">{\\raggedright\\arraybackslash}X" for f in fixed)
@@ -486,7 +583,13 @@ def repair_generated_tables(content: str) -> str:
         if too_tall:
             # Repeat the column headings after each page break.
             end = _header_end(body)
-            paged_body = body[:end] + "\n\\endhead" + body[end:]
+            scale = 1.35 if r"\scriptsize" in opening else (1.22 if r"\footnotesize" in opening else 1.0)
+            col_caps = [
+                max(200, int(max(8.0, s * _CHARS_PER_LINE * scale) * 32))
+                for s in shares
+            ]
+            tail = _split_oversized_longtable_rows(body[end:], n_cols, col_caps)
+            paged_body = body[:end] + "\n\\endhead" + tail
             return (
                 f"{opening}\\begin{{longtable}}{{{sized}}}"
                 f"{paged_body}\\end{{longtable}}{closing}"

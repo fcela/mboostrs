@@ -6,8 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.13] - 2026-12-06
+
 ### Added
 
+- **Immutable fluent staged boosting (`mb.staged`, `mb.autofit`, `mb.stages_from_spec`, `StagedBoostModel`, `StageSpec`, `FittedStage`).**
+  Build leak-free sequential boosting ladders—from transparent 1D additive main
+  effects to pairwise interactions, ARD radial surfaces (`brad`), and residual
+  trees (`btree`)—with strict out-of-fold stage gating (`gate="cv"`),
+  variance-share attribution (`.stage_table()`, `.glass_box_share`),
+  per-row decomposition (`.decompose(df)`), immutable prefix slicing (`m[:k]`),
+  `.refit(new_data)`, and `.freeze()`. `mb.autofit(df, target, surrogate="none" | "kumo")`
+  automates the full staged pipeline with either pure-CPU statistical screening
+  or an `onceover` Kumo `DgpSpec` surrogate (`stages_from_spec(spec)`).
+- **Textbook-grade documentation overhaul.** Rewrote the front door, quickstart,
+  new staged boosting & autofit guide, 12 Part II methodology chapters (plus a
+  new staged boosting methodology chapter), and case studies (plus a new
+  California housing staged autofit study) with theorem/derivation boxes,
+  diagnostic visualizations, and R workflow parity.
 - **`brad` numerics run in the Rust core for every option.** Coordinate
   standardization, per-coordinate ARD weights, the `matern12`, `matern32`,
   `matern52` and `rbf` kernels, farthest and density centres, the
