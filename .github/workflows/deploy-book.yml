@@ -3,6 +3,7 @@ name: Deploy documentation book
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 env:
   BASE_URL: /${{ github.event.repository.name }}
@@ -17,20 +18,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     # GitHub Pages is not available for private repositories on the free plan,
     # so configure-pages fails with "Get Pages site failed ... Not Found" and
     # takes this workflow red on every push to main. The repository is planned
-    # to go public; this condition makes the job start working on its own at
-    # that point, with no edit needed here.
+    # to go public; this condition makes the workflow start working on its own
+    # at that point, with no edit needed here.
     #
     # No validation is lost by skipping it: ci.yml's `documentation` job already
     # runs check_docs.py, executes the example notebooks, and builds both the
-    # HTML and the PDF. This job only adds the Pages upload and deploy.
+    # HTML and the PDF. This workflow only adds the Pages upload and deploy.
     if: github.event.repository.private == false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -89,6 +87,14 @@ jobs:
         with:
           path: docs/book/_build/html
 
+  deploy:
+    needs: build
+    if: github.event.repository.private == false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
