@@ -164,22 +164,21 @@ project:
       children:
         - file: benchmarks/where_we_stand.ipynb
         - file: benchmarks/overview.ipynb
-        - title: "Track 1 — Driving stick (specified, constrained & agent-designed)"
+        - title: "Track 1 — Driving stick (scientific, distributional & agent-designed)"
           children:
             - file: benchmarks/driving_stick_summary.ipynb
+            - file: benchmarks/r_statistical_collection.ipynb
             - file: benchmarks/blind_agent_five_libraries.md
             - file: benchmarks/hostile_workflows_v4.ipynb
             - file: benchmarks/claims_discovery.ipynb
             - file: benchmarks/causal_estimator_benchmark.ipynb
             - file: benchmarks/causal_discovery.ipynb
             - file: benchmarks/public_scaling.ipynb
-        - title: "Track 2 — Automatic mode (autofit, staged & surrogates)"
+        - title: "Track 2 — Automatic mode & Explainability–Accuracy Frontier"
           children:
+            - file: benchmarks/frontier_fresh_heldout.ipynb
+            - file: benchmarks/frontier_tabarena.ipynb
             - file: benchmarks/auto_and_surrogates.ipynb
-            - file: benchmarks/fresh_heldout.ipynb
-            - file: benchmarks/heldout_competition.ipynb
-            - file: benchmarks/kumo_tabular.ipynb
-            - file: benchmarks/competitive_shootout.ipynb
         - title: "Distributional forecasting and calibration"
           children:
             - file: benchmarks/distributional_shootout.ipynb
@@ -202,12 +201,20 @@ project:
             - file: appendix/records/encoding_and_factors.md
             - file: appendix/records/engine_and_estimation.md
             - file: appendix/records/agent_benchmarks.md
+        - file: appendix/legacy_benchmarks.md
+          children:
+            - title: "Legacy mb.fit competitive suites (0.2.7–0.2.12)"
+              children:
+                - file: benchmarks/fresh_heldout.ipynb
+                - file: benchmarks/heldout_competition.ipynb
+                - file: benchmarks/kumo_tabular.ipynb
+                - file: benchmarks/competitive_shootout.ipynb
+                - file: benchmarks/competitive_refresh.ipynb
             - title: "Per-family, library & search evaluations"
               children:
                 - file: benchmarks/public_count.ipynb
                 - file: benchmarks/public_binary.ipynb
                 - file: benchmarks/public_spatial.ipynb
-                - file: benchmarks/competitive_refresh.ipynb
                 - file: benchmarks/pm25_forecast_competition.ipynb
                 - file: benchmarks/kdd_scorecard_study.ipynb
                 - file: cases/library_comparison.ipynb

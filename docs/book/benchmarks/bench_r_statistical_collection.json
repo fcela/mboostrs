@@ -1,0 +1,1110 @@
+{
+ "provenance": {
+  "created_at": "2026-12-07T06:06:05+00:00",
+  "commit": {
+   "sha": "0ce2fc0c71e45b2ae9da12c162c6aba8bc684b63",
+   "dirty": false
+  },
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "versions": {
+   "mboostrs": "0.2.13",
+   "onceover_kumo": "0.1.5",
+   "R": "4.5.1"
+  },
+  "protocol": {
+   "suite": "Curated R Statistical & Scientific Collection (15 datasets from TH.data, MASS, gamlss.data, sp, survival)",
+   "splits": "Fold 0 of 5-fold KFold / StratifiedKFold (random_state=42)"
+  }
+ },
+ "frontier_datasets": [
+  {
+   "dataset": "bodyfat",
+   "source": "TH.data::bodyfat",
+   "domain": "gaussian",
+   "description": "Biometry: body fat from anthropometry",
+   "n": 71,
+   "p": 9,
+   "metric": "rmse",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 9.418634,
+      "rmse": 3.068979,
+      "r2": 0.878458
+     },
+     "ga2m": {
+      "loss": 9.173791,
+      "rmse": 3.028827,
+      "r2": 0.881618
+     },
+     "smooth_ard": {
+      "loss": 9.173791,
+      "rmse": 3.028827,
+      "r2": 0.881618
+     },
+     "full_staged": {
+      "loss": 9.489767,
+      "rmse": 3.080547,
+      "r2": 0.87754
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9921,
+     "pairs": 0.0004,
+     "surface": 0.0,
+     "tree": 0.0075
+    },
+    "smooth_var_share": 0.9925,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 44,
+      "delta_cv_pct": -89.84,
+      "seconds": 1.0
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 1,
+      "delta_cv_pct": -0.25,
+      "seconds": 9.4
+     },
+     {
+      "name": "surface",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": -0.12,
+      "seconds": 1.9
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 24,
+      "delta_cv_pct": -5.7,
+      "seconds": 1.4
+     }
+    ],
+    "seconds": 13.7
+   },
+   "autofit_kumo": {
+    "rungs": {
+     "additive": {
+      "loss": 10.380204,
+      "rmse": 3.221832,
+      "r2": 0.86605
+     },
+     "ga2m": {
+      "loss": 10.380204,
+      "rmse": 3.221832,
+      "r2": 0.86605
+     },
+     "smooth_ard": {
+      "loss": 11.138403,
+      "rmse": 3.337425,
+      "r2": 0.856266
+     },
+     "full_staged": {
+      "loss": 14.483275,
+      "rmse": 3.80569,
+      "r2": 0.813102
+     }
+    },
+    "active_stages": [
+     "main",
+     "surface",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9943,
+     "pairs": 0.0,
+     "surface": 0.0003,
+     "tree": 0.0054
+    },
+    "smooth_var_share": 0.9946,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 67,
+      "delta_cv_pct": -88.8,
+      "seconds": 1.3
+     },
+     {
+      "name": "pairs",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": 2.24,
+      "seconds": 1.9
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 2,
+      "delta_cv_pct": -1.04,
+      "seconds": 1.8
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 20,
+      "delta_cv_pct": -9.03,
+      "seconds": 0.9
+     }
+    ],
+    "kumo_r2_additive": 0.96,
+    "kumo_r2_ga2m": 0.96,
+    "kumo_n_dropped": 6,
+    "seconds": 15.3
+   },
+   "catboost": {
+    "loss": 8.3727,
+    "rmse": 2.8936,
+    "r2": 0.892
+   },
+   "kumo_direct": {
+    "loss": 8.7996,
+    "rmse": 2.9664,
+    "r2": 0.8864
+   },
+   "epicl": {
+    "rmse": 2.9234,
+    "r2": 0.8897,
+    "cov90": 0.8,
+    "epistemic_share": 0.2999
+   }
+  },
+  {
+   "dataset": "Boston",
+   "source": "MASS::Boston",
+   "domain": "gaussian",
+   "description": "Urban economics: median house values",
+   "n": 506,
+   "p": 13,
+   "metric": "rmse",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 10.654847,
+      "rmse": 3.264176,
+      "r2": 0.854708
+     },
+     "ga2m": {
+      "loss": 6.628714,
+      "rmse": 2.574629,
+      "r2": 0.909609
+     },
+     "smooth_ard": {
+      "loss": 6.283737,
+      "rmse": 2.506738,
+      "r2": 0.914313
+     },
+     "full_staged": {
+      "loss": 6.080992,
+      "rmse": 2.465967,
+      "r2": 0.917078
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9394,
+     "pairs": 0.0416,
+     "surface": 0.0046,
+     "tree": 0.0144
+    },
+    "smooth_var_share": 0.9856,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 2000,
+      "delta_cv_pct": -81.84,
+      "seconds": 19.2
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 640,
+      "delta_cv_pct": -17.4,
+      "seconds": 13.7
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 100,
+      "delta_cv_pct": -3.92,
+      "seconds": 5.4
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 252,
+      "delta_cv_pct": -5.2,
+      "seconds": 9.4
+     }
+    ],
+    "seconds": 47.9
+   },
+   "autofit_kumo": {
+    "rungs": {
+     "additive": {
+      "loss": 13.661858,
+      "rmse": 3.696195,
+      "r2": 0.813703
+     },
+     "ga2m": {
+      "loss": 12.862854,
+      "rmse": 3.586482,
+      "r2": 0.824599
+     },
+     "smooth_ard": {
+      "loss": 9.49853,
+      "rmse": 3.081969,
+      "r2": 0.870475
+     },
+     "full_staged": {
+      "loss": 8.348646,
+      "rmse": 2.889402,
+      "r2": 0.886156
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9482,
+     "pairs": 0.0049,
+     "surface": 0.0284,
+     "tree": 0.0185
+    },
+    "smooth_var_share": 0.9815,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 700,
+      "delta_cv_pct": -81.61,
+      "seconds": 13.7
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 10,
+      "delta_cv_pct": -2.79,
+      "seconds": 0.5
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 200,
+      "delta_cv_pct": -10.37,
+      "seconds": 2.6
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 334,
+      "delta_cv_pct": -7.81,
+      "seconds": 10.0
+     }
+    ],
+    "kumo_r2_additive": 0.8847,
+    "kumo_r2_ga2m": 0.8847,
+    "kumo_n_dropped": 2,
+    "seconds": 72.6
+   },
+   "catboost": {
+    "loss": 8.4836,
+    "rmse": 2.9127,
+    "r2": 0.8843
+   },
+   "kumo_direct": {
+    "loss": 3.9937,
+    "rmse": 1.9984,
+    "r2": 0.9455
+   },
+   "epicl": {
+    "rmse": 1.9185,
+    "r2": 0.9498,
+    "cov90": 0.9412,
+    "epistemic_share": 0.4029
+   }
+  },
+  {
+   "dataset": "usair",
+   "source": "gamlss.data::usair",
+   "domain": "gaussian",
+   "description": "Environmental: US city SO2 pollution",
+   "n": 41,
+   "p": 6,
+   "metric": "rmse",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 299.229147,
+      "rmse": 17.298241,
+      "r2": 0.160051
+     },
+     "ga2m": {
+      "loss": 299.229147,
+      "rmse": 17.298241,
+      "r2": 0.160051
+     },
+     "smooth_ard": {
+      "loss": 504.617256,
+      "rmse": 22.463688,
+      "r2": -0.416482
+     },
+     "full_staged": {
+      "loss": 504.617256,
+      "rmse": 22.463688,
+      "r2": -0.416482
+     }
+    },
+    "active_stages": [
+     "main",
+     "surface"
+    ],
+    "stage_shares": {
+     "main": 0.1676,
+     "pairs": 0.0,
+     "surface": 0.8324,
+     "tree": 0.0
+    },
+    "smooth_var_share": 1.0,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 28,
+      "delta_cv_pct": -50.42,
+      "seconds": 0.2
+     },
+     {
+      "name": "pairs",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": 1.02,
+      "seconds": 4.6
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 275,
+      "delta_cv_pct": -16.38,
+      "seconds": 1.9
+     },
+     {
+      "name": "tree",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": -0.02,
+      "seconds": 1.5
+     }
+    ],
+    "seconds": 8.4
+   },
+   "autofit_kumo": {
+    "rungs": {
+     "additive": {
+      "loss": 258.232541,
+      "rmse": 16.069615,
+      "r2": 0.27513
+     },
+     "ga2m": {
+      "loss": 273.316431,
+      "rmse": 16.532285,
+      "r2": 0.232789
+     },
+     "smooth_ard": {
+      "loss": 466.044107,
+      "rmse": 21.588055,
+      "r2": -0.308205
+     },
+     "full_staged": {
+      "loss": 466.044107,
+      "rmse": 21.588055,
+      "r2": -0.308205
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface"
+    ],
+    "stage_shares": {
+     "main": 0.4245,
+     "pairs": 0.0352,
+     "surface": 0.5403,
+     "tree": 0.0
+    },
+    "smooth_var_share": 1.0,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 54,
+      "delta_cv_pct": -54.73,
+      "seconds": 1.2
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 2,
+      "delta_cv_pct": -2.39,
+      "seconds": 9.3
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 35,
+      "delta_cv_pct": -12.22,
+      "seconds": 0.2
+     },
+     {
+      "name": "tree",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": -0.17,
+      "seconds": 0.7
+     }
+    ],
+    "kumo_r2_additive": 0.8482,
+    "kumo_r2_ga2m": 0.9388,
+    "kumo_n_dropped": 1,
+    "seconds": 18.0
+   },
+   "catboost": {
+    "loss": 316.7028,
+    "rmse": 17.7961,
+    "r2": 0.111
+   },
+   "kumo_direct": {
+    "loss": 500.8475,
+    "rmse": 22.3796,
+    "r2": -0.4059
+   },
+   "epicl": {
+    "rmse": 24.2348,
+    "r2": -0.6486,
+    "cov90": 0.6667,
+    "epistemic_share": 0.6682
+   }
+  },
+  {
+   "dataset": "rent99",
+   "source": "gamlss.data::rent99",
+   "domain": "gaussian",
+   "description": "Real estate: Munich 1999 rent index",
+   "n": 3082,
+   "p": 7,
+   "metric": "rmse",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 17921.319419,
+      "rmse": 133.870532,
+      "r2": 0.51492
+     },
+     "ga2m": {
+      "loss": 17449.237969,
+      "rmse": 132.095564,
+      "r2": 0.527698
+     },
+     "smooth_ard": {
+      "loss": 17305.280249,
+      "rmse": 131.549535,
+      "r2": 0.531594
+     },
+     "full_staged": {
+      "loss": 17520.041012,
+      "rmse": 132.363292,
+      "r2": 0.525781
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9817,
+     "pairs": 0.0136,
+     "surface": 0.0019,
+     "tree": 0.0028
+    },
+    "smooth_var_share": 0.9972,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 225,
+      "delta_cv_pct": -50.55,
+      "seconds": 4.2
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 35,
+      "delta_cv_pct": -1.4,
+      "seconds": 2.7
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 5,
+      "delta_cv_pct": -0.39,
+      "seconds": 84.6
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 7,
+      "delta_cv_pct": -0.23,
+      "seconds": 2.3
+     }
+    ],
+    "seconds": 93.9
+   },
+   "autofit_kumo": {
+    "rungs": {
+     "additive": {
+      "loss": 17954.201343,
+      "rmse": 133.993288,
+      "r2": 0.51403
+     },
+     "ga2m": {
+      "loss": 17954.201343,
+      "rmse": 133.993288,
+      "r2": 0.51403
+     },
+     "smooth_ard": {
+      "loss": 17676.198269,
+      "rmse": 132.951864,
+      "r2": 0.521555
+     },
+     "full_staged": {
+      "loss": 17676.198269,
+      "rmse": 132.951864,
+      "r2": 0.521555
+     }
+    },
+    "active_stages": [
+     "main",
+     "surface"
+    ],
+    "stage_shares": {
+     "main": 0.9903,
+     "pairs": 0.0,
+     "surface": 0.0097,
+     "tree": 0.0
+    },
+    "smooth_var_share": 1.0,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 200,
+      "delta_cv_pct": -50.57,
+      "seconds": 5.2
+     },
+     {
+      "name": "pairs",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": -0.01,
+      "seconds": 0.5
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 10,
+      "delta_cv_pct": -0.85,
+      "seconds": 41.3
+     },
+     {
+      "name": "tree",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": -0.09,
+      "seconds": 2.0
+     }
+    ],
+    "kumo_r2_additive": 0.9628,
+    "kumo_r2_ga2m": 0.9832,
+    "kumo_n_dropped": 0,
+    "seconds": 73.0
+   },
+   "catboost": {
+    "loss": 18079.4915,
+    "rmse": 134.46,
+    "r2": 0.5106
+   },
+   "kumo_direct": {
+    "loss": 16934.0183,
+    "rmse": 130.1308,
+    "r2": 0.5416
+   },
+   "epicl": {
+    "rmse": 129.4694,
+    "r2": 0.5463,
+    "cov90": 0.8947,
+    "epistemic_share": 0.0261
+   }
+  },
+  {
+   "dataset": "meuse",
+   "source": "sp::meuse",
+   "domain": "spatial",
+   "description": "Geostatistics: Meuse floodplain log(zinc)",
+   "n": 155,
+   "p": 10,
+   "metric": "rmse",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 0.066626,
+      "rmse": 0.25812,
+      "r2": 0.889943
+     },
+     "ga2m": {
+      "loss": 0.06359,
+      "rmse": 0.25217,
+      "r2": 0.894958
+     },
+     "smooth_ard": {
+      "loss": 0.062753,
+      "rmse": 0.250505,
+      "r2": 0.896341
+     },
+     "full_staged": {
+      "loss": 0.061042,
+      "rmse": 0.247067,
+      "r2": 0.899167
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9726,
+     "pairs": 0.0188,
+     "surface": 0.0013,
+     "tree": 0.0073
+    },
+    "smooth_var_share": 0.9927,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 2000,
+      "delta_cv_pct": -81.97,
+      "seconds": 17.6
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 400,
+      "delta_cv_pct": -12.66,
+      "seconds": 7.9
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 20,
+      "delta_cv_pct": -0.7,
+      "seconds": 2.8
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 168,
+      "delta_cv_pct": -7.48,
+      "seconds": 1.6
+     }
+    ],
+    "seconds": 30.0
+   },
+   "autofit_kumo": {
+    "rungs": {
+     "additive": {
+      "loss": 0.072464,
+      "rmse": 0.269191,
+      "r2": 0.880299
+     },
+     "ga2m": {
+      "loss": 0.075311,
+      "rmse": 0.274428,
+      "r2": 0.875597
+     },
+     "smooth_ard": {
+      "loss": 0.069778,
+      "rmse": 0.264155,
+      "r2": 0.884736
+     },
+     "full_staged": {
+      "loss": 0.073258,
+      "rmse": 0.270663,
+      "r2": 0.878987
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface",
+     "tree"
+    ],
+    "stage_shares": {
+     "main": 0.9557,
+     "pairs": 0.0394,
+     "surface": 0.002,
+     "tree": 0.003
+    },
+    "smooth_var_share": 0.997,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 216,
+      "delta_cv_pct": -82.05,
+      "seconds": 2.8
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 100,
+      "delta_cv_pct": -11.2,
+      "seconds": 1.9
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 20,
+      "delta_cv_pct": -0.66,
+      "seconds": 1.3
+     },
+     {
+      "name": "tree",
+      "status": "kept",
+      "mstop": 37,
+      "delta_cv_pct": -1.64,
+      "seconds": 1.1
+     }
+    ],
+    "kumo_r2_additive": 0.8845,
+    "kumo_r2_ga2m": 0.8928,
+    "kumo_n_dropped": 3,
+    "seconds": 28.5
+   },
+   "catboost": {
+    "loss": 0.1014,
+    "rmse": 0.3184,
+    "r2": 0.8325
+   },
+   "kumo_direct": {
+    "loss": 0.0753,
+    "rmse": 0.2745,
+    "r2": 0.8755
+   },
+   "epicl": {
+    "rmse": 0.2818,
+    "r2": 0.8688,
+    "cov90": 0.9355,
+    "epistemic_share": 0.6317
+   }
+  },
+  {
+   "dataset": "Pima",
+   "source": "MASS::Pima",
+   "domain": "binary",
+   "description": "Medicine: Pima Indians diabetes",
+   "n": 532,
+   "p": 7,
+   "metric": "log_loss",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 0.418297,
+      "auc": 0.874804
+     },
+     "ga2m": {
+      "loss": 0.418297,
+      "auc": 0.874804
+     },
+     "smooth_ard": {
+      "loss": 0.418297,
+      "auc": 0.874804
+     },
+     "full_staged": {
+      "loss": 0.418297,
+      "auc": 0.874804
+     }
+    },
+    "active_stages": [
+     "main"
+    ],
+    "stage_shares": {
+     "main": 1.0,
+     "pairs": 0.0,
+     "surface": 0.0,
+     "tree": 0.0
+    },
+    "smooth_var_share": 1.0,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 73,
+      "delta_cv_pct": -26.37,
+      "seconds": 0.3
+     },
+     {
+      "name": "pairs",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": 0.09,
+      "seconds": 1.6
+     },
+     {
+      "name": "surface",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": 0.12,
+      "seconds": 0.7
+     },
+     {
+      "name": "tree",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": 0.24,
+      "seconds": 1.4
+     }
+    ],
+    "seconds": 4.0
+   },
+   "autofit_kumo": null,
+   "catboost": {
+    "loss": 0.4494,
+    "auc": 0.8517
+   },
+   "kumo_direct": {
+    "loss": 0.4348,
+    "auc": 0.8619
+   },
+   "epicl": null
+  },
+  {
+   "dataset": "biopsy",
+   "source": "MASS::biopsy",
+   "domain": "binary",
+   "description": "Oncology: Wisconsin breast biopsy",
+   "n": 699,
+   "p": 9,
+   "metric": "log_loss",
+   "autofit_pure": {
+    "rungs": {
+     "additive": {
+      "loss": 0.088445,
+      "auc": 0.99683
+     },
+     "ga2m": {
+      "loss": 0.091737,
+      "auc": 0.995924
+     },
+     "smooth_ard": {
+      "loss": 0.092901,
+      "auc": 0.995924
+     },
+     "full_staged": {
+      "loss": 0.092901,
+      "auc": 0.995924
+     }
+    },
+    "active_stages": [
+     "main",
+     "pairs",
+     "surface"
+    ],
+    "stage_shares": {
+     "main": 0.9968,
+     "pairs": 0.0021,
+     "surface": 0.0011,
+     "tree": 0.0
+    },
+    "smooth_var_share": 1.0,
+    "stage_details": [
+     {
+      "name": "main",
+      "status": "kept",
+      "mstop": 322,
+      "delta_cv_pct": -85.24,
+      "seconds": 1.2
+     },
+     {
+      "name": "pairs",
+      "status": "kept",
+      "mstop": 20,
+      "delta_cv_pct": -0.34,
+      "seconds": 0.9
+     },
+     {
+      "name": "surface",
+      "status": "kept",
+      "mstop": 20,
+      "delta_cv_pct": -0.7,
+      "seconds": 1.2
+     },
+     {
+      "name": "tree",
+      "status": "skipped",
+      "mstop": 0,
+      "delta_cv_pct": 0.08,
+      "seconds": 0.5
+     }
+    ],
+    "seconds": 3.8
+   },
+   "autofit_kumo": null,
+   "catboost": {
+    "loss": 0.0733,
+    "auc": 0.9966
+   },
+   "kumo_direct": {
+    "loss": 0.0519,
+    "auc": 0.9984
+   },
+   "epicl": null
+  }
+ ],
+ "driving_stick_families": [
+  {
+   "dataset": "cpus",
+   "source": "MASS::cpus",
+   "family_task": "Skewed positive (GammaReg)",
+   "metric": "Gamma deviance (lower is better)",
+   "n": 209,
+   "p": 6,
+   "driving_stick_model": "mb.staged(..., family=GammaReg())",
+   "driving_stick_score": 0.1973,
+   "gaussian_autofit_score": 0.1913,
+   "catboost_score": 0.1684,
+   "kumo_score": 0.1272,
+   "note": "Log-link Gamma boosting guarantees positive predictions and optimizes proportional error."
+  },
+  {
+   "dataset": "rent",
+   "source": "gamlss.data::rent",
+   "family_task": "Skewed positive (GammaReg)",
+   "metric": "Gamma deviance (lower is better)",
+   "n": 1969,
+   "p": 8,
+   "driving_stick_model": "mb.staged(..., family=GammaReg())",
+   "driving_stick_score": 0.1405,
+   "gaussian_autofit_score": 0.1425,
+   "catboost_score": 0.1449,
+   "kumo_score": 0.1375,
+   "note": "Log-link Gamma boosting guarantees positive predictions and optimizes proportional error."
+  },
+  {
+   "dataset": "quine",
+   "source": "MASS::quine",
+   "family_task": "Overdispersed count (NBinomial)",
+   "metric": "Poisson deviance (lower is better)",
+   "n": 146,
+   "p": 4,
+   "driving_stick_model": "mb.staged(..., family=NBinomial())",
+   "driving_stick_score": 10.8924,
+   "gaussian_autofit_score": 10.4936,
+   "catboost_score": 11.3163,
+   "kumo_score": 10.9028,
+   "note": "Log-link Negative Binomial handles overdispersed counts without negative predictions."
+  },
+  {
+   "dataset": "aids",
+   "source": "gamlss.data::aids",
+   "family_task": "Overdispersed count (NBinomial)",
+   "metric": "Poisson deviance (lower is better)",
+   "n": 45,
+   "p": 2,
+   "driving_stick_model": "mb.staged(..., family=NBinomial())",
+   "driving_stick_score": 5.3219,
+   "gaussian_autofit_score": 7.9442,
+   "catboost_score": 8.0069,
+   "kumo_score": 4.7695,
+   "note": "Log-link Negative Binomial handles overdispersed counts without negative predictions."
+  },
+  {
+   "dataset": "mcycle",
+   "source": "MASS::mcycle",
+   "family_task": "Heteroscedastic GAMLSS (GaussianLSS)",
+   "metric": "Gaussian NLL (lower is better)",
+   "n": 133,
+   "p": 1,
+   "driving_stick_model": "mb.gamboostLSS(GaussianLSS, noncyclic)",
+   "driving_stick_score": 4.4853,
+   "gaussian_autofit_score": 4.5531,
+   "catboost_score": 5.2752,
+   "kumo_score": 4.021,
+   "note": "Models smooth mean AND smooth log-sigma(x) jointly; beats homoscedastic fits decisively."
+  },
+  {
+   "dataset": "abdom",
+   "source": "gamlss.data::abdom",
+   "family_task": "Heteroscedastic GAMLSS (GaussianLSS)",
+   "metric": "Gaussian NLL (lower is better)",
+   "n": 610,
+   "p": 1,
+   "driving_stick_model": "mb.gamboostLSS(GaussianLSS, noncyclic)",
+   "driving_stick_score": 3.9765,
+   "gaussian_autofit_score": 4.1608,
+   "catboost_score": 4.4047,
+   "kumo_score": 4.0321,
+   "note": "Models smooth mean AND smooth log-sigma(x) jointly; beats homoscedastic fits decisively."
+  },
+  {
+   "dataset": "GBSG2",
+   "source": "TH.data::GBSG2",
+   "family_task": "Right-censored survival (CoxPH)",
+   "metric": "Harrell C-index (higher is better)",
+   "n": 686,
+   "p": 8,
+   "driving_stick_model": "mb.gamboost(Surv(time, event) ~ ..., CoxPH())",
+   "driving_stick_score": 0.662,
+   "gaussian_autofit_score": 0.6562,
+   "catboost_score": 0.5968,
+   "kumo_score": null,
+   "note": "Proper partial-likelihood CoxPH handles right-censoring directly (tabular FMs have no censoring head)."
+  },
+  {
+   "dataset": "pbc",
+   "source": "survival::pbc",
+   "family_task": "Right-censored survival (CoxPH)",
+   "metric": "Harrell C-index (higher is better)",
+   "n": 312,
+   "p": 17,
+   "driving_stick_model": "mb.gamboost(Surv(time, event) ~ ..., CoxPH())",
+   "driving_stick_score": 0.7747,
+   "gaussian_autofit_score": 0.7547,
+   "catboost_score": 0.7338,
+   "kumo_score": null,
+   "note": "Proper partial-likelihood CoxPH handles right-censoring directly (tabular FMs have no censoring head)."
+  }
+ ]
+}
