@@ -164,7 +164,7 @@ project:
       children:
         - file: benchmarks/where_we_stand.ipynb
         - file: benchmarks/overview.ipynb
-        - title: "Track 1 — Driving stick (scientific, distributional & agent-designed)"
+        - title: "Track 1 — Explicit specification (scientific, distributional & agent-designed)"
           children:
             - file: benchmarks/driving_stick_summary.ipynb
             - file: benchmarks/r_statistical_collection.ipynb

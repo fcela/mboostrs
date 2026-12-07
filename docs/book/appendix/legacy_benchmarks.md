@@ -18,4 +18,4 @@ This appendix holds earlier benchmark studies, single-family micro-benchmarks, c
 - **Uncertainty and conformal micro-studies:** Conformal coding, response-unit invariance, count rank calibration, and Gaussian scale studies.
 - **Component ablations and engineering history:** Stopping-rule ablations, chooser shootouts, interaction capacity, `nu` / `dlib` tuning studies, and iteration-speed notes.
 
-For current `0.2.13` results organized by **Driving stick** and **Automatic mode**, return to [Summary of benchmark results](../benchmarks/where_we_stand.ipynb).
+For current `0.2.13` results organized by **Explicit specification** and **Automatic mode**, return to [Summary of benchmark results](../benchmarks/where_we_stand.ipynb).
