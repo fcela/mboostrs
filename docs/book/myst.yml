@@ -146,41 +146,6 @@ project:
             - file: cases/million_rows_binned.ipynb
             - file: cases/llm_explains_a_model.ipynb
             - file: cases/ishigami_recovery.ipynb
-        - title: "Library comparisons and search evaluations"
-          children:
-            - file: cases/library_comparison.ipynb
-            - file: cases/library_comparison_interactions.ipynb
-            - file: cases/distributional_comparison.ipynb
-            - file: cases/autospec_bodyfat.ipynb
-            - file: cases/budgeted_interaction_search.ipynb
-            - file: cases/bodyfat_modeler.ipynb
-            - file: cases/preexploration_shapes.ipynb
-            - file: cases/agent_specification_search.ipynb
-            - file: cases/cz_agent_search.ipynb
-            - file: cases/cz_llm_agent_search.ipynb
-            - file: cases/munich_agent_investigation.ipynb
-            - file: cases/specification_search_validation.ipynb
-            - file: cases/benchmark_insight.ipynb
-            - file: cases/benchmark_causal.ipynb
-            - file: cases/benchmark_runtime_api.ipynb
-            - file: cases/benchmark_structure.ipynb
-            - file: cases/benchmark_gamma.ipynb
-            - file: cases/benchmark_zero_inflated.ipynb
-            - file: cases/benchmark_uncertainty.ipynb
-            - file: cases/benchmark_quantile.ipynb
-            - file: cases/benchmark_survival.ipynb
-            - file: cases/benchmark_beta.ipynb
-            - file: cases/benchmark_classes.ipynb
-            - file: cases/benchmark_studentt.ipynb
-            - file: cases/benchmark_spatial.ipynb
-            - file: cases/benchmark_drivers.ipynb
-            - file: cases/benchmark_shapes.ipynb
-            - file: cases/benchmark_pairs.ipynb
-            - file: cases/benchmark_realdata.ipynb
-            - file: cases/benchmark_lss_drivers.ipynb
-            - file: cases/benchmark_negbin.ipynb
-            - file: cases/benchmark_gamma_lss.ipynb
-            - file: cases/benchmark_preexploration.ipynb
     - title: "Part IV — Implementation"
       children:
         - file: implementation/architecture.ipynb
@@ -199,60 +164,27 @@ project:
       children:
         - file: benchmarks/where_we_stand.ipynb
         - file: benchmarks/overview.ipynb
-        - title: "Headline competitive benchmarks"
+        - title: "Track 1 — Driving stick (specified, constrained & agent-designed)"
           children:
-            - file: benchmarks/heldout_competition.ipynb
-            - file: benchmarks/fresh_heldout.ipynb
-            - file: benchmarks/kumo_tabular.ipynb
-            - file: benchmarks/distributional_shootout.ipynb
-            - file: benchmarks/competitive_shootout.ipynb
-            - file: benchmarks/competitive_refresh.ipynb
-            - file: benchmarks/public_count.ipynb
-            - file: benchmarks/public_binary.ipynb
-            - file: benchmarks/public_spatial.ipynb
-            - file: benchmarks/public_distributional.ipynb
-            - file: benchmarks/public_scaling.ipynb
-        - title: "Discovery, causal, and agent workflows"
-          children:
-            - file: benchmarks/claims_discovery.ipynb
-            - file: benchmarks/causal_discovery.ipynb
-            - file: benchmarks/causal_estimator_benchmark.ipynb
-            - file: benchmarks/pm25_forecast_competition.ipynb
-            - file: benchmarks/hostile_workflows_v4.ipynb
+            - file: benchmarks/driving_stick_summary.ipynb
             - file: benchmarks/blind_agent_five_libraries.md
-            - file: benchmarks/kdd_scorecard_study.ipynb
-        - title: "Uncertainty and calibration studies"
+            - file: benchmarks/hostile_workflows_v4.ipynb
+            - file: benchmarks/claims_discovery.ipynb
+            - file: benchmarks/causal_estimator_benchmark.ipynb
+            - file: benchmarks/causal_discovery.ipynb
+            - file: benchmarks/public_scaling.ipynb
+        - title: "Track 2 — Automatic mode (autofit, staged & surrogates)"
           children:
+            - file: benchmarks/auto_and_surrogates.ipynb
+            - file: benchmarks/fresh_heldout.ipynb
+            - file: benchmarks/heldout_competition.ipynb
+            - file: benchmarks/kumo_tabular.ipynb
+            - file: benchmarks/competitive_shootout.ipynb
+        - title: "Distributional forecasting and calibration"
+          children:
+            - file: benchmarks/distributional_shootout.ipynb
             - file: benchmarks/interval_calibration.ipynb
-            - file: benchmarks/interval_calibration_gaps.ipynb
-            - file: benchmarks/lss_response_scale.ipynb
-            - file: benchmarks/conformal_predictor_coding.ipynb
-            - file: benchmarks/conformal_response_units.ipynb
-            - file: benchmarks/poisson_conformal.ipynb
-            - file: benchmarks/count_rank_calibration.ipynb
-            - file: benchmarks/nonmonotone_spread.ipynb
-            - file: benchmarks/gaussian_scale_development.ipynb
-            - file: benchmarks/slid_lss_sim.ipynb
-        - title: "Component ablations and engineering archive"
-          children:
-            - file: benchmarks/chooser_shootout.ipynb
-            - file: benchmarks/interaction_capacity.ipynb
-            - file: benchmarks/pair_form_stopping.ipynb
-            - file: benchmarks/stopping_rule_ablation.ipynb
-            - file: benchmarks/nu_search_benchmark.md
-            - file: benchmarks/dlib_tuning_benchmark.md
-            - file: benchmarks/joint_regularization_pilot.ipynb
-            - file: benchmarks/paired_estimation_discovery.ipynb
-            - file: benchmarks/poisson_tuning_consistency.ipynb
-            - file: benchmarks/count_mean_backbone.ipynb
-            - file: benchmarks/gaussian_two_column.ipynb
-            - file: benchmarks/discovery_calibration.ipynb
-            - file: benchmarks/discovery_d1b.ipynb
-            - file: benchmarks/iteration_speed_d5.ipynb
-            - file: benchmarks/predictive_tracks.ipynb
-            - file: benchmarks/encoding_tracks.ipynb
-            - file: benchmarks/all_column_boundary.ipynb
-            - file: benchmarks/d5_gap_closing_round3.ipynb
+            - file: benchmarks/public_distributional.ipynb
     - title: "Appendix"
       children:
         - file: appendix/capabilities.ipynb
@@ -270,6 +202,78 @@ project:
             - file: appendix/records/encoding_and_factors.md
             - file: appendix/records/engine_and_estimation.md
             - file: appendix/records/agent_benchmarks.md
+            - title: "Per-family, library & search evaluations"
+              children:
+                - file: benchmarks/public_count.ipynb
+                - file: benchmarks/public_binary.ipynb
+                - file: benchmarks/public_spatial.ipynb
+                - file: benchmarks/competitive_refresh.ipynb
+                - file: benchmarks/pm25_forecast_competition.ipynb
+                - file: benchmarks/kdd_scorecard_study.ipynb
+                - file: cases/library_comparison.ipynb
+                - file: cases/library_comparison_interactions.ipynb
+                - file: cases/distributional_comparison.ipynb
+                - file: cases/autospec_bodyfat.ipynb
+                - file: cases/budgeted_interaction_search.ipynb
+                - file: cases/bodyfat_modeler.ipynb
+                - file: cases/preexploration_shapes.ipynb
+                - file: cases/agent_specification_search.ipynb
+                - file: cases/cz_agent_search.ipynb
+                - file: cases/cz_llm_agent_search.ipynb
+                - file: cases/munich_agent_investigation.ipynb
+                - file: cases/specification_search_validation.ipynb
+                - file: cases/benchmark_insight.ipynb
+                - file: cases/benchmark_causal.ipynb
+                - file: cases/benchmark_runtime_api.ipynb
+                - file: cases/benchmark_structure.ipynb
+                - file: cases/benchmark_gamma.ipynb
+                - file: cases/benchmark_zero_inflated.ipynb
+                - file: cases/benchmark_uncertainty.ipynb
+                - file: cases/benchmark_quantile.ipynb
+                - file: cases/benchmark_survival.ipynb
+                - file: cases/benchmark_beta.ipynb
+                - file: cases/benchmark_classes.ipynb
+                - file: cases/benchmark_studentt.ipynb
+                - file: cases/benchmark_spatial.ipynb
+                - file: cases/benchmark_drivers.ipynb
+                - file: cases/benchmark_shapes.ipynb
+                - file: cases/benchmark_pairs.ipynb
+                - file: cases/benchmark_realdata.ipynb
+                - file: cases/benchmark_lss_drivers.ipynb
+                - file: cases/benchmark_negbin.ipynb
+                - file: cases/benchmark_gamma_lss.ipynb
+                - file: cases/benchmark_preexploration.ipynb
+            - title: "Uncertainty & conformal micro-studies"
+              children:
+                - file: benchmarks/interval_calibration_gaps.ipynb
+                - file: benchmarks/lss_response_scale.ipynb
+                - file: benchmarks/conformal_predictor_coding.ipynb
+                - file: benchmarks/conformal_response_units.ipynb
+                - file: benchmarks/poisson_conformal.ipynb
+                - file: benchmarks/count_rank_calibration.ipynb
+                - file: benchmarks/nonmonotone_spread.ipynb
+                - file: benchmarks/gaussian_scale_development.ipynb
+                - file: benchmarks/slid_lss_sim.ipynb
+            - title: "Component ablations and engineering archive"
+              children:
+                - file: benchmarks/chooser_shootout.ipynb
+                - file: benchmarks/interaction_capacity.ipynb
+                - file: benchmarks/pair_form_stopping.ipynb
+                - file: benchmarks/stopping_rule_ablation.ipynb
+                - file: benchmarks/nu_search_benchmark.md
+                - file: benchmarks/dlib_tuning_benchmark.md
+                - file: benchmarks/joint_regularization_pilot.ipynb
+                - file: benchmarks/paired_estimation_discovery.ipynb
+                - file: benchmarks/poisson_tuning_consistency.ipynb
+                - file: benchmarks/count_mean_backbone.ipynb
+                - file: benchmarks/gaussian_two_column.ipynb
+                - file: benchmarks/discovery_calibration.ipynb
+                - file: benchmarks/discovery_d1b.ipynb
+                - file: benchmarks/iteration_speed_d5.ipynb
+                - file: benchmarks/predictive_tracks.ipynb
+                - file: benchmarks/encoding_tracks.ipynb
+                - file: benchmarks/all_column_boundary.ipynb
+                - file: benchmarks/d5_gap_closing_round3.ipynb
             - title: "Supplemental benchmark notebooks"
               children:
                 - file: case_studies/beijing_pm25.ipynb
