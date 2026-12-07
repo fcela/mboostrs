@@ -173,7 +173,7 @@ def main():
         e_epi_share = float(np.mean((e_epi ** 2) / np.maximum(e_std ** 2, 1e-18)))
         print(f"  epicl_kumoepi:  rmse={e_rmse:.4f} r2={e_r2:.4f} cov90={e_cov90:.3f} epi_share={e_epi_share:.3f} ({t_epicl:.1f}s)", flush=True)
 
-        # 3. mboostrs 0.2.13 mb.autofit(surrogate="none") — default max_mstop=2000
+        # 3. mboostrs mb.autofit(surrogate="none") — default max_mstop=4000
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             t0 = time.perf_counter()
@@ -187,7 +187,7 @@ def main():
             flush=True,
         )
 
-        # 4. mboostrs 0.2.13 mb.autofit(surrogate=kumo) — default max_mstop=2000
+        # 4. mboostrs mb.autofit(surrogate=kumo) — default max_mstop=4000
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             t0 = time.perf_counter()
@@ -263,7 +263,7 @@ def main():
                 },
                 "protocol": {
                     "seed": 5000,
-                    "max_mstop": 2000,
+                    "max_mstop": 4000,
                     "folds": 5,
                     "note": "Identical seed-5000 train/test splits as benches/kumo_distill; legacy_mbfit, dgp_spec_smooth, dgp_spec_brad, and catboost loaded from benches/kumo_distill/results.",
                 },

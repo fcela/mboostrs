@@ -16,9 +16,9 @@ autofit(
     radial_kernel: str = 'matern32',
     include_radial: bool = True,
     include_tree: bool = True,
-    tree_maxdepth: int = 5,
+    tree_maxdepth: int = 6,
     max_pairs: int = 6,
-    max_mstop: int = 2000,
+    max_mstop: int = 4000,
     nu: float = 0.1,
     gate: str | float | None = 'cv'
 ) -> StagedBoostModel
@@ -47,4 +47,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `ImportError`
 
-Source: [`python/mboostrs/staged.py` lines 1707-1857](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1707-L1857)
+Source: [`python/mboostrs/staged.py` lines 1838-1988](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1838-L1988)

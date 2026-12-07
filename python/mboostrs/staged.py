@@ -939,7 +939,8 @@ class StagedBoostModel:
             cand_m, cand_risk = score_horizon(fold_models, cur_max)
             rel_imp = (prev_best_risk - cand_risk) / max(abs(prev_best_risk), 1e-12)
             best_m, best_risk = cand_m, cand_risk
-            if rel_imp < 1e-4:
+            min_double_imp = 1e-3 if cur_max >= 800 else 1e-4
+            if rel_imp < min_double_imp:
                 break
 
         rel_gain = (prev_cv_risk - best_risk) / max(abs(prev_cv_risk), 1e-12)
@@ -1209,8 +1210,10 @@ def stages_from_spec(
     radial_kernel: str = "matern32",
     include_radial: bool = True,
     include_tree: bool = True,
-    tree_maxdepth: int = 5,
-    max_tree_features: int = 12,
+    tree_maxdepth: int = 6,
+    max_tree_features: int = 24,
+    is_binary: bool = False,
+    seed: int = 0,
 ) -> tuple[list[tuple[str, str, dict[str, Any] | None]], dict[str, float]]:
     """Decompose a DGP specification (e.g. ``onceover_kumo.DgpSpec``) into stages."""
     ard_raw: dict[str, float] = dict(spec.ard_weights)
@@ -1230,8 +1233,12 @@ def stages_from_spec(
         stages: list[tuple[str, str, dict[str, Any] | None]] = []
         for key in ("main", "pairs", "surface", "tree"):
             if key in raw_map and raw_map[key].strip():
+                rhs = _normalize_rhs(raw_map[key])
+                if key == "tree" and rhs.startswith("btree(") and rhs.endswith(")"):
+                    if "random_seed=" not in rhs:
+                        rhs = rhs[:-1] + f", random_seed={int(seed)})"
                 env = {"ard": ard_full} if key == "surface" else None
-                stages.append((key, _normalize_rhs(raw_map[key]), env))
+                stages.append((key, rhs, env))
         return stages, ard_full
 
     f_main = _normalize_rhs(
@@ -1299,7 +1306,11 @@ def stages_from_spec(
                 break
         if len(tree_cols) >= 2:
             stages.append(
-                ("tree", f"btree({', '.join(tree_cols)}, maxdepth={tree_maxdepth})", None)
+                (
+                    "tree",
+                    f"btree({', '.join(tree_cols)}, maxdepth={tree_maxdepth}, random_seed={int(seed)})",
+                    None,
+                )
             )
     return stages, ard_full
 
@@ -1416,22 +1427,14 @@ class _StagedEntryPoint:
         radial_kernel: str = "matern32",
         include_radial: bool = True,
         include_tree: bool = True,
-        tree_maxdepth: int = 5,
-        max_mstop: int = 2000,
+        tree_maxdepth: int = 6,
+        max_mstop: int = 4000,
         nu: float = 0.1,
         gate: str | float | None = "cv",
         pre_transform: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
         surrogate_used: str = "spec",
     ) -> StagedBoostModel:
         """Build and fit a CV-gated multi-stage model from a DGP specification."""
-        stage_defs, _ = stages_from_spec(
-            spec,
-            radial_kernel=radial_kernel,
-            include_radial=include_radial,
-            include_tree=include_tree,
-            tree_maxdepth=tree_maxdepth,
-        )
-
         def _spec_tf(frame: pl.DataFrame, _pre=pre_transform, _sp=spec) -> pl.DataFrame:
             out = _pre(frame) if _pre is not None else frame
             return _sp.apply_transforms(out, include_indices=True)
@@ -1442,23 +1445,46 @@ class _StagedEntryPoint:
             family=family,
             folds=folds,
             seed=seed,
+            extrapolation="allow",
             transform=_spec_tf,
+        )
+        is_binary = type(m.family).__name__ == "Binomial"
+        if is_binary:
+            m.extrapolation = "clip"
+        stage_defs, _ = stages_from_spec(
+            spec,
+            radial_kernel=radial_kernel,
+            include_radial=include_radial,
+            include_tree=include_tree,
+            tree_maxdepth=tree_maxdepth,
+            is_binary=is_binary,
+            seed=seed,
         )
         m.surrogate_used = surrogate_used
         m.surrogate_spec = spec
 
         n = _to_polars(data).height
-        eff_max = min(max_mstop, 1000 if n >= 20000 else (1500 if n >= 10000 else max_mstop))
-        tree_max = min(max_mstop, 600 if n >= 20000 else 1200)
+        eff_max = min(max_mstop, 1500 if n >= 20000 else (2500 if n >= 10000 else max_mstop))
+        tree_max = min(max_mstop, 1000 if n >= 20000 else (1500 if n >= 10000 else 2000))
 
         for st_name, st_rhs, st_env in stage_defs:
-            st_max = tree_max if st_name == "tree" else eff_max
+            if st_name == "surface":
+                # Single-learner brad smoother: larger nu with proportionally fewer
+                # iterations traces the identical shrinkage path 2.5x faster.
+                st_nu = min(0.15, nu * 1.5) if is_binary else min(0.25, nu * 2.5)
+                st_max = max(200, int(round(eff_max * (nu / st_nu))))
+            elif st_name == "tree":
+                st_nu = nu
+                st_max = min(tree_max, 1000) if is_binary else tree_max
+            else:
+                st_nu = nu
+                st_max = eff_max
             try:
                 m = m.boost(
                     st_rhs,
                     name=st_name,
                     max_mstop=st_max,
-                    nu=nu,
+                    nu=st_nu,
                     gate=gate,
                     env=st_env,
                 )
@@ -1493,13 +1519,21 @@ def _pure_mboostrs_autofit(
     pre_transform: Callable[[pl.DataFrame], pl.DataFrame],
 ) -> StagedBoostModel:
     """4-stage pure-mboostrs pipeline (zero GPU/Kumo dependency, works for any p)."""
-    df_pre = _prepare_clean_frame(pre_transform(raw_df), s_target)
+    from types import SimpleNamespace
+
+    from mboostrs._fast_screen import fast_radar
+
+    san_raw = pre_transform(raw_df)
+    fam_inf, _, target_fn_inf = _infer_family_and_target(san_raw, s_target, family)
+    is_binary_inf = type(fam_inf).__name__ == "Binomial"
+    df_pre_t = target_fn_inf(san_raw) if target_fn_inf is not None else san_raw
+    df_pre = _prepare_clean_frame(df_pre_t, s_target)
     n = df_pre.height
     feats = [c for c in df_pre.columns if c != s_target]
 
     # Classify features & cast small-cardinality discrete integers (3..4 levels) to strings
     small_int_cats: list[str] = []
-    main_terms: list[str] = []
+    term_by_col: dict[str, str] = {}
     col_kinds: dict[str, str] = {}
     col_nunique: dict[str, int] = {}
 
@@ -1518,30 +1552,58 @@ def _pure_mboostrs_autofit(
             mode_val = float(np.median(arr_nn))
             n_non_mode = int(np.sum(arr_nn != mode_val))
             if nuq == 2 or n_non_mode < max(15, folds * 3):
-                main_terms.append(f"bols({c})")
+                term_by_col[c] = f"bols({c})"
                 col_kinds[c] = "binary_num"
             elif 3 <= nuq <= 4 and col.dtype.is_integer():
                 small_int_cats.append(c)
-                main_terms.append(f"bols({c})")
+                term_by_col[c] = f"bols({c})"
                 col_kinds[c] = "cat"
             elif nuq <= 8:
                 k = max(2, min(6, nuq - 2))
                 df_c = min(4, nuq - 1)
-                main_terms.append(f"bbs({c}, df={df_c}, knots={k})")
+                term_by_col[c] = f"bbs({c}, df={df_c}, knots={k})"
                 col_kinds[c] = "num"
             else:
                 k = min(12, max(4, nuq // 3))
-                main_terms.append(f"bbs({c}, df=4, knots={k}, knot_placement='quantile')")
+                term_by_col[c] = f"bbs({c}, df=4, knots={k}, knot_placement='quantile')"
                 col_kinds[c] = "num"
         else:
             if nuq <= 15:
-                main_terms.append(f"bols({c})")
+                term_by_col[c] = f"bols({c})"
             else:
-                main_terms.append(f"brandom({c}, df=4)")
+                term_by_col[c] = f"brandom({c}, df=4)"
             col_kinds[c] = "cat"
 
-    if not main_terms:
+    if not term_by_col:
         raise ValueError(f"No non-constant predictor columns found for target {s_target!r}.")
+
+    # Fast sub-second interaction radar: surfaces pure-interaction pairs and
+    # columns for Stages 2 and 4 without pruning any Stage-1 additive terms.
+    radar = None
+    try:
+        radar_cols = [
+            SimpleNamespace(
+                name=c,
+                kind=(
+                    "categorical"
+                    if col_kinds[c] == "cat"
+                    else ("boolean" if col_kinds[c] == "binary_num" else "numeric")
+                ),
+            )
+            for c in term_by_col
+        ]
+        radar = fast_radar(
+            df_pre,
+            s_target,
+            radar_cols,
+            is_binary=is_binary_inf,
+            seed=seed,
+            max_rows=2000,
+        )
+    except Exception:
+        radar = None
+
+    main_terms = list(term_by_col.values())
 
     def _pure_tf(frame: pl.DataFrame, _pre=pre_transform, _sic=tuple(small_int_cats)) -> pl.DataFrame:
         out = _pre(frame)
@@ -1551,13 +1613,27 @@ def _pure_mboostrs_autofit(
                 out = out.with_columns(exprs)
         return out
 
-    eff_max = min(max_mstop, 1000 if n >= 20000 else (1500 if n >= 10000 else max_mstop))
-    tree_max = min(max_mstop, 600 if n >= 20000 else 1200)
+    eff_max = min(max_mstop, 1500 if n >= 20000 else (2500 if n >= 10000 else max_mstop))
+    if is_binary_inf:
+        eff_max = min(eff_max, 2000)
+        tree_max = min(max_mstop, 600 if n >= 20000 else 1000)
+    else:
+        tree_max = min(max_mstop, 1000 if n >= 20000 else (1500 if n >= 10000 else 2000))
 
-    # Stage 1: Main effects
-    m = staged(raw_df, s_target, family=family, folds=folds, seed=seed, transform=_pure_tf)
+    # Stage 1: Main effects. Clip boundary extrapolation on Binomial where spline
+    # edge slopes can explode log-odds; preserve linear continuation on regression.
+    m = staged(
+        raw_df,
+        s_target,
+        family=family,
+        folds=folds,
+        seed=seed,
+        extrapolation="clip" if is_binary_inf else "allow",
+        transform=_pure_tf,
+    )
     m.surrogate_used = "none"
     m = m.boost(" + ".join(main_terms), name="main", max_mstop=eff_max, nu=nu, gate=None)
+    is_binary = type(m.family).__name__ == "Binomial"
 
     # Empirical ARD weights from Stage 1's risk-reduction importance + OOF residual correlations
     clean_df = m._data
@@ -1652,7 +1728,43 @@ def _pure_mboostrs_autofit(
                             pair_hits.append((score, term))
 
         pair_hits.sort(key=lambda x: -x[0])
-        chosen_pairs = [term for _, term in pair_hits[:max_pairs]]
+        chosen_pairs: list[str] = []
+        seen_pair_keys: set[tuple[str, str]] = set()
+        # Prioritize tree-detected interaction pairs from fast_radar (catches pure
+        # XOR / threshold interactions invisible to linear products)
+        if radar is not None and radar.interaction_pairs:
+            for a, b in radar.interaction_pairs:
+                if a not in col_kinds or b not in col_kinds:
+                    continue
+                pk = (min(a, b), max(a, b))
+                if pk in seen_pair_keys:
+                    continue
+                k1, k2 = col_kinds[a], col_kinds[b]
+                if k1 == "num" and k2 == "num":
+                    k_1 = min(7, max(4, col_nunique[a] // 4))
+                    k_2 = min(7, max(4, col_nunique[b] // 4))
+                    chosen_pairs.append(
+                        f"bbs({a}, knots={k_1}, knot_placement='quantile', center=TRUE) "
+                        f"%X% bbs({b}, knots={k_2}, knot_placement='quantile', center=TRUE)"
+                    )
+                    seen_pair_keys.add(pk)
+                elif (k1 == "num" and k2 == "cat") or (k1 == "cat" and k2 == "num"):
+                    nc, cc = (a, b) if k1 == "num" else (b, a)
+                    n_lvl = col_nunique[cc]
+                    if 2 <= n_lvl <= 8:
+                        min_df = max(6, 2 * (n_lvl - 1) + 2)
+                        k_n = min(10, max(4, col_nunique[nc] // 4))
+                        chosen_pairs.append(
+                            f"bbs({nc}, by={cc}, df={min_df}, knots={k_n}, knot_placement='quantile')"
+                        )
+                        seen_pair_keys.add(pk)
+                if len(chosen_pairs) >= max_pairs:
+                    break
+        for _, term in pair_hits:
+            if len(chosen_pairs) >= max_pairs:
+                break
+            if term not in chosen_pairs:
+                chosen_pairs.append(term)
         if chosen_pairs:
             try:
                 m = m.boost(" + ".join(chosen_pairs), name="pairs", max_mstop=eff_max, nu=nu, gate=gate)
@@ -1661,7 +1773,12 @@ def _pure_mboostrs_autofit(
 
     # Stage 3: Empirical-ARD Matern-3/2 radial surface over top numeric features
     if include_radial:
-        num_cols = [c for c in ranked_cols if col_kinds[c] == "num" and col_nunique[c] >= 5][:10]
+        active_num = [
+            c for c in ranked_cols
+            if col_kinds[c] == "num" and col_nunique[c] >= 5 and var_red.get(c, 0.0) > 0.0
+        ]
+        all_num = [c for c in ranked_cols if col_kinds[c] == "num" and col_nunique[c] >= 5]
+        num_cols = (active_num if len(active_num) >= 2 else all_num)[:10]
         if len(num_cols) >= 2:
             raw_w = np.array([max(ard_scores[c], 0.0) for c in num_cols], dtype=np.float64)
             mean_w = float(np.mean(raw_w))
@@ -1674,25 +1791,39 @@ def _pure_mboostrs_autofit(
                 f"brad({', '.join(num_cols)}, knots={knots}, df={df_r}, "
                 f"scale=True, kernel='{radial_kernel}', centre_method='density', weights=ard)"
             )
+            # Single-learner brad smoother: scale nu up and max_mstop down proportionally
+            # to trace the identical shrinkage path ~2.5x faster.
+            rad_nu = min(0.15, nu * 1.5) if is_binary else min(0.25, nu * 2.5)
+            rad_base = min(eff_max, 1600) if is_binary else eff_max
+            rad_max = max(200, int(round(rad_base * (nu / rad_nu))))
             try:
                 m = m.boost(
                     rad_rhs,
                     name="surface",
-                    max_mstop=eff_max,
-                    nu=nu,
+                    max_mstop=rad_max,
+                    nu=rad_nu,
                     gate=gate,
                     env={"ard": ard_dict},
                 )
             except Exception:
                 pass
 
-    # Stage 4: Residual btree over top 12 features
+    # Stage 4: Residual btree combining radar-detected interaction columns + top
+    # Stage-1 predictors with seeded subsampling.
     if include_tree:
-        tree_cols = ranked_cols[:12]
+        tree_cols: list[str] = []
+        if radar is not None:
+            for c in list(radar.interaction_columns):
+                if c in col_kinds and c not in tree_cols:
+                    tree_cols.append(c)
+        for c in ranked_cols:
+            if c not in tree_cols:
+                tree_cols.append(c)
+        tree_cols = tree_cols[:16]
         if len(tree_cols) >= 2:
             try:
                 m = m.boost(
-                    f"btree({', '.join(tree_cols)}, maxdepth={tree_maxdepth})",
+                    f"btree({', '.join(tree_cols)}, maxdepth={tree_maxdepth}, random_seed={int(seed)})",
                     name="tree",
                     max_mstop=tree_max,
                     nu=nu,
@@ -1715,9 +1846,9 @@ def autofit(
     radial_kernel: str = "matern32",
     include_radial: bool = True,
     include_tree: bool = True,
-    tree_maxdepth: int = 5,
+    tree_maxdepth: int = 6,
     max_pairs: int = 6,
-    max_mstop: int = 2000,
+    max_mstop: int = 4000,
     nu: float = 0.1,
     gate: str | float | None = "cv",
 ) -> StagedBoostModel:
