@@ -20,4 +20,4 @@ stages_from_spec(
 
 Decompose a DGP specification (e.g. `onceover_kumo.DgpSpec`) into stages.
 
-Source: [`python/mboostrs/staged.py` lines 1207-1315](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1207-L1315)
+Source: [`python/mboostrs/staged.py` lines 1472-1580](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1472-L1580)

@@ -11,7 +11,9 @@ autofit(
     target: str,
     family: str | typing.Any = 'auto',
     surrogate: str | typing.Any = 'auto',
-    folds: int = 5,
+    folds: int | mboostrs.folds.FoldScheme = 5,
+    groups: str | collections.abc.Sequence[str] | None = None,
+    time: str | None = None,
     seed: int = 0,
     radial_kernel: str = 'matern32',
     include_radial: bool = True,
@@ -24,7 +26,12 @@ autofit(
 ) -> StagedBoostModel
 ```
 
-Automatically discover structure and fit a CV-gated `StagedBoostModel`.
+Automatically discover structure, select family, and fit a CV-gated `StagedBoostModel`.
+
+Integrates grouped cross-validation (`groups=` with `brandom` random
+intercepts), rolling-origin temporal validation (`time=`), and statistical
+family selection (`family="auto"` choosing among `Binomial`, `Gaussian`,
+`Poisson`, `NBinomial`, and `GammaReg` on held-out OOF log-likelihood).
 
 Supports both surrogate-guided specification discovery (e.g. `onceover_kumo`)
 and a pure-`mboostrs` CPU fallback:
@@ -47,4 +54,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `ImportError`
 
-Source: [`python/mboostrs/staged.py` lines 1838-1988](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1838-L1988)
+Source: [`python/mboostrs/staged.py` lines 2660-2891](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L2660-L2891)

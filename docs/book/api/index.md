@@ -15,7 +15,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`aipw`](functions/aipw.md) | Cross-fitted augmented inverse-probability estimate for binary treatment. |
 | [`api_card`](functions/api_card.md) | A bounded card for one function, method or class. |
 | [`auto_policy`](functions/auto_policy.md) | Choose a specification with measured comparisons and a workflow budget. |
-| [`autofit`](functions/autofit.md) | Automatically discover structure and fit a CV-gated :class:`StagedBoostModel`. |
+| [`autofit`](functions/autofit.md) | Automatically discover structure, select family, and fit a CV-gated :class:`StagedBoostModel`. |
 | [`autospec`](functions/autospec.md) | Guess a complete boosting specification for ``data``. |
 | [`average_elasticity`](functions/average_elasticity.md) | Average a finite elasticity or semi-elasticity of response prediction. |
 | [`average_marginal_effect`](functions/average_marginal_effect.md) | Average row-specific finite derivatives of the full fitted prediction. |
