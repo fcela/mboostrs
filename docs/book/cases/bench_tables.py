@@ -9,7 +9,28 @@ import polars as pl
 from great_tables import GT, loc, style
 
 
-def bold_best(gt, frame, better, decimals=3, formats=None):
+def _format_num(value, column, *, decimals=3, formats=None,
+                percent=(), signed_percent=()):
+    """Format a single numeric cell as plain decimal, percentage, or signed gap."""
+    if value is None:
+        return "–"
+    fmt_map = formats or {}
+    if column in signed_percent:
+        digits = fmt_map.get(column, 1)
+        pct = float(value) * 100.0
+        if abs(pct) < 0.5 * (10.0 ** (-digits)):
+            return f"0.{'0' * digits}%" if digits > 0 else "0%"
+        sign = "+" if pct > 0 else "−"
+        return f"{sign}{abs(pct):.{digits}f}%"
+    if column in percent:
+        digits = fmt_map.get(column, 0)
+        return f"{float(value) * 100.0:.{digits}f}%"
+    digits = fmt_map.get(column, decimals)
+    return f"{float(value):.{digits}f}"
+
+
+def bold_best(gt, frame, better, decimals=3, formats=None,
+              percent=(), signed_percent=()):
     """Format ``better``'s columns to ``decimals`` places, the best in bold.
 
     ``better`` maps a column name to ``"max"``, ``"min"`` or a number, the
@@ -21,13 +42,19 @@ def bold_best(gt, frame, better, decimals=3, formats=None):
         if values.is_empty():
             continue
         best = _best(values, direction)
-        text = f"{{:.{(formats or {}).get(column, decimals)}f}}"
+        best_shown = _format_num(
+            best, column, decimals=decimals, formats=formats,
+            percent=percent, signed_percent=signed_percent,
+        )
 
-        def cell(value, best=best, text=text):
+        def cell(value, column=column, best_shown=best_shown):
             if value is None:
                 return "–"
-            shown = text.format(value)
-            return f"<strong>{shown}</strong>" if shown == text.format(best) else shown
+            shown = _format_num(
+                value, column, decimals=decimals, formats=formats,
+                percent=percent, signed_percent=signed_percent,
+            )
+            return f"<strong>{shown}</strong>" if shown == best_shown else shown
 
         gt = gt.fmt(cell, columns=column)
     return gt
@@ -50,7 +77,8 @@ def shade_mboostrs(gt, column="method"):
 
 def table(frame, *, title, subtitle, stub="method", stubhead="Method", labels=None,
           spanners=None, better=None, better_row=None, better_row_cols=None,
-          decimals=3, formats=None, notes=(), group=None):
+          decimals=3, formats=None, percent=None, signed_percent=None,
+          notes=(), group=None):
     """An annotated comparison table.
 
     ``labels`` renames columns; ``spanners`` maps a spanner label to its
@@ -59,10 +87,14 @@ def table(frame, *, title, subtitle, stub="method", stubhead="Method", labels=No
     each block of rows has its own best); ``better_row`` (``"min"`` or
     ``"max"``) puts the best value in each row in bold across
     ``better_row_cols`` (or all non-stub, non-group columns); ``formats`` maps
-    a column to its number of decimals for columns that are not scored;
-    ``notes`` are source notes, one per paragraph.
+    a column to its number of decimals; ``percent`` formats proportions (0..1)
+    as percentages (``72%``); ``signed_percent`` formats relative differences
+    (``-0.042`` -> ``−4.2%``, ``+0.009`` -> ``+0.9%``); ``notes`` are source
+    notes, one per paragraph.
     """
     better = better or {}
+    pct_cols = set(percent or ())
+    signed_pct_cols = set(signed_percent or ())
     row_cols = (
         list(better_row_cols) if better_row_cols is not None
         else [c for c in frame.columns if c not in (stub, group)]
@@ -76,17 +108,33 @@ def table(frame, *, title, subtitle, stub="method", stubhead="Method", labels=No
     formats = dict(formats or {})
     # Every other float column that is not scored gets the table's decimals.
     for column, dtype in frame.schema.items():
-        if dtype.is_float() and column not in better and column not in row_cols and column not in formats:
+        if (dtype.is_float() and column not in better and column not in row_cols
+                and column not in formats and column not in pct_cols
+                and column not in signed_pct_cols):
             formats[column] = decimals
-    for column, digits in formats.items():
-        if column not in better and column not in row_cols:
-            gt = gt.fmt_number(columns=column, decimals=digits)
+    for column in list(frame.columns):
+        if column in better or column in row_cols:
+            continue
+        if column in pct_cols or column in signed_pct_cols:
+            gt = gt.fmt(
+                lambda v, col=column: _format_num(
+                    v, col, decimals=decimals, formats=formats,
+                    percent=pct_cols, signed_percent=signed_pct_cols,
+                ),
+                columns=column,
+            )
+        elif column in formats:
+            gt = gt.fmt_number(columns=column, decimals=formats[column])
     if group is None:
-        gt = bold_best(gt, frame, better, decimals, formats)
+        gt = bold_best(gt, frame, better, decimals, formats, pct_cols, signed_pct_cols)
     else:
-        gt = _bold_best_by_group(gt, frame, better, decimals, group, formats)
+        gt = _bold_best_by_group(
+            gt, frame, better, decimals, group, formats, pct_cols, signed_pct_cols
+        )
     if better_row is not None and row_cols:
-        gt = _bold_best_by_row(gt, frame, better_row, decimals, formats, row_cols)
+        gt = _bold_best_by_row(
+            gt, frame, better_row, decimals, formats, row_cols, pct_cols, signed_pct_cols
+        )
     gt = gt.sub_missing(missing_text="–")
     if stub in frame.columns and frame[stub].dtype == pl.String:
         gt = shade_mboostrs(gt, stub)
@@ -106,7 +154,8 @@ def _as_float(value):
         return None
 
 
-def _bold_best_by_row(gt, frame, direction, decimals, formats, cols):
+def _bold_best_by_row(gt, frame, direction, decimals, formats, cols,
+                      percent=(), signed_percent=()):
     """Format ``cols`` and put each row's best numeric value in bold."""
     for i in range(frame.height):
         nums = []
@@ -123,10 +172,19 @@ def _bold_best_by_row(gt, frame, direction, decimals, formats, cols):
             dtype = frame.schema[col]
             if val is None:
                 shown = "–"
-            elif dtype.is_float():
-                text = f"{{:.{formats.get(col, decimals)}f}}"
-                s = text.format(val)
-                shown = f"<strong>{s}</strong>" if best is not None and s == text.format(best) else s
+            elif dtype.is_float() or col in percent or col in signed_percent:
+                s = _format_num(
+                    val, col, decimals=decimals, formats=formats,
+                    percent=percent, signed_percent=signed_percent,
+                )
+                best_s = (
+                    _format_num(
+                        best, col, decimals=decimals, formats=formats,
+                        percent=percent, signed_percent=signed_percent,
+                    )
+                    if best is not None else None
+                )
+                shown = f"<strong>{s}</strong>" if best_s is not None and s == best_s else s
             else:
                 s = str(val)
                 num = _as_float(val)
@@ -136,20 +194,30 @@ def _bold_best_by_row(gt, frame, direction, decimals, formats, cols):
     return gt
 
 
-def _bold_best_by_group(gt, frame, better, decimals, group, formats):
+def _bold_best_by_group(gt, frame, better, decimals, group, formats,
+                        percent=(), signed_percent=()):
     """``bold_best`` with the best taken within each ``group`` of rows."""
     for column, direction in better.items():
-        text = f"{{:.{formats.get(column, decimals)}f}}"
         best = {g: _best(part[column].drop_nulls(), direction)
                 for (g,), part in frame.group_by(group)
                 if part[column].drop_nulls().len() > 0}
-        marked = [
-            None if v is None
-            else (f"<strong>{text.format(v)}</strong>"
-                  if best.get(g) is not None and text.format(v) == text.format(best[g])
-                  else text.format(v))
-            for g, v in zip(frame[group], frame[column], strict=True)
-        ]
+        marked = []
+        for g, v in zip(frame[group], frame[column], strict=True):
+            if v is None:
+                marked.append(None)
+            else:
+                s = _format_num(
+                    v, column, decimals=decimals, formats=formats,
+                    percent=percent, signed_percent=signed_percent,
+                )
+                bs = (
+                    _format_num(
+                        best[g], column, decimals=decimals, formats=formats,
+                        percent=percent, signed_percent=signed_percent,
+                    )
+                    if best.get(g) is not None else None
+                )
+                marked.append(f"<strong>{s}</strong>" if bs is not None and s == bs else s)
         # fmt sees one value at a time and not its row, so format by position.
         for i, shown in enumerate(marked):
             gt = gt.fmt(lambda _v, shown=shown: "–" if shown is None else shown,
