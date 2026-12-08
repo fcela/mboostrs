@@ -720,6 +720,85 @@ def historical_artifacts_read_by_notebooks(historical: dict[str, str]) -> list[s
     return problems
 
 
+ACTIVE_BENCHMARK_PAGES = frozenset({
+    "benchmarks/where_we_stand.ipynb",
+    "benchmarks/overview.ipynb",
+    "benchmarks/frontier_fresh_heldout.ipynb",
+    "benchmarks/frontier_tabarena.ipynb",
+    "benchmarks/auto_and_surrogates.ipynb",
+    "benchmarks/r_statistical_collection.ipynb",
+    "benchmarks/driving_stick_summary.ipynb",
+})
+HEADING_RE = re.compile(r"^#+\s+(.+)$", re.MULTILINE)
+RELEASE_VERSION_RE = re.compile(r"\b\d+\.\d+\.\d+\b")
+AUTOFIT_GUIDE_TOKENS = (
+    "groups=",
+    "time=",
+    "FoldScheme",
+    'family="auto"',
+    "family_evidence",
+    "surrogate=",
+)
+
+
+def active_benchmark_heading_version_errors(relative: Path, markdown: str) -> list[str]:
+    """Fail if an active benchmark page hardcodes a X.Y.Z release version in a heading.
+
+    Provenance tables already report the measured version from the JSON artifact;
+    hardcoding a version in benchmark headings forces brittle churn on every release.
+    """
+    if relative.as_posix() not in ACTIVE_BENCHMARK_PAGES:
+        return []
+    prose = prose_without_fences(markdown)
+    errors: list[str] = []
+    for match in HEADING_RE.finditer(prose):
+        heading = match.group(1)
+        if ver := RELEASE_VERSION_RE.search(heading):
+            errors.append(
+                f"{relative.as_posix()} heading {heading!r} hardcodes release version "
+                f"{ver.group(0)}; rely on the provenance table instead"
+            )
+    return errors
+
+
+def release_docs_coverage_errors(version: str | None) -> list[str]:
+    """Ensure release-coupled docs stay current with the package version and autofit API."""
+    errors: list[str] = []
+    if version:
+        changelog = ROOT / "CHANGELOG.md"
+        if changelog.is_file():
+            text = changelog.read_text(encoding="utf-8")
+            if not re.search(rf"^## \[{re.escape(version)}\]", text, re.MULTILINE):
+                errors.append(
+                    f"CHANGELOG.md has no `## [{version}]` section for the current package version"
+                )
+        whats_new = BOOK / "usage/whats_new.ipynb"
+        if whats_new.is_file():
+            try:
+                nb = json.loads(whats_new.read_text(encoding="utf-8"))
+                md = "\n".join(markdown_cells(nb))
+            except (OSError, json.JSONDecodeError):
+                md = ""
+            if version not in md:
+                errors.append(
+                    f"usage/whats_new.ipynb does not mention the current release version {version}"
+                )
+    autofit_guide = BOOK / "usage/staged_and_autofit.ipynb"
+    if autofit_guide.is_file():
+        try:
+            nb = json.loads(autofit_guide.read_text(encoding="utf-8"))
+            md = "\n".join(markdown_cells(nb))
+        except (OSError, json.JSONDecodeError):
+            md = ""
+        missing = [tok for tok in AUTOFIT_GUIDE_TOKENS if tok not in md]
+        if missing:
+            errors.append(
+                "usage/staged_and_autofit.ipynb is missing documentation for autofit "
+                "controls: " + ", ".join(missing)
+            )
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -769,6 +848,16 @@ def main(argv: list[str] | None = None) -> int:
     if manual_check.returncode:
         errors.append("generated Python API manual is stale: "
                       + (manual_check.stdout + manual_check.stderr).strip())
+    api_ref_check = subprocess.run(
+        [sys.executable, str(ROOT / "tools/generate_api_reference.py"), "--check"],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if api_ref_check.returncode:
+        errors.append("generated Python API reference is stale: "
+                      + (api_ref_check.stdout + api_ref_check.stderr).strip())
     css_check = subprocess.run(
         [sys.executable, str(BOOK / "generate_custom_css.py"), "--check"],
         cwd=ROOT,
@@ -822,6 +911,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if relative.as_posix() == "intro.ipynb":
             errors.extend(intro_family_row_errors(markdown))
+
+        errors.extend(active_benchmark_heading_version_errors(relative, markdown))
 
         for problem in source_citation_errors(markdown, source_line_counts):
             errors.append(f"{relative} {problem}")
@@ -925,6 +1016,8 @@ def main(argv: list[str] | None = None) -> int:
             versions[label] = found
     if None in versions.values() or len(set(versions.values())) != 1:
         errors.append("version mismatch: " + ", ".join(f"{name}={version}" for name, version in versions.items()))
+    else:
+        errors.extend(release_docs_coverage_errors(next(iter(versions.values()))))
 
     artifact_lines, artifact_counts = stale_artifact_report()
     read_by_page, historical, policy_problems = load_artifact_policy()

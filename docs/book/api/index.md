@@ -215,6 +215,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`EvaluationResult`](classes/EvaluationResult.md) | Held-out predictions, scoring semantics and provenance for one specification. |
 | [`ExecutionReport`](classes/ExecutionReport.md) | Versioned summary of the numerical route used by a fitted model. |
 | [`Expectile`](classes/Expectile.md) | Asymmetric squared error loss for expectile regression. |
+| [`FamilySelectionEvidence`](classes/FamilySelectionEvidence.md) | Audit record of automatic family selection inside :func:`autofit`. |
 | [`Finding`](classes/Finding.md) | One thing the discovery pipeline found, and what to do about it. |
 | [`Fit`](classes/Fit.md) | A fitted model wrapped with the trail that produced it. |
 | [`FitCache`](classes/FitCache.md) | Memo for evaluated specifications within a Python process. |

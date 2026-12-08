@@ -88,6 +88,8 @@ jobs:
           python tools/generate_rust_stub.py --check
           python tools/generate_capabilities.py --check
           python tools/generate_api_reference.py --check
+          python tools/generate_api_manual.py --check
+          python docs/book/check_docs.py
           python tools/check_surfaces_agree.py
           python tools/check_front_door.py
           python -m pytest -m "not r_parity" -q

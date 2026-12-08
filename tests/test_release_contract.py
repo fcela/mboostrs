@@ -18,7 +18,8 @@ def test_publish_jobs_depend_on_release_verification():
     )
     for command in ("cargo clippy", "cargo test --workspace", "pytest",
                     "generate_rust_stub.py --check", "generate_capabilities.py --check",
-                    "check_front_door.py"):
+                    "generate_api_reference.py --check", "generate_api_manual.py --check",
+                    "docs/book/check_docs.py", "check_front_door.py"):
         assert command in commands
     for job in ("build-wheels", "build-sdist", "crates-io"):
         assert "verify" in ([jobs[job]["needs"]] if isinstance(jobs[job]["needs"], str)

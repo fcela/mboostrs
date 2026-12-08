@@ -61,8 +61,9 @@ SECTIONS: list[tuple[str, str, Any]] = [
      lambda name, obj: name in ("boost_control", "BoostControl")),
     ("Fitted models", "Fitted-model classes, staged boosting containers, and stopping budgets.",
      lambda name, obj: name in ("StagedBoostModel", "StageSpec", "FittedStage",
-                                "Fit", "GLMBoostModel", "GAMBoostModel",
-                                "LSSModel", "MultiQuantileModel", "StoppingBudget")),
+                                "FamilySelectionEvidence", "Fit", "GLMBoostModel",
+                                "GAMBoostModel", "LSSModel", "MultiQuantileModel",
+                                "StoppingBudget")),
     ("Families", "Each family defines the loss and response encoding used by "
                  "the fit. The *Python fit* and *R fit* columns give the evidence "
                  "the capability manifest (`mb.family_capabilities()`) records for "
@@ -629,6 +630,11 @@ EXAMPLES: dict[str, str] = {
         'm = mb.autofit(mb.datasets.bodyfat(), "DEXfat", surrogate="none", folds=5, seed=0)\n'
         'stage = m.stages[0]\n'
         'stage.name, stage.kept, stage.variance_share'
+    ),
+    "FamilySelectionEvidence": (
+        'm = mb.autofit(mb.datasets.bodyfat(), "DEXfat", family="auto", surrogate="none", folds=5, seed=0)\n'
+        'ev = m.family_evidence\n'
+        'ev.chosen, ev.candidates, ev.sentence'
     ),
     "fit": (
         'df = mb.datasets.bodyfat()\n'

@@ -6,6 +6,48 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.14] - 2026-12-08
+
+### Added
+
+- **Grouped CV (`groups=`), rolling-origin temporal CV (`time=`), `FoldScheme`, and statistical `family="auto"` selection in `mb.autofit()` and `mb.staged()`.**
+  `mb.autofit()` and `mb.staged()` now accept `groups=` (grouped CV with
+  automatic Stage-1 `brandom(...)` random intercepts), `time=` (rolling-origin
+  forward CV supporting numeric, date, datetime, and ISO date-string columns
+  with judged-row OOF risk excluding the initial burn-in window), and any
+  explicit `FoldScheme`. When `family="auto"`, non-negative count targets screen
+  `Poisson` and `NBinomial` and strictly positive right-skewed targets screen
+  `GammaReg` against `Gaussian` on the shared Stage-1 folds using proper
+  deviance with a 2% RMSE stability guard; the audit record is exported as
+  `mb.FamilySelectionEvidence` on `model.family_evidence`.
+- **Release-gate documentation guards.** `docs/book/check_docs.py` now validates
+  `tools/generate_api_reference.py --check`, rejects hardcoded `X.Y.Z` release
+  versions in active Part V benchmark headings, requires `CHANGELOG.md` and
+  `docs/book/usage/whats_new.ipynb` to cover the current package version, and
+  checks that `usage/staged_and_autofit.ipynb` documents core `mb.autofit()`
+  controls. `.github/workflows/release.yml` runs `generate_api_manual.py --check`
+  and `docs/book/check_docs.py` before any wheel or crate publication.
+
+### Changed
+
+- **Higher default accuracy and faster Stage-3 radial boosting in `mb.autofit()`.**
+  Raised default `max_mstop` to `4000` and `tree_maxdepth` to `6`, scaled
+  Stage-3 `brad` step sizes (`nu = 0.25` / `0.15` for 2.3x faster convergence),
+  enabled `extrapolation="clip"` on `Binomial`, and always clip 2D `%X%`
+  tensor-product spline stages at training boundaries while preserving 1D linear
+  continuation on regression smooths. Pure `mb.autofit()` now stays within 5% of
+  the best GBDT per table on **74%** of both the 55 unseen OpenML tables and the
+  43 TabArena-v0.1 tasks (up from 63% on TabArena-v0.1) and beats legacy
+  `mb.fit` on **69%** of unseen tables.
+- **Refreshed benchmark book pages and narrative guides.** Updated all four
+  Part V benchmark suites (`fresh_heldout`, `TabArena-v0.1`, six-table Kumo and
+  EpICL deep dive, and 15 classic R datasets), replaced CatBoost-anchored ratios
+  with Best-GBDT / anchor-free percentage and signed-gap tables, replaced casual
+  phrasing with *Explicit specification*, removed hardcoded per-release version
+  labels from active benchmark headings, and updated `staged_and_autofit.ipynb`,
+  `methodology/staged_boosting.ipynb`, and `usage/whats_new.ipynb` through
+  `0.2.14`.
+
 ## [0.2.13] - 2026-12-06
 
 ### Added

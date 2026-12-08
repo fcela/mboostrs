@@ -202,3 +202,32 @@ def test_a_clean_orphan_draft_is_allowed(tmp_path, monkeypatch):
     }))
     monkeypatch.setattr(check_docs, "BOOK", fake_book)
     assert check_docs.orphan_notebook_errors([]) == []
+
+
+# ─── release gate: version-free benchmark headings & doc coverage ───
+
+
+def test_active_benchmark_headings_have_no_hardcoded_release_versions():
+    from check_docs import ACTIVE_BENCHMARK_PAGES, active_benchmark_heading_version_errors
+
+    for rel in sorted(ACTIVE_BENCHMARK_PAGES):
+        md = "\n".join(markdown_cells(notebook(rel)))
+        assert active_benchmark_heading_version_errors(pathlib.Path(rel), md) == [], rel
+
+
+def test_active_benchmark_heading_guard_catches_hardcoded_version():
+    from check_docs import active_benchmark_heading_version_errors
+
+    errs = active_benchmark_heading_version_errors(
+        pathlib.Path("benchmarks/where_we_stand.ipynb"),
+        "## Accuracy vs. model complexity (`mboostrs 0.2.13`)\n",
+    )
+    assert len(errs) == 1 and "0.2.13" in errs[0]
+
+
+def test_release_docs_coverage_passes_for_current_version():
+    import re
+    from check_docs import release_docs_coverage_errors
+
+    version = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M).group(1)
+    assert release_docs_coverage_errors(version) == []

@@ -1,7 +1,7 @@
 (legacy-benchmarks-archive)=
 # Legacy benchmarks and engineering archive
 
-This appendix holds earlier benchmark studies, single-family micro-benchmarks, conformal checks, and internal tuning ablations from `mboostrs 0.2.0–0.2.12`. Keeping them here preserves reproducibility while leaving **Part V — Benchmarks** focused on the current `0.2.13` suites (`mb.autofit()`, `mb.staged()`, ARD `brad`, and Kumo/EpICL workflows).
+This appendix holds earlier benchmark studies, single-family micro-benchmarks, conformal checks, and internal tuning ablations from `mboostrs 0.2.0–0.2.12`. Keeping them here preserves reproducibility while leaving **Part V — Benchmarks** focused on the current `mb.autofit()`, `mb.staged()`, ARD `brad`, and Kumo/EpICL suites.
 
 :::{admonition} Caveats for archived studies
 :class: warning
@@ -18,4 +18,4 @@ This appendix holds earlier benchmark studies, single-family micro-benchmarks, c
 - **Uncertainty and conformal micro-studies:** Conformal coding, response-unit invariance, count rank calibration, and Gaussian scale studies.
 - **Component ablations and engineering history:** Stopping-rule ablations, chooser shootouts, interaction capacity, `nu` / `dlib` tuning studies, and iteration-speed notes.
 
-For current `0.2.13` results organized by **Explicit specification** and **Automatic mode**, return to [Summary of benchmark results](../benchmarks/where_we_stand.ipynb).
+For current results organized by **Explicit specification** and **Automatic mode**, return to [Summary of benchmark results](../benchmarks/where_we_stand.ipynb).

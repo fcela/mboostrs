@@ -289,6 +289,7 @@ from mboostrs.specification_curve import SpecificationCurve, specification_curve
 from mboostrs.split_refit import SplitRefitResult, split_refit
 from mboostrs.stabsel import StabSelResult, stabsel
 from mboostrs.staged import (
+    FamilySelectionEvidence,
     FittedStage,
     StagedBoostModel,
     StageSpec,
@@ -355,7 +356,7 @@ for _submodule in (
     globals().pop(_submodule, None)
 del _submodule
 
-__version__ = "0.2.13"
+__version__ = "0.2.14"
 
 
 def __getattr__(name):
@@ -687,6 +688,7 @@ __all__ = [
     "StagedBoostModel",
     "StageSpec",
     "FittedStage",
+    "FamilySelectionEvidence",
     "validate",
     "compare_models",
     "CompareReport",
