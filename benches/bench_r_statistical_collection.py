@@ -351,10 +351,12 @@ def main():
             rhs = " + ".join(f"bols({c})" if c in cats else f"bbs({c}, df=4)" for c in preds)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                m_gam = mb.staged(train, "y", rhs, family=mb.GammaReg(), folds=5, seed=0)
+                m_gam = mb.staged(train, "y", rhs, family=mb.GammaReg(), folds=5, seed=0, nu=0.02)
                 p_gam = np.asarray(m_gam.predict(test), float).ravel()
-                m_gaus = mb.autofit(train, "y", surrogate="none", folds=5, seed=0)
+                m_gaus = mb.autofit(train, "y", family="gaussian", surrogate="none", folds=5, seed=0)
                 p_gaus = np.asarray(m_gaus.predict(test), float).ravel()
+                m_auto = mb.autofit(train, "y", family="auto", surrogate="none", folds=5, seed=0)
+                p_auto = np.asarray(m_auto.predict(test), float).ravel()
             p_cb = _fit_catboost(train, test, preds, cats, False)
             kp = kumo_reg.predict(train, test.select(preds), target="y", features=preds, num_estimators=4, seed=0)
             p_k = kp["mean"].to_numpy()
@@ -367,12 +369,14 @@ def main():
                 "p": int(len(preds)),
                 "driving_stick_model": "mb.staged(..., family=GammaReg())",
                 "driving_stick_score": _r4(_gamma_deviance(yt, p_gam)),
+                "autofit_auto_family": type(m_auto.family).__name__,
+                "autofit_auto_score": _r4(_gamma_deviance(yt, p_auto)),
                 "gaussian_autofit_score": _r4(_gamma_deviance(yt, p_gaus)),
                 "catboost_score": _r4(_gamma_deviance(yt, p_cb)),
                 "kumo_score": _r4(_gamma_deviance(yt, p_k)),
                 "note": "Log-link Gamma boosting guarantees positive predictions and optimizes proportional error.",
             })
-            print(f"[R-gamma] {name}: GammaReg dev={_gamma_deviance(yt, p_gam):.4f} vs Gauss autofit={_gamma_deviance(yt, p_gaus):.4f} vs CB={_gamma_deviance(yt, p_cb):.4f} vs Kumo={_gamma_deviance(yt, p_k):.4f}", flush=True)
+            print(f"[R-gamma] {name}: GammaReg dev={_gamma_deviance(yt, p_gam):.4f} vs auto({type(m_auto.family).__name__})={_gamma_deviance(yt, p_auto):.4f} vs Gauss={_gamma_deviance(yt, p_gaus):.4f} vs CB={_gamma_deviance(yt, p_cb):.4f} vs Kumo={_gamma_deviance(yt, p_k):.4f}", flush=True)
 
         # 2b. Overdispersed Counts: MASS::quine & gamlss.data::aids
         for name, source, tgt, cat_hint in [
@@ -391,10 +395,12 @@ def main():
             rhs = " + ".join(f"bols({c})" if c in cats else f"bbs({c}, df=4)" for c in preds)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                m_nb = mb.staged(train, "y", rhs, family=mb.NBinomial(), folds=5, seed=0)
+                m_nb = mb.staged(train, "y", rhs, family=mb.NBinomial(), folds=5, seed=0, nu=0.05)
                 p_nb = np.asarray(m_nb.predict(test), float).ravel()
-                m_gaus = mb.autofit(train, "y", surrogate="none", folds=5, seed=0)
+                m_gaus = mb.autofit(train, "y", family="gaussian", surrogate="none", folds=5, seed=0)
                 p_gaus = np.asarray(m_gaus.predict(test), float).ravel()
+                m_auto = mb.autofit(train, "y", family="auto", surrogate="none", folds=5, seed=0)
+                p_auto = np.asarray(m_auto.predict(test), float).ravel()
             p_cb = _fit_catboost(train, test, preds, cats, False)
             kp = kumo_reg.predict(train, test.select(preds), target="y", features=preds, num_estimators=4, seed=0)
             p_k = kp["mean"].to_numpy()
@@ -407,12 +413,14 @@ def main():
                 "p": int(len(preds)),
                 "driving_stick_model": "mb.staged(..., family=NBinomial())",
                 "driving_stick_score": _r4(_poisson_deviance(yt, p_nb)),
+                "autofit_auto_family": type(m_auto.family).__name__,
+                "autofit_auto_score": _r4(_poisson_deviance(yt, p_auto)),
                 "gaussian_autofit_score": _r4(_poisson_deviance(yt, p_gaus)),
                 "catboost_score": _r4(_poisson_deviance(yt, p_cb)),
                 "kumo_score": _r4(_poisson_deviance(yt, p_k)),
                 "note": "Log-link Negative Binomial handles overdispersed counts without negative predictions.",
             })
-            print(f"[R-count] {name}: NBinomial dev={_poisson_deviance(yt, p_nb):.4f} vs Gauss autofit={_poisson_deviance(yt, p_gaus):.4f} vs CB={_poisson_deviance(yt, p_cb):.4f} vs Kumo={_poisson_deviance(yt, p_k):.4f}", flush=True)
+            print(f"[R-count] {name}: NBinomial dev={_poisson_deviance(yt, p_nb):.4f} vs auto({type(m_auto.family).__name__})={_poisson_deviance(yt, p_auto):.4f} vs Gauss={_poisson_deviance(yt, p_gaus):.4f} vs CB={_poisson_deviance(yt, p_cb):.4f} vs Kumo={_poisson_deviance(yt, p_k):.4f}", flush=True)
 
         # 2c. Heteroscedastic GAMLSS: MASS::mcycle & gamlss.data::abdom
         for name, source, tgt, xcol in [
@@ -441,7 +449,7 @@ def main():
                 mu_lss = np.asarray(lss_pred["mu"], float).ravel()
                 sig_lss = np.asarray(lss_pred["sigma"], float).ravel()
                 # Homoscedastic Gaussian autofit baseline
-                m_hom = mb.autofit(train, "y", surrogate="none", folds=5, seed=0)
+                m_hom = mb.autofit(train, "y", family="gaussian", surrogate="none", folds=5, seed=0)
                 mu_hom = np.asarray(m_hom.predict(test), float).ravel()
                 sig_hom = np.full_like(mu_hom, float(np.std(m_hom.residuals(oof=True))))
             # CatBoost homoscedastic
@@ -503,7 +511,7 @@ def main():
                 # Naive uncensored regression baseline (ignoring censoring)
                 tr_naive = train.rename({tcol: "y"}).drop(ecol)
                 te_naive = test.rename({tcol: "y"}).drop(ecol)
-                m_naive = mb.autofit(tr_naive, "y", surrogate="none", folds=5, seed=0)
+                m_naive = mb.autofit(tr_naive, "y", family="gaussian", surrogate="none", folds=5, seed=0)
                 risk_naive = -np.asarray(m_naive.predict(te_naive), float).ravel()
                 cb_naive = -_fit_catboost(tr_naive, te_naive, preds, cats, False)
             tt, ee = test[tcol].to_numpy(), test[ecol].to_numpy()

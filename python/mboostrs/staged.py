@@ -625,6 +625,18 @@ def _eval_grid_positions(max_m: int, *, fast_store: bool) -> list[int]:
     return sorted(p for p in pts_set if 0 <= p <= max_m)
 
 
+def _stage_extrapolation(rhs: str, default_extrapolation: str) -> str:
+    """Always clip 2D tensor-product splines (``%X%``) at training boundaries.
+
+    1D B-splines extrapolate linearly, which is appropriate for smooth trends and
+    regression tails; tensor products multiply two edge slopes and can explode
+    quadratically on a single out-of-range test row.
+    """
+    if "%X%" in rhs and default_extrapolation == "allow":
+        return "clip"
+    return default_extrapolation
+
+
 def _normalize_rhs(formula: str) -> str:
     s = formula.strip()
     if "~" in s:
@@ -868,7 +880,7 @@ class StagedBoostModel:
                             self._data,
                             type="link",
                             offset=eta_full,
-                            extrapolation=self.extrapolation,
+                            extrapolation=_stage_extrapolation(s.spec.rhs, self.extrapolation),
                             unseen_levels=self.unseen_levels,
                         ),
                         dtype=np.float64,
@@ -1021,6 +1033,7 @@ class StagedBoostModel:
         eta_full = self._eta_full
 
         prev_cv_risk = _eval_splits_loss(y, fold_eta, splits, self.family, weights)
+        st_extrap = _stage_extrapolation(rhs, self.extrapolation)
 
         full_formula = f"{self.target} ~ {rhs}"
         attempts = [full_formula]
@@ -1072,7 +1085,7 @@ class StagedBoostModel:
                         data,
                         type="link",
                         offset=fold_eta[k],
-                        extrapolation=self.extrapolation,
+                        extrapolation=st_extrap,
                         unseen_levels=self.unseen_levels,
                     ),
                     dtype=np.float64,
@@ -1084,7 +1097,7 @@ class StagedBoostModel:
                     data,
                     type="link",
                     offset=eta_full,
-                    extrapolation=self.extrapolation,
+                    extrapolation=st_extrap,
                     unseen_levels=self.unseen_levels,
                 ),
                 dtype=np.float64,
@@ -1162,7 +1175,7 @@ class StagedBoostModel:
                         va_df,
                         positions,
                         off_va,
-                        extrapolation=self.extrapolation,
+                        extrapolation=st_extrap,
                         unseen_levels=self.unseen_levels,
                     )
                 )
@@ -1221,7 +1234,7 @@ class StagedBoostModel:
                     type="link",
                     mstop=best_m,
                     offset=fold_eta[k],
-                    extrapolation=self.extrapolation,
+                    extrapolation=st_extrap,
                     unseen_levels=self.unseen_levels,
                 ),
                 dtype=np.float64,
@@ -1242,7 +1255,7 @@ class StagedBoostModel:
                 data,
                 type="link",
                 offset=eta_full,
-                extrapolation=self.extrapolation,
+                extrapolation=st_extrap,
                 unseen_levels=self.unseen_levels,
             ),
             dtype=np.float64,
@@ -1323,7 +1336,7 @@ class StagedBoostModel:
                         df,
                         type="link",
                         offset=zeros,
-                        extrapolation=self.extrapolation,
+                        extrapolation=_stage_extrapolation(s.spec.rhs, self.extrapolation),
                         unseen_levels=self.unseen_levels,
                     ),
                     dtype=np.float64,
@@ -2128,7 +2141,7 @@ def _select_family_auto(
             except Exception:
                 pass
 
-        if math.isfinite(best_nll) and best_nll < gauss_nll and best_rmse <= 1.25 * max(gauss_rmse, 1e-12):
+        if math.isfinite(best_nll) and best_nll < gauss_nll and best_rmse <= 1.02 * max(gauss_rmse, 1e-12):
             ev = FamilySelectionEvidence(
                 chosen=best_name,
                 candidates=tuple(cands),
@@ -2208,7 +2221,7 @@ def _select_family_auto(
             raise ValueError("Non-finite or non-positive GammaReg OOF predictions")
         cand_rmse = float(np.sqrt(np.mean((y_s - mu_cs) ** 2)))
         cand_nll = _gamma_nll(y_s, mu_cs)
-        if math.isfinite(cand_nll) and cand_nll < gauss_nll and cand_rmse <= 1.15 * max(gauss_rmse, 1e-12):
+        if math.isfinite(cand_nll) and cand_nll < gauss_nll and cand_rmse <= 1.02 * max(gauss_rmse, 1e-12):
             ev = FamilySelectionEvidence(
                 chosen="GammaReg",
                 candidates=("Gaussian", "GammaReg"),
