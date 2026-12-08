@@ -679,9 +679,9 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hessboost"
-version = "0.4.8"
+version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d6c062df97bd5a6d60755282f4d7f64a1b0621846c99f88ed8c2f875c0fd6326"
+checksum = "c2f36063c4ce80134eb06aec86af5f412820e6be8873209b919297e9d7bc1365"
 dependencies = [
  "rayon",
  "serde",
