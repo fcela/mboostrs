@@ -53,10 +53,10 @@ def test_the_family_row_counts_match_the_contract(readme, manifest):
     def count(frontend, status):
         return sum(r["support"][frontend]["operations"]["fit"] == status for r in families)
 
-    assert (f"{count('python', 'verified')} Python and {count('r', 'verified')} R family rows are "
-            "compared with an outside reference at the mboostrs defaults") in readme
-    assert (f"{count('python', 'verified-reference-settings')} Python and "
-            f"{count('r', 'verified-reference-settings')} R more at the R values") in readme
+    assert (f"{count('python', 'verified')} Python and {count('r', 'verified')} R family entries are "
+            "validated against an external reference using mboostrs defaults") in readme
+    assert (f"Another {count('python', 'verified-reference-settings')} Python and "
+            f"{count('r', 'verified-reference-settings')} R entries are validated using R-matching settings") in readme
 
 
 def test_the_absent_learners_are_named(readme, manifest):

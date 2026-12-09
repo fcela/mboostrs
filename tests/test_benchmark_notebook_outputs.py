@@ -53,7 +53,12 @@ def book(tmp_path, monkeypatch):
         # orphan validation below runs unchanged.
         if command[0] == "git":
             return real_run(command, **kwargs)
-        assert Path(command[1]).name in {"generate_capabilities.py", "generate_custom_css.py", "generate_api_manual.py"}
+        assert Path(command[1]).name in {
+            "generate_capabilities.py",
+            "generate_custom_css.py",
+            "generate_api_manual.py",
+            "generate_api_reference.py",
+        }
         assert "--check" in command
         return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 

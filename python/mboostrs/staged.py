@@ -49,7 +49,6 @@ from typing import Any
 
 import numpy as np
 import polars as pl
-from scipy.special import gammaln as _gammaln
 
 from mboostrs._control import BoostControl
 from mboostrs.families import (
@@ -78,6 +77,19 @@ __all__ = [
     "staged",
     "stages_from_spec",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python/NumPy log-gamma helper (no SciPy dependency at import or runtime)
+# ---------------------------------------------------------------------------
+
+def _gammaln(x: float | np.ndarray) -> float | np.ndarray:
+    """Compute ``log(Gamma(x))`` without requiring SciPy."""
+    if np.ndim(x) == 0:
+        return math.lgamma(float(x))
+    arr = np.asarray(x, dtype=np.float64)
+    out = np.fromiter((math.lgamma(float(v)) for v in arr.ravel()), dtype=np.float64, count=arr.size)
+    return out.reshape(arr.shape)
 
 
 # ---------------------------------------------------------------------------

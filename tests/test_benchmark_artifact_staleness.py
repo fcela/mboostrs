@@ -81,7 +81,8 @@ def repo(tmp_path, monkeypatch):
     def run(command, **kwargs):
         # The two generated-file checks are unrelated; every git call runs for real.
         if len(command) > 1 and Path(str(command[1])).name in {
-                "generate_capabilities.py", "generate_custom_css.py", "generate_api_manual.py"}:
+                "generate_capabilities.py", "generate_custom_css.py",
+                "generate_api_reference.py", "generate_api_manual.py"}:
             return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
         return real_run(command, **kwargs)
 
