@@ -13,7 +13,9 @@ gam(
     weights=None,
     offset=None,
     na_action='error',
-    method='REML'
+    method='REML',
+    factor_ridge=False,
+    env=None
 )
 ```
 
@@ -32,17 +34,22 @@ selected terms are the same.
 
 **Parameters**
 
-- `formula` (str): `"y ~ terms"`. Supported terms: `bbs(x, ...)`, a P-spline smooth (a
-  bare numeric name means `bbs(name)`); `bols(x)`, a linear term (a
-  bare categorical name means `bols(name)`, an unpenalized factor with
-  one coefficient per level after the first); `brandom(g)`, a penalized
-  random effect; `bspatial(x, y)`, a smooth surface; and `a %X% b`, a
-  tensor product of two smooths. A numeric `by=` column makes a
-  varying coefficient. A transform such as `log(x)` may be written
-  inside a term.
+- `formula` (str): `"y ~ terms"` (or `"Surv(time, status) ~ terms"` for `CoxPH`).
+  Supported terms: `bbs(x, ...)`, a P-spline smooth (a bare numeric name
+  means `bbs(name)`); `bols(x)`, a linear term (a bare categorical
+  name means `bols(name)`, an unpenalized factor with one coefficient
+  per level after the first); `brandom(g)`, a penalized random effect;
+  `bspatial(x, y)`, a smooth surface; `brad(...)`, a low-rank radial
+  GP basis; `bmrf(region, K=K)`, a Markov random field penalty resolved
+  from `env`; and `a %X% b`, a tensor product of two smooths. A
+  numeric `by=` column makes a varying coefficient. A transform such as
+  `log(x)` may be written inside a term.
 - `data` (polars DataFrame, pandas DataFrame or dict of columns)
-- `family` ({"gaussian", "binomial", "poisson", "gamma"} or a family object): `mb.Gaussian()`, `mb.Binomial()`, `mb.Poisson()` or `mb.GammaReg()`.
-  The link is the canonical one: identity, logit, log and log.
+- `family` ({"gaussian", "binomial", "poisson", "gamma", "nbinomial", "coxph"} or a family object): `mb.Gaussian()`, `mb.Binomial()`, `mb.Poisson()`,
+  `mb.GammaReg()`, `mb.NBinomial()` (REML-estimated dispersion
+  `theta`), or `mb.CoxPH()` (with `Surv(time, status)` response).
+  The link is the canonical one: identity, logit, log, log, log, and log
+  hazard ratio.
 - `weights` (array, optional): Prior weights, one per row.
 - `offset` (array, optional): A per-row offset on the link scale, such as log exposure. It is added
   to the linear predictor and not estimated.
@@ -51,13 +58,18 @@ selected terms are the same.
   its training median and adds an indicator term for the rows that were
   missing; the fill is replayed on new rows by `GamRefit.predict`.
 - `method` ({"REML"}): Only REML is available.
+- `factor_ridge` (bool, default False): Put a REML-estimated identity ridge penalty on categorical `bols`
+  level indicators (shrinking level effects toward the reference level).
+- `env` (dict, optional): Symbol mapping for formula learner arguments such as `K` in
+  `bmrf(region, K=K_mat)`.
 
 **Returns**
 
 GamRefit
     With `predict` (`interval=True` and `extrapolation=`),
-    `effects`, `contrast`, `coef`, `vcov`, `summary`, and the
-    per-term `edf` and `smoothing`.
+    `predict_uncertainty`, `predict_cov`, `effects`, `contrast`,
+    `coef`, `vcov`, `summary`, and the per-term `edf` and
+    `smoothing`.
 
 **Exceptions raised in the body**
 
@@ -71,4 +83,4 @@ The intervals are Bayesian pointwise intervals conditional on the
 smoothing parameters, as `GamRefit.effects` describes. The
 smoothing parameters are estimated from the same rows the intervals use.
 
-Source: [`python/mboostrs/direct_gam.py` lines 197-295](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/direct_gam.py#L197-L295)
+Source: [`python/mboostrs/direct_gam.py` lines 213-346](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/direct_gam.py#L213-L346)

@@ -205,10 +205,11 @@ def term_variables(term: str) -> tuple[str, ...]:
 
     text = re.sub(r"`(?:[^`\\]|\\.)+`", _stash, str(term))
     text = re.sub(r"(\"[^\"]*\"|'[^']*'|%\w+%)", " ", text)
-    # These arguments take enum tokens, not column names. A real column
-    # called `sse` still counts in `bols(sse)`; only `selection=sse` is skipped.
+    # These arguments take enum tokens or env= matrices, not data column names.
+    # A real column called `sse` still counts in `bols(sse)`; only `selection=sse`
+    # or `K=K_mat` is skipped.
     text = re.sub(
-        r"\b(?:selection|constraint|split_method|knot_placement)\s*=\s*[A-Za-z_]\w*",
+        r"\b(?:selection|constraint|split_method|knot_placement|kernel|knot_method|K|X|C)\s*=\s*[A-Za-z_]\w*",
         " ",
         text,
     )

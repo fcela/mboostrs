@@ -1193,10 +1193,10 @@ def render_readme_summary(manifest: dict[str, Any]) -> str:
         f"The capability contract records **{len(families)} family/helper rows**, "
         f"**{len(learners)} learner rows** and **{len(manifest['validations'])} validation records**, "
         "and derives every status from the records. "
-        f"For fitting, {fit['python']['verified']} Python and {fit['r']['verified']} R family rows are "
-        "compared with an outside reference at the mboostrs defaults, and "
+        f"For model fitting, {fit['python']['verified']} Python and {fit['r']['verified']} R family entries are "
+        "validated against an external reference using mboostrs defaults. Another "
         f"{fit['python']['verified-reference-settings']} Python and {fit['r']['verified-reference-settings']} R "
-        "more at the R values of the settings whose mboostrs default differs. "
+        "entries are validated using R-matching settings where mboostrs defaults differ. "
         "See the [capability and validation matrix](docs/book/appendix/capabilities.ipynb).\n"
         f"{README_END}"
     )

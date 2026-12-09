@@ -797,6 +797,9 @@ class GamRefit:
     #: The prior weights of the fitting rows (ones when none were given); the
     #: default weights of :meth:`bootstrap`.
     _weights: object = field(repr=False, compare=False, default=None)
+    #: The training response vector (used for optional heteroscedastic aleatoric
+    #: variance estimation and residual misspecification checks).
+    _y: object = field(repr=False, compare=False, default=None)
 
     def _imputed(self, newdata):
         if self._impute is None or newdata is None:
@@ -1265,6 +1268,86 @@ class GamRefit:
         return output_frame(rows, output,
                             columns=("estimate", "se", "lower", "upper", "outside_range"))
 
+    def predict_uncertainty(
+        self,
+        newdata,
+        *,
+        level=0.9,
+        aleatoric="homoscedastic",
+        corrected=True,
+        distribution="t",
+        decompose_epistemic=False,
+        check_misspecification=False,
+        unseen_levels="error",
+        extrapolation="warn",
+        output="auto",
+    ):
+        """Separate epistemic (reducible) and aleatoric (irreducible) predictive uncertainty.
+
+        Returns a frame with ``mean``, ``std``, ``epistemic``, ``aleatoric``,
+        ``epistemic_share``, ``mean_lower``, ``mean_upper``, ``pred_lower``,
+        ``pred_upper``, and ``outside_range``, satisfying the exact variance
+        identity ``std**2 == epistemic**2 + aleatoric**2``.
+
+        - ``epistemic`` is the Bayesian posterior standard error of the
+          conditional mean ``sqrt(x' V x)`` (with Wood's smoothing-parameter
+          correction when ``corrected=True``).
+        - ``aleatoric="homoscedastic"`` uses the REML residual scale
+          ``sigma**2``; ``"heteroscedastic"`` fits a CV-regularized smooth
+          log-variance model to leverage-adjusted squared residuals.
+        - ``distribution="t"`` (default) uses Student-t critical values with
+          ``n - edf`` residual degrees of freedom, improving small-sample
+          calibration over Normal quantiles.
+        - ``decompose_epistemic=True`` appends per-term epistemic variance
+          columns ``epi_var::<term>`` plus ``epi_var::intercept_and_cov``.
+        - ``check_misspecification=True`` emits a warning if a fast CV tree
+          finds residual structure that could inflate reported aleatoric noise.
+        """
+        from mboostrs.uncertainty import gam_refit_predict_uncertainty
+
+        return gam_refit_predict_uncertainty(
+            self,
+            newdata,
+            level=level,
+            aleatoric=aleatoric,
+            corrected=corrected,
+            distribution=distribution,
+            decompose_epistemic=decompose_epistemic,
+            check_misspecification=check_misspecification,
+            unseen_levels=unseen_levels,
+            extrapolation=extrapolation,
+            output=output,
+        )
+
+    def predict_cov(
+        self,
+        newdata,
+        *,
+        corrected=True,
+        include_aleatoric=False,
+        aleatoric="homoscedastic",
+        unseen_levels="error",
+        extrapolation="warn",
+    ):
+        """Joint ``(n_new, n_new)`` predictive covariance matrix on the link scale.
+
+        Returns the PSD epistemic covariance ``X_star @ V_beta @ X_star.T``
+        across the rows of ``newdata`` (enabling coherent sums, differences,
+        and joint posterior draws). Pass ``include_aleatoric=True`` on a
+        Gaussian refit to add ``diag(aleatoric_var)``.
+        """
+        from mboostrs.uncertainty import gam_refit_predict_cov
+
+        return gam_refit_predict_cov(
+            self,
+            newdata,
+            corrected=corrected,
+            include_aleatoric=include_aleatoric,
+            aleatoric=aleatoric,
+            unseen_levels=unseen_levels,
+            extrapolation=extrapolation,
+        )
+
     def bootstrap(self, counts, response, weights=None):
         """Refit this Gaussian refit on each bootstrap draw of its rows.
 
@@ -1330,6 +1413,115 @@ _REFIT_TERM = re.compile(
     re.DOTALL)
 _REFIT_SPATIAL = re.compile(
     rf"^\s*bspatial\s*\(\s*({IDENT})\s*,\s*({IDENT})\s*(,.*)?\)\s*$", re.DOTALL)
+_REFIT_BRAD = re.compile(r"^\s*brad\s*\(.+\)\s*$", re.DOTALL)
+_REFIT_BMRF = re.compile(r"^\s*bmrf\s*\(.+\)\s*$", re.DOTALL)
+
+
+class _BmrfDesign:
+    """Markov Random Field spatial term (``bmrf(region, K=K)``) for REML fits.
+
+    Builds the ``(n, L)`` region indicator matrix (matching :class:`~mboostrs.Bmrf`'s
+    0-based / 1-based integer coding or sorted categorical labels) together with
+    its validated graph-Laplacian neighbourhood penalty ``K``.
+    """
+
+    def __init__(self, term, data, env=None):
+        from mboostrs.formula import parse_gamboost_formula
+        from mboostrs.interactions import _raw_column
+
+        _, learners = parse_gamboost_formula(f"__y__ ~ {term.strip()}", env=env)
+        if len(learners) != 1:
+            raise ValueError(f"Expected one bmrf learner from {term!r}, got {len(learners)}")
+        spec = learners[0]
+        self._column = spec.name
+        self._n_levels = int(spec.K.shape[0])
+        self.name = term.strip()
+        raw = _raw_column(data, self._column)
+        arr = np.asarray(raw)
+        if np.issubdtype(arr.dtype, np.integer) or (
+            np.issubdtype(arr.dtype, np.floating) and np.all(np.isfinite(arr)) and np.all(arr == np.floor(arr))
+        ):
+            codes = arr.astype(np.int64)
+            col_min = int(codes.min())
+            self._mode = "int"
+            self._offset = 0 if col_min == 0 else 1
+            self._levels = None
+        else:
+            labels = tuple(sorted({v for v in raw.tolist()}, key=str))
+            if len(labels) != self._n_levels:
+                raise ValueError(
+                    f"bmrf column {self._column!r} has {len(labels)} unique level(s), "
+                    f"but penalty matrix K has shape ({self._n_levels}, {self._n_levels})"
+                )
+            self._mode = "cat"
+            self._offset = 0
+            self._levels = labels
+        self.design = self.transform(data)
+        self.penalties = [np.ascontiguousarray(spec.K, dtype=float)]
+
+    def transform(self, data, *, unseen="error"):
+        from mboostrs.interactions import _raw_column
+
+        raw = _raw_column(data, self._column)
+        n = len(raw)
+        out = np.zeros((n, self._n_levels), dtype=float)
+        if self._mode == "int":
+            codes = np.asarray(raw, dtype=np.int64)
+            for i in range(n):
+                lev = int(codes[i]) - self._offset
+                if 0 <= lev < self._n_levels:
+                    out[i, lev] = 1.0
+                elif unseen == "average":
+                    out[i, :] = 1.0 / self._n_levels
+                elif unseen == "zero":
+                    pass
+                else:
+                    raise ValueError(
+                        f"bmrf column {self._column!r} has level code {int(codes[i])} "
+                        f"outside [0, {self._n_levels - 1}] (offset={self._offset})"
+                    )
+        else:
+            index = {lv: j for j, lv in enumerate(self._levels)}
+            vals = raw.tolist()
+            new = sorted({v for v in vals if v not in index}, key=str)
+            if new and unseen not in ("zero", "average"):
+                raise ValueError(
+                    f"bmrf column {self._column!r} has level(s) {new} not seen at fit time "
+                    f"(levels: {list(self._levels)})"
+                )
+            for i, v in enumerate(vals):
+                j = index.get(v)
+                if j is not None:
+                    out[i, j] = 1.0
+                elif unseen == "average":
+                    out[i, :] = 1.0 / self._n_levels
+        return out
+
+
+class _BradDesign:
+    """Radial-basis GP term (`brad(...)`) for `gam_refit`, `gamlss_refit`, and `mb.gam`.
+
+    Wraps :class:`~mboostrs.learners.Brad` (low-rank Matérn/RBF whitened basis
+    with identity ridge penalty) so REML estimates its GP precision jointly
+    with smooth spline terms and propagates its posterior covariance into
+    epistemic uncertainty.
+    """
+
+    def __init__(self, term, data, env=None):
+        from mboostrs.formula import parse_gamboost_formula
+
+        _, learners = parse_gamboost_formula(f"__y__ ~ {term.strip()}", env=env)
+        if len(learners) != 1:
+            raise ValueError(f"Expected one brad learner from {term!r}, got {len(learners)}")
+        brad = learners[0]
+        brad._build(data)
+        self._brad = brad
+        self.name = term.strip()
+        self.design = np.ascontiguousarray(brad.X, dtype=float)
+        self.penalties = [np.ascontiguousarray(brad.K, dtype=float)]
+
+    def transform(self, data, *, unseen="error"):
+        return np.ascontiguousarray(self._brad.design(data), dtype=float)
 
 
 class _TensorDesign:
@@ -1431,7 +1623,7 @@ class _LevelDesign:
         return design
 
 
-def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
+def _refit_design(term, data, factor_ridge=False, encoded=frozenset(), env=None):
     """The design and penalties of one refit term.
 
     `encoded` names the columns the model's training frame holds as integer
@@ -1488,6 +1680,10 @@ def _refit_design(term, data, factor_ridge=False, encoded=frozenset()):
         center = _kwarg_bool(args["center"], "center", "bspatial") if "center" in args else False
         return _TensorDesign(margin(columns[0], 0), margin(columns[1], 1), data,
                              center=center, name=term.strip())
+    if _REFIT_BRAD.match(term):
+        return _BradDesign(term, data, env=env)
+    if _REFIT_BMRF.match(term):
+        return _BmrfDesign(term, data, env=env)
     # Model-level or per-term `bins=` is a boosting acceleration option; REML
     # refits build exact design matrices, so strip `bins=...` before delegating
     # to `learner_design`.
@@ -1525,7 +1721,7 @@ def _check_refit_columns(terms, data) -> None:
                     "na_action='omit' (drop those rows), or fill the column before fitting")
 
 
-def _refit_parts(terms, data, factor_ridge=False, encoded=frozenset()):
+def _refit_parts(terms, data, factor_ridge=False, encoded=frozenset(), env=None):
     """Each term's raw design, penalties and `by=` column, for the Rust refit.
 
     A numeric `by=` multiplies the term's function by that column. With a
@@ -1551,7 +1747,7 @@ def _refit_parts(terms, data, factor_ridge=False, encoded=frozenset()):
                                    _by_factor_marginal(by, data), data)
             by = None
         else:
-            design = _refit_design(base, data, factor_ridge, encoded)
+            design = _refit_design(base, data, factor_ridge, encoded, env=env)
         blocks.append((term, design, by))
         names.append(term)
         designs.append(np.ascontiguousarray(design.design, dtype=float))
@@ -1842,10 +2038,11 @@ def gam_refit(model, terms=None, *, which="selected", unsupported="error"):
     if unsupported not in ("error", "hold"):
         raise ValueError('unsupported must be "error" or "hold"')
     refused = [t for t in terms if not (_REFIT_TERM.match(t) or _REFIT_SPATIAL.match(t)
+                                        or _REFIT_BRAD.match(t) or _REFIT_BMRF.match(t)
                                         or "%X%" in t)]
     if refused and unsupported == "error":
         raise NotImplementedError(
-            f"gam_refit supports bbs, bols and brandom over one column, bspatial and "
+            f"gam_refit supports bbs, bols and brandom over one column, bspatial, brad, bmrf and "
             f"%X% tensor terms; cannot refit {refused}. Pass unsupported='hold' to "
             f"keep them at their boosted contribution and refit the rest")
     held_learners = ()
@@ -1890,14 +2087,15 @@ def gam_refit(model, terms=None, *, which="selected", unsupported="error"):
     # computed in Rust (`mboostrs_core::gam`).
     from mboostrs import _rust
 
-    blocks, names, designs, penalties, bys = _refit_parts(terms, data)
+    refit_env = (bundle.get("raw_arguments") or {}).get("env")
+    blocks, names, designs, penalties, bys = _refit_parts(terms, data, env=refit_env)
     core = call_fit(_rust.gam_refit_core,
         names, designs, penalties, bys, np.ascontiguousarray(y, dtype=float),
         weights=np.ascontiguousarray(w, dtype=float),
         offset=np.ascontiguousarray(offset, dtype=float), family=family,
         theta=theta if family == "NBinomial" else None,
         time=np.ascontiguousarray(event_time, dtype=float) if family == "CoxPH" else None,
-        variables=[list(_term_columns(name)) for name in names])
+        variables=[[] if _REFIT_BRAD.match(name) else list(_term_columns(name)) for name in names])
     _warn_refit_convergence(dict(core.convergence()), terms=terms)
     edf, smoothing = {}, {}
     for block in core.blocks():
@@ -1915,6 +2113,7 @@ def gam_refit(model, terms=None, *, which="selected", unsupported="error"):
                     _held_model=model if held_learners else None,
                     _held_learners=held_learners, _held_scale=held_scale,
                     _impute=impute, _training_data=data, _weights=w,
+                    _y=np.ascontiguousarray(y, dtype=float),
                     _ranges=_training_ranges(terms, data))
 
 
@@ -2244,6 +2443,41 @@ class GamlssRefit:
                                             seed=int(seed), corrected=bool(corrected))
         return {name: np.asarray(a) for name, a in zip(self.parameters, arrays, strict=True)}
 
+    def predict_uncertainty(
+        self,
+        newdata,
+        *,
+        level=0.9,
+        corrected=True,
+        n_draws=500,
+        seed=0,
+        unseen_levels="error",
+        extrapolation="warn",
+        output="auto",
+    ):
+        """Separate epistemic (parameter) and aleatoric (distributional) uncertainty.
+
+        Uses joint Laplace posterior draws across all distribution parameters
+        (``mu``, ``sigma``, and ``nu`` where applicable) so both location
+        uncertainty and heteroscedastic scale uncertainty propagate via the
+        exact law of total variance (``std**2 == epistemic**2 + aleatoric**2``).
+        Supported for ``GaussianLSS``, ``StudentTLSS``, ``GammaLSS``, and
+        ``LogNormalLSS``.
+        """
+        from mboostrs.uncertainty import gamlss_refit_predict_uncertainty
+
+        return gamlss_refit_predict_uncertainty(
+            self,
+            newdata,
+            level=level,
+            corrected=corrected,
+            n_draws=n_draws,
+            seed=seed,
+            unseen_levels=unseen_levels,
+            extrapolation=extrapolation,
+            output=output,
+        )
+
     def _parameter_rows(self, newdata, unseen_levels):
         """Each parameter's terms at the rows of `newdata`: raw designs, `by=`
         columns and zero-row flags, as ``[parameter][term]`` lists."""
@@ -2502,10 +2736,11 @@ def gamlss_refit(model, terms=None, *, which="selected", factor_ridge=False):
             mapped.append(tensors.get(derived.group(1), t) if derived else t)
         chosen[name] = mapped
     unsupported = [t for ts in chosen.values() for t in ts
-                   if not (_REFIT_TERM.match(t) or _REFIT_SPATIAL.match(t) or "%X%" in t)]
+                   if not (_REFIT_TERM.match(t) or _REFIT_SPATIAL.match(t)
+                           or _REFIT_BRAD.match(t) or _REFIT_BMRF.match(t) or "%X%" in t)]
     if unsupported:
         raise NotImplementedError(
-            f"gamlss_refit supports bbs, bols and brandom over one column, bspatial and "
+            f"gamlss_refit supports bbs, bols and brandom over one column, bspatial, brad, bmrf and "
             f"%X% tensor terms; cannot refit {unsupported}")
 
     response = model._response_name or lhs.strip()
@@ -2518,7 +2753,8 @@ def gamlss_refit(model, terms=None, *, which="selected", factor_ridge=False):
     encoded = frozenset(s.name for s in getattr(getattr(model, "_transform_recipe", None),
                                                 "steps", ()) or ()
                         if getattr(s, "kind", None) == "factor")
-    parts = {name: _refit_parts(chosen[name], data, factor_ridge, encoded) for name in params}
+    lss_env = getattr(model, "_env", None)
+    parts = {name: _refit_parts(chosen[name], data, factor_ridge, encoded, env=lss_env) for name in params}
     start = model.predict(type="link")
     core = call_fit(_rust.gamlss_refit_core,
         family._rust_name, params,
@@ -2528,7 +2764,8 @@ def gamlss_refit(model, terms=None, *, which="selected", factor_ridge=False):
         start_etas=[np.ascontiguousarray(start[p], dtype=float) for p in params],
         # The columns each term reads: a term is checked for columns repeated
         # by the terms nested in it (mgcv's gam.side).
-        variables=[[list(_term_columns(t)) for t in parts[p][1]] for p in params])
+        variables=[[[] if _REFIT_BRAD.match(t) else list(_term_columns(t)) for t in parts[p][1]]
+                   for p in params])
     edf, smoothing, intercepts = {}, {}, {}
     coef = np.asarray(core.coef, dtype=float)
     variance = np.diag(np.asarray(core.cov, dtype=float))

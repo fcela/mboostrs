@@ -22,16 +22,22 @@ autofit(
     max_pairs: int = 6,
     max_mstop: int = 4000,
     nu: float = 0.1,
-    gate: str | float | None = 'cv'
+    gate: str | float | None = 'cv',
+    retain_fold_models: bool = False,
+    copula: bool = False
 ) -> StagedBoostModel
 ```
 
 Automatically discover structure, select family, and fit a CV-gated `StagedBoostModel`.
 
 Integrates grouped cross-validation (`groups=` with `brandom` random
-intercepts), rolling-origin temporal validation (`time=`), and statistical
+intercepts), rolling-origin temporal validation (`time=`), statistical
 family selection (`family="auto"` choosing among `Binomial`, `Gaussian`,
-`Poisson`, `NBinomial`, and `GammaReg` on held-out OOF log-likelihood).
+`Poisson`, `NBinomial`, and `GammaReg` on held-out OOF log-likelihood),
+optional retained fold models (`retain_fold_models=True` for jackknife
+epistemic uncertainty on full staged fits including residual trees), and
+optional rank-Gaussian target warping (`copula=True` for asymmetric,
+support-respecting predictive uncertainty on skewed continuous targets).
 
 Supports both surrogate-guided specification discovery (e.g. `onceover_kumo`)
 and a pure-`mboostrs` CPU fallback:
@@ -54,4 +60,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `ImportError`
 
-Source: [`python/mboostrs/staged.py` lines 2673-2904](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L2673-L2904)
+Source: [`python/mboostrs/staged.py` lines 2796-3068](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L2796-L3068)

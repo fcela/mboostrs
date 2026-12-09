@@ -6,6 +6,61 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.15] - 2026-12-08
+
+### Added
+
+- **Epistemic vs. aleatoric predictive uncertainty decomposition (`predict_uncertainty`, `predict_cov`, `EmpiricalCopulaWarp`).**
+  Added a unified `.predict_uncertainty(newdata, ...)` and PSD `.predict_cov(newdata, ...)`
+  interface across `GamRefit` / `mb.gam`, `GamlssRefit` / `mb.gamlss`, and
+  `StagedBoostModel` / `mb.staged` / `mb.autofit` preserving the exact Law of
+  Total Variance identity `std**2 == epistemic**2 + aleatoric**2`:
+  - Returns `mean`, `std`, `epistemic`, `aleatoric`, `epistemic_share`, separate
+    `mean_lower`/`mean_upper` (epistemic) and `pred_lower`/`pred_upper` (total)
+    intervals, `outside_range`, and optional per-term / per-stage epistemic
+    attribution (`decompose_epistemic=True`).
+  - Supports small-$n$ Student-$t$ predictive tails (`distribution="t"`),
+    CV-gated heteroscedastic residual log-variance modeling
+    (`aleatoric="heteroscedastic"`), joint Laplace posterior draws on
+    `GamlssRefit` (`GaussianLSS`, `StudentTLSS`, `GammaLSS`, `LogNormalLSS`),
+    and a 3-fold tree residual misspecification check
+    (`check_misspecification=True`).
+  - Added `retain_fold_models=True` on `mb.staged()` / `mb.autofit()` for
+    leak-free $(K - 1)$-fold jackknife ensemble uncertainty and studentized OOF
+    conformal calibration covering active Stage-4 `btree` stages, plus
+    `copula=True` (`mb.EmpiricalCopulaWarp`) with exact 15×15 Gauss–Hermite
+    back-transformation for skewed or strictly bounded targets.
+  - Added a dedicated executable methodology chapter
+    `docs/book/methodology/epistemic_aleatoric.ipynb` (including a six-table
+    comparison against EpICL with Spearman $\rho = +0.943$ for REML and
+    $+0.886$ for fold-ensemble).
+- **Direct REML parity (`mb.gam` and top-level `mb.gamlss`).**
+  - Exported `mb.gamlss` in `mboostrs.__all__`, `capability_manifest.json`, and
+    the generated API manual (`docs/book/api/functions/gamlss.md`) with full
+    `inspect.signature` introspection while preserving `from mboostrs.gamlss import ...`.
+  - Extended `mb.gam()` to support `NBinomial()` / `"nbinomial"` (REML-estimated
+    `theta`), `CoxPH()` / `"coxph"` (`Surv(time, status)`), `factor_ridge=`, and
+    `env=`, matching `gam_refit()`.
+  - Added `brad(...)` (low-rank Matérn/RBF GP basis) and `bmrf(region, K=K)`
+    (graph-Laplacian MRF, integer or categorical regions) support across
+    `mb.gam`, `mb.gamlss`, `gam_refit`, and `gamlss_refit`, and excluded `env=`
+    matrix arguments (`K=`, `X=`, `C=`) from `term_variables()`.
+
+### Changed
+
+- **Book-wide prose clarity & technical accuracy overhaul (128 fixes across 81 files).**
+  Reframed `docs/book/usage/refit.ipynb` to present direct REML (`mb.gam`,
+  `mb.gamlss`) alongside post-boosting refits (`gam_refit`, `gamlss_refit`) with
+  cross-links from `gamboost.ipynb`, `gamboostlss.ipynb`, `interface_map.ipynb`,
+  and `r_migration.ipynb`. Fixed 128 unclear, tangled, or factually inverted
+  passages across `README.md`, `intro.ipynb`, and Parts I–IV (including
+  reconciling `distributional_shootout.ipynb` paired CRPS ratios with
+  `analysis.json`, aligning `Btree` Gaussian fast-path documentation with
+  `engine.rs`, clarifying symmetric-tree unseen-category routing, adding the
+  1-SE rule in `methodology/model_selection.ipynb`, and correcting the
+  half-log-odds square-root explanation in `case_studies/blood_donation.ipynb`
+  and Tweedie mean wording in `case_studies/medical_bill.ipynb`).
+
 ## [0.2.14] - 2026-12-08
 
 ### Added

@@ -73,6 +73,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`gam_refit`](functions/gam_refit.md) | Refit a boosted model's terms as one penalized GAM with REML smoothing. |
 | [`gamboost`](functions/gamboost.md) | Fit a component-wise boosted additive model. |
 | [`gamboostLSS`](functions/gamboostLSS.md) | Fit a distributional additive model with linear, spline, and structured learners. |
+| [`gamlss`](functions/gamlss.md) | Fit a distributional regression by REML from one formula per parameter. |
 | [`gamlss_refit`](functions/gamlss_refit.md) | Refit a distributional model's terms as one penalized likelihood with |
 | [`glmboost`](functions/glmboost.md) | Fit a component-wise boosted linear model. |
 | [`glmboostLSS`](functions/glmboostLSS.md) | Fit a linear GAMLSS by component-wise boosting. |
@@ -211,6 +212,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`EffectModel`](classes/EffectModel.md) | A conditional average treatment effect ``tau(x)``, fitted by the |
 | [`EffectModifiers`](classes/EffectModifiers.md) | Per-covariate tests of effect modification, with a joint projection. |
 | [`ElasticityResult`](classes/ElasticityResult.md) | Average and row-specific finite log-response derivatives. |
+| [`EmpiricalCopulaWarp`](classes/EmpiricalCopulaWarp.md) | Invertible empirical rank-Gaussian target warp (``y <-> z``). |
 | [`EquivalenceSets`](classes/EquivalenceSets.md) | Groups of learners whose design spaces overlap at or above a threshold. |
 | [`EvaluationResult`](classes/EvaluationResult.md) | Held-out predictions, scoring semantics and provenance for one specification. |
 | [`ExecutionReport`](classes/ExecutionReport.md) | Versioned summary of the numerical route used by a fitted model. |

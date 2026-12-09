@@ -313,3 +313,129 @@ def test_numeric_by_explicit_main_effect_and_refit_agree():
     refit = mb.gam_refit(boosted, which="all")
     np.testing.assert_allclose(direct.predict(data), explicit.predict(data), atol=1e-8)
     np.testing.assert_allclose(direct.predict(data), refit.predict(data), atol=1e-8)
+
+
+def test_top_level_gamlss_export_signature_and_parity(data):
+    import inspect
+
+    assert "gamlss" in mb.__all__
+    assert callable(mb.gamlss)
+    sig = inspect.signature(mb.gamlss)
+    assert {"formulas", "data", "family", "factor_ridge", "env"} <= set(sig.parameters)
+
+    rng = np.random.default_rng(21)
+    sd = np.exp(-0.4 + 0.9 * data["z"].to_numpy())
+    y = 0.5 * np.sin(data["x"].to_numpy()) + rng.normal(0.0, 1.0, data.height) * sd
+    lss_df = data.with_columns(pl.Series("y", y))
+    formulas = {"mu": "y ~ bbs(x, knots=6)", "sigma": "y ~ bbs(z, knots=5)"}
+
+    direct = mb.gamlss(formulas, lss_df, family=mb.GaussianLSS())
+    boosted = mb.gamboostLSS(
+        formulas, data=lss_df, family=mb.GaussianLSS(), control=mb.boost_control(mstop=15, nu=0.1)
+    )
+    refit = mb.gamlss_refit(boosted, which="all")
+    assert direct.conditional_on_selection is False
+    assert refit.conditional_on_selection is False
+    np.testing.assert_allclose(
+        direct.predict(lss_df.head(30), parameter="mu"),
+        refit.predict(lss_df.head(30), parameter="mu"),
+        atol=1e-3,
+    )
+    np.testing.assert_allclose(
+        direct.predict(lss_df.head(30), parameter="sigma", type="response"),
+        refit.predict(lss_df.head(30), parameter="sigma", type="response"),
+        atol=1e-3,
+    )
+
+    unc = direct.predict_uncertainty(lss_df.head(25), n_draws=250, seed=0)
+    err = np.max(np.abs(unc["std"].to_numpy() ** 2 - (unc["epistemic"].to_numpy() ** 2 + unc["aleatoric"].to_numpy() ** 2)))
+    assert float(err) < 1e-11
+
+
+def test_direct_gam_nbinomial_and_coxph_parity():
+    rng = np.random.default_rng(77)
+    n = 260
+    x = rng.uniform(-1.5, 1.5, n)
+
+    # NBinomial: REML estimates dispersion theta jointly
+    mu = np.exp(1.1 + 0.8 * np.sin(x))
+    y_nb = rng.poisson(rng.gamma(2.5, mu / 2.5)).astype(float)
+    df_nb = pl.DataFrame({"x": x, "y": y_nb})
+    g_nb = mb.gam("y ~ bbs(x, knots=6)", df_nb, family=mb.NBinomial())
+    g_nb_str = mb.gam("y ~ bbs(x, knots=6)", df_nb, family="nbinomial")
+    assert g_nb.link == "log"
+    assert g_nb.conditional_on_selection is False
+    assert g_nb.theta is not None and 1.0 < g_nb.theta < 6.0
+    np.testing.assert_allclose(g_nb.predict(df_nb.head(20)), g_nb_str.predict(df_nb.head(20)), atol=1e-8)
+
+    # CoxPH: Surv(time, status) matches gam_refit(..., which='all')
+    t_ev = rng.exponential(np.exp(-0.6 * x))
+    st_ev = (rng.uniform(0.0, 1.0, n) < 0.75).astype(float)
+    df_cox = pl.DataFrame({"x": x, "time": t_ev, "status": st_ev})
+    g_cox = mb.gam("Surv(time, status) ~ bbs(x, knots=6)", df_cox, family=mb.CoxPH())
+    b_cox = mb.gamboost(
+        "Surv(time, status) ~ bbs(x, knots=6)",
+        df_cox,
+        family=mb.CoxPH(),
+        control=mb.boost_control(mstop=10),
+    )
+    r_cox = mb.gam_refit(b_cox, which="all")
+    assert g_cox.link == "log" and g_cox.conditional_on_selection is False
+    np.testing.assert_allclose(g_cox.predict(df_cox), r_cox.predict(df_cox), atol=1e-4)
+
+    with pytest.raises(ValueError, match="Surv"):
+        mb.gam("Surv(time, status) ~ bbs(x, knots=6)", df_cox, family="gaussian")
+
+
+def test_direct_gam_and_refit_brad_bmrf_and_uncertainty():
+    rng = np.random.default_rng(91)
+    n = 260
+    x = rng.uniform(-2.0, 2.0, n)
+    reg = rng.integers(0, 4, n)
+    K_mrf = np.array(
+        [
+            [2.0, -1.0, 0.0, -1.0],
+            [-1.0, 2.0, -1.0, 0.0],
+            [0.0, -1.0, 2.0, -1.0],
+            [-1.0, 0.0, -1.0, 2.0],
+        ]
+    )
+    eff = np.array([1.1, 0.3, -0.8, -0.6])
+    y = np.sin(x) + eff[reg] + rng.normal(0.0, 0.3, n)
+    df = pl.DataFrame({"x": x, "reg": reg, "reg_str": [f"R{r}" for r in reg], "y": y})
+
+    formula = "y ~ bbs(x, knots=6) + brad(x, knots=12) + bmrf(reg, K=K_mat)"
+    direct = mb.gam(formula, df, env={"K_mat": K_mrf})
+    boosted = mb.gamboost(formula, df, env={"K_mat": K_mrf}, control=mb.boost_control(mstop=15))
+    refit = mb.gam_refit(boosted, which="all")
+    assert direct.conditional_on_selection is False
+    np.testing.assert_allclose(direct.predict(df), refit.predict(df), atol=1e-4)
+
+    # Categorical region labels match integer-coded bmrf
+    direct_cat = mb.gam(
+        "y ~ bbs(x, knots=6) + brad(x, knots=12) + bmrf(reg_str, K=K_mat)",
+        df,
+        env={"K_mat": K_mrf},
+    )
+    np.testing.assert_allclose(direct.predict(df), direct_cat.predict(df), atol=1e-5)
+
+    # predict_uncertainty & predict_cov work directly on mb.gam with brad + bmrf
+    nd = df.head(20)
+    unc = direct.predict_uncertainty(nd, decompose_epistemic=True)
+    cov = direct.predict_cov(nd)
+    np.testing.assert_allclose(np.diag(cov), unc["epistemic"].to_numpy() ** 2, rtol=1e-6, atol=1e-10)
+    assert "epi_var::bmrf(reg, K=K_mat)" in unc.columns
+    assert "epi_var::brad(x, knots=12)" in unc.columns
+
+    # Direct mb.gamlss also supports bmrf + brad + factor_ridge
+    gl = mb.gamlss(
+        {"mu": "y ~ bbs(x, knots=6) + bmrf(reg, K=K_mat)", "sigma": "y ~ bols(reg_str)"},
+        df,
+        family=mb.GaussianLSS(),
+        factor_ridge=True,
+        env={"K_mat": K_mrf},
+    )
+    u_gl = gl.predict_uncertainty(nd, n_draws=200, seed=0)
+    err = np.max(np.abs(u_gl["std"].to_numpy() ** 2 - (u_gl["epistemic"].to_numpy() ** 2 + u_gl["aleatoric"].to_numpy() ** 2)))
+    assert float(err) < 1e-11
+

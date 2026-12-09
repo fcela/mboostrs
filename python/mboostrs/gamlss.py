@@ -7739,10 +7739,20 @@ def stabsel_gamboostLSS(formula, data, families=None, family=None, control=None,
 # default, so its class is replaced by one that can, and attribute access and
 # `from mboostrs import gamlss` keep returning the module.
 class _CallableModule(type(sys)):
-    def __call__(self, *args, **kwargs):
+    @property
+    def __wrapped__(self):
         from mboostrs.direct_gam import gamlss as fit_direct
 
-        return fit_direct(*args, **kwargs)
+        return fit_direct
+
+    @property
+    def __signature__(self):
+        import inspect
+
+        return inspect.signature(self.__wrapped__)
+
+    def __call__(self, *args, **kwargs):
+        return self.__wrapped__(*args, **kwargs)
 
 
 sys.modules[__name__].__class__ = _CallableModule

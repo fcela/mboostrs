@@ -313,6 +313,7 @@ from mboostrs.terms import (
     suggest_terms,
 )
 from mboostrs.transforms import imputation_diagnostics
+from mboostrs.uncertainty import EmpiricalCopulaWarp
 
 # isort: split
 # `mboostrs.report` is deliberately two things at once. The stable
@@ -356,7 +357,7 @@ for _submodule in (
     globals().pop(_submodule, None)
 del _submodule
 
-__version__ = "0.2.14"
+__version__ = "0.2.15"
 
 
 def __getattr__(name):
@@ -502,6 +503,7 @@ __all__ = [
     "probe",
     "Probing",
     "gam",
+    "gamlss",
     "gam_refit",
     "GamRefit",
     "EffectContrast",
@@ -689,6 +691,7 @@ __all__ = [
     "StageSpec",
     "FittedStage",
     "FamilySelectionEvidence",
+    "EmpiricalCopulaWarp",
     "validate",
     "compare_models",
     "CompareReport",

@@ -44,7 +44,7 @@ import math
 import re
 import time as _time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -716,6 +716,7 @@ class FittedStage:
     model: Any | None = None
     equidistant_fallback: bool = False
     note: str = ""
+    fold_models: tuple[Any, ...] = field(default=(), repr=False, compare=False)
 
 
 class StagedBoostModel:
@@ -747,6 +748,8 @@ class StagedBoostModel:
         fold_scheme: FoldScheme | None = None,
         fold_label: str | None = None,
         family_evidence: FamilySelectionEvidence | None = None,
+        retain_fold_models: bool = False,
+        copula_warp: Any | None = None,
         _raw_data: pl.DataFrame | None = None,
         _data: pl.DataFrame | None = None,
         _y: np.ndarray | None = None,
@@ -754,6 +757,7 @@ class StagedBoostModel:
         _fold_splits: tuple[tuple[np.ndarray, np.ndarray], ...] | None = None,
         _eta_full: np.ndarray | None = None,
         _fold_eta: np.ndarray | None = None,
+        _fold_null_offsets: np.ndarray | None = None,
         _frozen: bool = False,
     ) -> None:
         self.target = target
@@ -775,6 +779,8 @@ class StagedBoostModel:
         self.fold_scheme: FoldScheme | None = fold_scheme
         self.fold_label: str = fold_label or f"{folds}-fold"
         self.family_evidence: FamilySelectionEvidence | None = family_evidence
+        self.retain_fold_models: bool = bool(retain_fold_models)
+        self.copula_warp: Any | None = copula_warp
 
         self._raw_data = _raw_data
         self._data = _data
@@ -783,6 +789,7 @@ class StagedBoostModel:
         self._fold_splits = _fold_splits
         self._eta_full = _eta_full
         self._fold_eta = _fold_eta
+        self._fold_null_offsets = _fold_null_offsets
         self._frozen = _frozen
 
     @property
@@ -850,11 +857,13 @@ class StagedBoostModel:
             unseen_levels=self.unseen_levels,
             weights=self._weights,
             transform=self.transform,
+            retain_fold_models=self.retain_fold_models,
         )
         m.positive_label = self.positive_label
         m.surrogate_used = self.surrogate_used
         m.surrogate_spec = self.surrogate_spec
         m.family_evidence = self.family_evidence
+        m.copula_warp = self.copula_warp
         for s in self.stages[:idx] + self.stages[idx + 1 :]:
             sp = s.spec
             m = m.boost(
@@ -905,6 +914,8 @@ class StagedBoostModel:
             fold_scheme=self.fold_scheme,
             fold_label=self.fold_label,
             family_evidence=self.family_evidence,
+            retain_fold_models=self.retain_fold_models,
+            copula_warp=self.copula_warp,
             _raw_data=self._raw_data,
             _data=self._data,
             _y=self._y,
@@ -912,11 +923,28 @@ class StagedBoostModel:
             _fold_splits=self._fold_splits,
             _eta_full=eta_full,
             _fold_eta=None,
+            _fold_null_offsets=self._fold_null_offsets,
             _frozen=True if len(prefix_stages) < len(self.stages) else self._frozen,
         )
 
     def freeze(self) -> StagedBoostModel:
         """Drop training data and fold offset caches for lightweight inference/storage."""
+        clean_stages = tuple(
+            FittedStage(
+                spec=s.spec,
+                status=s.status,
+                mstop=s.mstop,
+                cv_risk=s.cv_risk,
+                prev_cv_risk=s.prev_cv_risk,
+                delta_cv_pct=s.delta_cv_pct,
+                seconds=s.seconds,
+                model=s.model,
+                equidistant_fallback=s.equidistant_fallback,
+                note=s.note,
+                fold_models=(),
+            )
+            for s in self.stages
+        )
         return StagedBoostModel(
             target=self.target,
             family=self.family,
@@ -927,7 +955,7 @@ class StagedBoostModel:
             unseen_levels=self.unseen_levels,
             null_offset=self.null_offset,
             null_cv_risk=self.null_cv_risk,
-            stages=self.stages,
+            stages=clean_stages,
             transform=self.transform,
             positive_label=self.positive_label,
             surrogate_used=self.surrogate_used,
@@ -937,6 +965,8 @@ class StagedBoostModel:
             fold_scheme=None,
             fold_label=self.fold_label,
             family_evidence=self.family_evidence,
+            retain_fold_models=False,
+            copula_warp=self.copula_warp,
             _frozen=True,
         )
 
@@ -960,11 +990,13 @@ class StagedBoostModel:
             unseen_levels=self.unseen_levels,
             weights=weights,
             transform=self.transform,
+            retain_fold_models=self.retain_fold_models,
         )
         m.positive_label = self.positive_label
         m.surrogate_used = self.surrogate_used
         m.surrogate_spec = self.surrogate_spec
         m.family_evidence = self.family_evidence
+        m.copula_warp = self.copula_warp
         for s in self.stages:
             sp = s.spec
             m = m.boost(
@@ -1261,6 +1293,7 @@ class StagedBoostModel:
             dtype=np.float64,
         )
 
+        retained_fms = tuple(fold_models) if self.retain_fold_models else ()
         fs = FittedStage(
             spec=spec,
             status="kept",
@@ -1272,6 +1305,7 @@ class StagedBoostModel:
             model=full_model,
             equidistant_fallback=eq_fb,
             note="equidistant knots" if eq_fb else "",
+            fold_models=retained_fms,
         )
         return self._with_stage(fs, new_eta_full, new_fold_eta)
 
@@ -1301,6 +1335,8 @@ class StagedBoostModel:
             fold_scheme=self.fold_scheme,
             fold_label=self.fold_label,
             family_evidence=self.family_evidence,
+            retain_fold_models=self.retain_fold_models,
+            copula_warp=self.copula_warp,
             _raw_data=self._raw_data,
             _data=self._data,
             _y=self._y,
@@ -1308,6 +1344,7 @@ class StagedBoostModel:
             _fold_splits=self._fold_splits,
             _eta_full=eta_full,
             _fold_eta=fold_eta,
+            _fold_null_offsets=self._fold_null_offsets,
             _frozen=False,
         )
 
@@ -1347,7 +1384,10 @@ class StagedBoostModel:
             eta = eta + delta
 
         cols["eta"] = eta
-        cols["prediction"] = np.asarray(_gm._inverse_link(eta, self.family), dtype=np.float64)
+        if self.copula_warp is not None:
+            cols["prediction"] = np.asarray(self.copula_warp.inverse(eta), dtype=np.float64)
+        else:
+            cols["prediction"] = np.asarray(_gm._inverse_link(eta, self.family), dtype=np.float64)
         return pl.DataFrame(cols)
 
     def predict(self, newdata: Any, *, type: str = "response") -> np.ndarray:
@@ -1356,6 +1396,77 @@ class StagedBoostModel:
             raise ValueError(f"type must be 'response' or 'link', got {type!r}")
         dec = self.decompose(newdata)
         return dec["prediction" if type == "response" else "eta"].to_numpy()
+
+    def predict_uncertainty(
+        self,
+        newdata: Any,
+        *,
+        level: float = 0.9,
+        method: str = "auto",
+        aleatoric: str = "homoscedastic",
+        corrected: bool = True,
+        distribution: str = "t",
+        conformal: bool = True,
+        decompose_epistemic: bool = False,
+        check_misspecification: bool = False,
+        output: str = "auto",
+    ) -> Any:
+        """Separate epistemic (reducible) and aleatoric (irreducible) predictive uncertainty.
+
+        Returns a frame with ``mean``, ``std``, ``epistemic``, ``aleatoric``,
+        ``epistemic_share``, ``mean_lower``, ``mean_upper``, ``pred_lower``,
+        ``pred_upper``, and ``outside_range``, satisfying the exact variance
+        identity ``std**2 == epistemic**2 + aleatoric**2``.
+
+        - ``method="reml"`` computes the Bayesian penalized-spline / ``brad``
+          GP posterior covariance over active smooth stages.
+        - ``method="fold_ensemble"`` (requires ``retain_fold_models=True``)
+          computes the jackknife-corrected epistemic variance across the ``K``
+          retained fold models, capturing variable-selection and tree-split
+          uncertainty when Stage-4 ``btree`` is active.
+        - ``method="auto"`` picks ``"fold_ensemble"`` when fold models are
+          retained and a tree stage is active, and ``"reml"`` otherwise.
+        - ``conformal=True`` (default) applies locally weighted (studentized)
+          OOF conformal calibration to ``pred_lower`` / ``pred_upper``.
+        - ``decompose_epistemic=True`` appends per-stage epistemic variance
+          columns (``epi_var::stage_<name>``).
+        """
+        from mboostrs.uncertainty import staged_predict_uncertainty
+
+        return staged_predict_uncertainty(
+            self,
+            newdata,
+            level=level,
+            method=method,
+            aleatoric=aleatoric,
+            corrected=corrected,
+            distribution=distribution,
+            conformal=conformal,
+            decompose_epistemic=decompose_epistemic,
+            check_misspecification=check_misspecification,
+            output=output,
+        )
+
+    def predict_cov(
+        self,
+        newdata: Any,
+        *,
+        method: str = "auto",
+        corrected: bool = True,
+        include_aleatoric: bool = False,
+        aleatoric: str = "homoscedastic",
+    ) -> np.ndarray:
+        """Joint ``(n_new, n_new)`` link/latent predictive covariance matrix."""
+        from mboostrs.uncertainty import staged_predict_cov
+
+        return staged_predict_cov(
+            self,
+            newdata,
+            method=method,
+            corrected=corrected,
+            include_aleatoric=include_aleatoric,
+            aleatoric=aleatoric,
+        )
 
     def oof_predictions(self, *, type: str = "response") -> np.ndarray:
         """Out-of-fold training predictions from the active stage chain.
@@ -1372,7 +1483,10 @@ class StagedBoostModel:
             out = np.full_like(oof_eta, np.nan)
             fin = np.isfinite(oof_eta)
             if np.any(fin):
-                out[fin] = np.asarray(_gm._inverse_link(oof_eta[fin], self.family), dtype=np.float64)
+                if self.copula_warp is not None:
+                    out[fin] = np.asarray(self.copula_warp.inverse(oof_eta[fin]), dtype=np.float64)
+                else:
+                    out[fin] = np.asarray(_gm._inverse_link(oof_eta[fin], self.family), dtype=np.float64)
             return out
         raise ValueError(f"type must be 'response' or 'link', got {type!r}")
 
@@ -1623,6 +1737,7 @@ class _StagedEntryPoint:
         nu: float = 0.1,
         gate: str | float | None = "cv",
         env: dict[str, Any] | None = None,
+        retain_fold_models: bool = False,
     ) -> StagedBoostModel:
         raw_df = _to_polars(data)
         df_t = transform(raw_df) if transform is not None else raw_df
@@ -1682,10 +1797,12 @@ class _StagedEntryPoint:
         null_off = _null_offset(y, fam, w)
         eta_full = np.full(n, null_off, dtype=np.float64)
         fold_eta = np.empty((n_folds, n), dtype=np.float64)
+        fold_nulls = np.empty(n_folds, dtype=np.float64)
         for k, (tr_idx, _) in enumerate(fold_splits):
             w_tr = None if w is None else w[tr_idx]
             c_k = _null_offset(y[tr_idx], fam, w_tr)
             fold_eta[k, :] = c_k
+            fold_nulls[k] = c_k
         null_cv_risk = _eval_splits_loss(y, fold_eta, fold_splits, fam, w)
 
         m0 = StagedBoostModel(
@@ -1705,6 +1822,7 @@ class _StagedEntryPoint:
             time=time_col,
             fold_scheme=fold_scheme,
             fold_label=fold_label,
+            retain_fold_models=retain_fold_models,
             _raw_data=raw_df,
             _data=clean,
             _y=y,
@@ -1712,6 +1830,7 @@ class _StagedEntryPoint:
             _fold_splits=fold_splits,
             _eta_full=eta_full,
             _fold_eta=fold_eta,
+            _fold_null_offsets=fold_nulls,
             _frozen=False,
         )
         if formula is not None:
@@ -1747,6 +1866,7 @@ class _StagedEntryPoint:
         pre_transform: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
         surrogate_used: str = "spec",
         family_evidence: FamilySelectionEvidence | None = None,
+        retain_fold_models: bool = False,
     ) -> StagedBoostModel:
         """Build and fit a CV-gated multi-stage model from a DGP specification."""
         raw_df = _to_polars(data)
@@ -1783,6 +1903,7 @@ class _StagedEntryPoint:
             extrapolation="allow",
             unseen_levels="zero_effect" if norm_groups else "average",
             transform=_spec_tf,
+            retain_fold_models=retain_fold_models,
         )
         fam_name = type(m.family).__name__
         is_binary = fam_name == "Binomial"
@@ -2344,6 +2465,7 @@ def _pure_mboostrs_autofit(
     gate: str | float | None,
     pre_transform: Callable[[pl.DataFrame], pl.DataFrame],
     family_evidence: FamilySelectionEvidence | None = None,
+    retain_fold_models: bool = False,
 ) -> StagedBoostModel:
     """4-stage pure-mboostrs pipeline (zero GPU/Kumo dependency, works for any p)."""
     from types import SimpleNamespace
@@ -2438,7 +2560,7 @@ def _pure_mboostrs_autofit(
         tree_max = min(max_mstop, 1000 if n >= 20000 else (1500 if n >= 10000 else 2000))
 
     # Stage 1: Main effects (reuse Stage-1 fit from family selection when available).
-    if reusable_stage1 is not None:
+    if reusable_stage1 is not None and not retain_fold_models:
         m = reusable_stage1
         m.surrogate_used = "none"
         m.family_evidence = family_evidence
@@ -2454,6 +2576,7 @@ def _pure_mboostrs_autofit(
             extrapolation="clip" if (is_binary or is_log_link) else "allow",
             unseen_levels="zero_effect" if groups else "average",
             transform=_pure_tf,
+            retain_fold_models=retain_fold_models,
         )
         m.surrogate_used = "none"
         m.family_evidence = family_evidence
@@ -2688,13 +2811,19 @@ def autofit(
     max_mstop: int = 4000,
     nu: float = 0.1,
     gate: str | float | None = "cv",
+    retain_fold_models: bool = False,
+    copula: bool = False,
 ) -> StagedBoostModel:
     """Automatically discover structure, select family, and fit a CV-gated :class:`StagedBoostModel`.
 
     Integrates grouped cross-validation (``groups=`` with ``brandom`` random
-    intercepts), rolling-origin temporal validation (``time=``), and statistical
+    intercepts), rolling-origin temporal validation (``time=``), statistical
     family selection (``family="auto"`` choosing among ``Binomial``, ``Gaussian``,
-    ``Poisson``, ``NBinomial``, and ``GammaReg`` on held-out OOF log-likelihood).
+    ``Poisson``, ``NBinomial``, and ``GammaReg`` on held-out OOF log-likelihood),
+    optional retained fold models (``retain_fold_models=True`` for jackknife
+    epistemic uncertainty on full staged fits including residual trees), and
+    optional rank-Gaussian target warping (``copula=True`` for asymmetric,
+    support-respecting predictive uncertainty on skewed continuous targets).
 
     Supports both surrogate-guided specification discovery (e.g. ``onceover_kumo``)
     and a pure-``mboostrs`` CPU fallback:
@@ -2712,6 +2841,32 @@ def autofit(
     raw_df = _to_polars(data)
     if target not in raw_df.columns:
         raise KeyError(f"Target column {target!r} not found in data.")
+
+    copula_warp = None
+    if copula:
+        from mboostrs.uncertainty import EmpiricalCopulaWarp
+
+        if not raw_df[target].dtype.is_numeric():
+            raise ValueError("copula=True requires a continuous numeric target column.")
+        if isinstance(family, str):
+            if family.strip().lower() not in ("auto", "gaussian"):
+                raise ValueError(
+                    f"copula=True fits in standard-normal latent space and requires "
+                    f"family='auto' or 'gaussian'; got {family!r}."
+                )
+        elif type(family).__name__ != "Gaussian":
+            raise ValueError(
+                f"copula=True fits in standard-normal latent space and requires "
+                f"Gaussian family; got {type(family).__name__}."
+            )
+        y_raw = raw_df[target].cast(pl.Float64).to_numpy()
+        fin_y = y_raw[np.isfinite(y_raw)]
+        if np.unique(fin_y).size <= 2:
+            raise ValueError("copula=True is for continuous targets, not binary responses.")
+        lower_b = 0.0 if float(np.min(fin_y)) >= 0.0 else None
+        copula_warp = EmpiricalCopulaWarp.fit(fin_y, lower_bound=lower_b)
+        raw_df = raw_df.with_columns(pl.Series(target, copula_warp.forward(y_raw)))
+        family = Gaussian()
 
     raw_groups = _normalize_groups(groups, raw_df.columns, target)
     raw_time = _validate_time_col(time, raw_df.columns, target)
@@ -2747,7 +2902,7 @@ def autofit(
         and hasattr(surrogate, "to_mboostrs_formula")
         and hasattr(surrogate, "apply_transforms")
     ):
-        return staged.from_spec(
+        m_spec = staged.from_spec(
             raw_df,
             surrogate,
             family=family,
@@ -2764,7 +2919,10 @@ def autofit(
             gate=gate,
             pre_transform=_sanitize_tf,
             surrogate_used="kumo",
+            retain_fold_models=retain_fold_models,
         )
+        m_spec.copula_warp = copula_warp
+        return m_spec
 
     # Check if we should run Kumo surrogate discovery
     want_kumo = (
@@ -2861,7 +3019,7 @@ def autofit(
                     else:
                         spec_df = spec_df.with_columns(pl.col(s_target).cast(pl.Float64))
                     dgp_spec = kumo_model.discover_dgp_spec(spec_df, s_target, seed=seed)
-                    return staged.from_spec(
+                    m_kumo = staged.from_spec(
                         raw_df,
                         dgp_spec,
                         family=fam,
@@ -2879,12 +3037,15 @@ def autofit(
                         pre_transform=_sanitize_tf,
                         surrogate_used="kumo",
                         family_evidence=fam_ev,
+                        retain_fold_models=retain_fold_models,
                     )
+                    m_kumo.copula_warp = copula_warp
+                    return m_kumo
                 except Exception:
                     if require_kumo:
                         raise
 
-    return _pure_mboostrs_autofit(
+    m_pure = _pure_mboostrs_autofit(
         raw_df,
         s_target,
         family=family,
@@ -2901,4 +3062,7 @@ def autofit(
         nu=nu,
         gate=gate,
         pre_transform=_sanitize_tf,
+        retain_fold_models=retain_fold_models,
     )
+    m_pure.copula_warp = copula_warp
+    return m_pure

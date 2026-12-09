@@ -10,7 +10,7 @@ version: 1
 project:
   id: mboostrs-book
   title: "mboostrs — structured additive and distributional boosting"
-  subtitle: "Version 0.2.14"
+  subtitle: "Version 0.2.15"
   description: >-
     Self-contained guide to structured additive, staged, and distributional
     gradient boosting in Rust, Python, and R.
@@ -85,6 +85,7 @@ project:
         - file: methodology/model_selection.ipynb
         - file: methodology/stability_selection.ipynb
         - file: methodology/conformal.ipynb
+        - file: methodology/epistemic_aleatoric.ipynb
         - file: methodology/theory_properties.ipynb
         - title: "Specification search"
           children:
@@ -301,5 +302,5 @@ site:
   template: ./book-theme
   options:
     url: https://fcela.github.io/mboostrs
-    logo_text: "mboostrs 0.2.14"
+    logo_text: "mboostrs 0.2.15"
     style: custom.css

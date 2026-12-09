@@ -61,7 +61,8 @@ SECTIONS: list[tuple[str, str, Any]] = [
      lambda name, obj: name in ("boost_control", "BoostControl")),
     ("Fitted models", "Fitted-model classes, staged boosting containers, and stopping budgets.",
      lambda name, obj: name in ("StagedBoostModel", "StageSpec", "FittedStage",
-                                "FamilySelectionEvidence", "Fit", "GLMBoostModel",
+                                "FamilySelectionEvidence", "EmpiricalCopulaWarp",
+                                "Fit", "GLMBoostModel",
                                 "GAMBoostModel", "LSSModel", "MultiQuantileModel",
                                 "StoppingBudget")),
     ("Families", "Each family defines the loss and response encoding used by "
@@ -636,6 +637,11 @@ EXAMPLES: dict[str, str] = {
         'ev = m.family_evidence\n'
         'ev.chosen, ev.candidates, ev.sentence'
     ),
+    "EmpiricalCopulaWarp": (
+        'import numpy as np\n'
+        'w = mb.EmpiricalCopulaWarp.fit(np.exp(np.linspace(0, 2, 50)), lower_bound=0.0)\n'
+        'w.inverse(w.forward(np.array([2.0, 5.0])))'
+    ),
     "fit": (
         'df = mb.datasets.bodyfat()\n'
         'm = mb.fit(df, "DEXfat", seed=0)\n'
@@ -793,6 +799,8 @@ def summary_line(obj: Any) -> str:
     # A constant such as a dict inherits its type's docstring from `inspect`,
     # which would describe `dict`, not the object: only classes, functions and
     # modules carry a docstring of their own here.
+    if inspect.ismodule(obj) and callable(obj) and inspect.isfunction(getattr(obj, "__wrapped__", None)):
+        obj = obj.__wrapped__
     if not (inspect.isclass(obj) or inspect.isroutine(obj) or inspect.ismodule(obj)):
         return ""
     doc = inspect.getdoc(obj) or ""
@@ -818,6 +826,8 @@ def render_signature(obj: Any) -> str:
     every annotation as a quoted string -- `data: 'str'`, `bins: 'int | None'`.
     The quotes are noise in a reference table, so they come off.
     """
+    if inspect.ismodule(obj) and callable(obj) and inspect.isfunction(getattr(obj, "__wrapped__", None)):
+        obj = obj.__wrapped__
     try:
         signature = inspect.signature(obj)
     except (TypeError, ValueError):

@@ -66,7 +66,7 @@ the lowest risk over five cross-validation folds, and predicts at that
 iteration on the scale of `y`.
 
 <!-- capability-summary:start -->
-The capability contract records **53 family/helper rows**, **15 learner rows** and **159 validation records**, and derives every status from the records. For fitting, 21 Python and 8 R family rows are compared with an outside reference at the mboostrs defaults, and 8 Python and 5 R more at the R values of the settings whose mboostrs default differs. See the [capability and validation matrix](docs/book/appendix/capabilities.ipynb).
+The capability contract records **53 family/helper rows**, **15 learner rows** and **159 validation records**, and derives every status from the records. For model fitting, 21 Python and 8 R family entries are validated against an external reference using mboostrs defaults. Another 8 Python and 5 R entries are validated using R-matching settings where mboostrs defaults differ. See the [capability and validation matrix](docs/book/appendix/capabilities.ipynb).
 <!-- capability-summary:end -->
 
 ## Install
@@ -219,11 +219,12 @@ proba = clf.predict(newdata=binary, type="response")  # P(hit = 1)
 
 [`autospec`](https://github.com/fcela/mboostrs/blob/main/docs/book/api/functions/autospec.md) proposes a family, formula
 and stopping iteration from the data and the supplied validation design.
-Passing `search="fast"` runs a single-pass held-out screening radar (variable
-weeding, shape classification, interaction detection and residual-spread
-screening in one to three sweeps) while keeping shared-fold paired-SE adoption
-gates and interpretable formulas; `search="exhaustive"` (default) runs the
-step-by-step cross-validated probes. Multi-column `btree` terms support a
+With `search="fast"`, `autospec` screens variables, effect shapes,
+interactions, and residual spread in one to three held-out passes instead of
+running separate cross-validated probes for each step (`search="exhaustive"`,
+the default). Both modes still gate candidate additions on shared
+cross-validation folds using paired standard-error thresholds and produce
+interpretable formulas. Multi-column `btree` terms support a
 contiguous histogram-subtraction engine (`split_method="histogram"`), adopted
 automatically by `autospec` on larger tables. The recommendation can be
 inspected and fitted with `recommendation.fit(data)`.
@@ -544,10 +545,11 @@ checked [raw development scaling artifact](https://github.com/fcela/mboostrs/blo
 but does not treat its timings, taken on a working tree with uncommitted
 changes, as a release claim.
 
-Gaussian fits use the covariance update that glmnet uses: the products of every
-base learner's design with every other's are computed once, and each iteration
-updates the learners' projections of the residual from them instead of
-recomputing the projections from the residual vector. `cvrisk` builds the same
+Gaussian fits use the same covariance-update trick as `glmnet`: the engine
+precomputes the cross-products between all pairs of base-learner design
+matrices once, then updates each learner's residual projection from those
+cross-products rather than recomputing projections from the full residual
+vector on every iteration. `cvrisk` builds the same
 fast path in each fold for in-bag fits. Multi-column `btree` terms also support
 a Rust histogram-subtraction engine (`split_method="histogram"`) that skips
 pre-sorting allocations and computes sibling histograms by subtraction from the

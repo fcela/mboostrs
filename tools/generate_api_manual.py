@@ -344,6 +344,8 @@ def public_symbols() -> list[tuple[str, object]]:
     rows = []
     for name in sorted(mb.__all__):
         obj = getattr(mb, name, None)
+        if inspect.ismodule(obj) and callable(obj) and inspect.isfunction(getattr(obj, "__wrapped__", None)):
+            obj = obj.__wrapped__
         if inspect.isclass(obj) or inspect.isfunction(obj):
             rows.append((name, obj))
     return rows

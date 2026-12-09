@@ -18,11 +18,13 @@ import numpy as np
 
 from mboostrs import _rust
 from mboostrs._names import IDENT_SRC as IDENT
-from mboostrs._names import partition_tilde, quote_name, quote_response
+from mboostrs._names import partition_tilde, quote_name, quote_response, unquote_name
 from mboostrs._workflow import call_fit, fit_checkpoint
 from mboostrs.formula import refuse_intercept_control
 from mboostrs.selection import (
     _LSS_BARE,
+    _REFIT_BMRF,
+    _REFIT_BRAD,
     _REFIT_SPATIAL,
     _REFIT_TERM,
     GamlssRefit,
@@ -39,11 +41,24 @@ from mboostrs.selection import (
 __all__ = ["gam", "gamlss"]
 
 #: Accepted ``family=`` strings and the core's family names.
-_GAM_FAMILIES = {"gaussian": "Gaussian", "binomial": "Binomial", "poisson": "Poisson",
-                 "gamma": "GammaReg"}
+_GAM_FAMILIES = {
+    "gaussian": "Gaussian",
+    "binomial": "Binomial",
+    "poisson": "Poisson",
+    "gamma": "GammaReg",
+    "nbinomial": "NBinomial",
+    "coxph": "CoxPH",
+}
 #: Family objects from `mboostrs.families` and their core names.
-_GAM_FAMILY_OBJECTS = {"Gaussian": "Gaussian", "GaussReg": "Gaussian",
-                       "Binomial": "Binomial", "Poisson": "Poisson", "GammaReg": "GammaReg"}
+_GAM_FAMILY_OBJECTS = {
+    "Gaussian": "Gaussian",
+    "GaussReg": "Gaussian",
+    "Binomial": "Binomial",
+    "Poisson": "Poisson",
+    "GammaReg": "GammaReg",
+    "NBinomial": "NBinomial",
+    "CoxPH": "CoxPH",
+}
 _NA_ACTIONS = ("error", "omit", "impute")
 _INDICATOR = re.compile(rf"bols\(\s*({IDENT}_missing_*)\s*,\s*intercept\s*=\s*False\s*\)")
 
@@ -107,10 +122,11 @@ def _formula_terms(formula: str, data):
             text = f"bols({quote_name(text)})" if _is_categorical(data, text) else f"bbs({quote_name(text)})"
         terms.append(text)
     refused = [t for t in terms if not (_REFIT_TERM.match(t) or _REFIT_SPATIAL.match(t)
+                                        or _REFIT_BRAD.match(t) or _REFIT_BMRF.match(t)
                                         or "%X%" in t)]
     if refused:
         raise NotImplementedError(
-            f"gam fits bbs, bols and brandom over one column, bspatial and %X% tensor terms; "
+            f"gam fits bbs, bols and brandom over one column, bspatial, brad, bmrf and %X% tensor terms; "
             f"cannot fit {refused}. Use mb.gamboost(...) with gam_refit(..., "
             "unsupported='hold') for those terms")
     return lhs.strip(), terms
@@ -196,7 +212,7 @@ class _Replay:
 
 @fit_checkpoint
 def gam(formula, data, *, family="gaussian", weights=None, offset=None,
-        na_action="error", method="REML"):
+        na_action="error", method="REML", factor_ridge=False, env=None):
     """Fit a penalized GAM by REML from a formula, with no boosting.
 
     Workflow, pitfalls and worked analyses: ``mboostrs.agent_guide()``, or
@@ -213,18 +229,23 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
     Parameters
     ----------
     formula : str
-        ``"y ~ terms"``. Supported terms: ``bbs(x, ...)``, a P-spline smooth (a
-        bare numeric name means ``bbs(name)``); ``bols(x)``, a linear term (a
-        bare categorical name means ``bols(name)``, an unpenalized factor with
-        one coefficient per level after the first); ``brandom(g)``, a penalized
-        random effect; ``bspatial(x, y)``, a smooth surface; and ``a %X% b``, a
-        tensor product of two smooths. A numeric ``by=`` column makes a
-        varying coefficient. A transform such as ``log(x)`` may be written
-        inside a term.
+        ``"y ~ terms"`` (or ``"Surv(time, status) ~ terms"`` for ``CoxPH``).
+        Supported terms: ``bbs(x, ...)``, a P-spline smooth (a bare numeric name
+        means ``bbs(name)``); ``bols(x)``, a linear term (a bare categorical
+        name means ``bols(name)``, an unpenalized factor with one coefficient
+        per level after the first); ``brandom(g)``, a penalized random effect;
+        ``bspatial(x, y)``, a smooth surface; ``brad(...)``, a low-rank radial
+        GP basis; ``bmrf(region, K=K)``, a Markov random field penalty resolved
+        from ``env``; and ``a %X% b``, a tensor product of two smooths. A
+        numeric ``by=`` column makes a varying coefficient. A transform such as
+        ``log(x)`` may be written inside a term.
     data : polars DataFrame, pandas DataFrame or dict of columns
-    family : {"gaussian", "binomial", "poisson", "gamma"} or a family object
-        ``mb.Gaussian()``, ``mb.Binomial()``, ``mb.Poisson()`` or ``mb.GammaReg()``.
-        The link is the canonical one: identity, logit, log and log.
+    family : {"gaussian", "binomial", "poisson", "gamma", "nbinomial", "coxph"} or a family object
+        ``mb.Gaussian()``, ``mb.Binomial()``, ``mb.Poisson()``,
+        ``mb.GammaReg()``, ``mb.NBinomial()`` (REML-estimated dispersion
+        ``theta``), or ``mb.CoxPH()`` (with ``Surv(time, status)`` response).
+        The link is the canonical one: identity, logit, log, log, log, and log
+        hazard ratio.
     weights : array, optional
         Prior weights, one per row.
     offset : array, optional
@@ -237,13 +258,20 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
         missing; the fill is replayed on new rows by :meth:`GamRefit.predict`.
     method : {"REML"}
         Only REML is available.
+    factor_ridge : bool, default False
+        Put a REML-estimated identity ridge penalty on categorical ``bols``
+        level indicators (shrinking level effects toward the reference level).
+    env : dict, optional
+        Symbol mapping for formula learner arguments such as ``K`` in
+        ``bmrf(region, K=K_mat)``.
 
     Returns
     -------
     GamRefit
         With ``predict`` (``interval=True`` and ``extrapolation=``),
-        ``effects``, ``contrast``, ``coef``, ``vcov``, ``summary``, and the
-        per-term ``edf`` and ``smoothing``.
+        ``predict_uncertainty``, ``predict_cov``, ``effects``, ``contrast``,
+        ``coef``, ``vcov``, ``summary``, and the per-term ``edf`` and
+        ``smoothing``.
 
     Notes
     -----
@@ -264,19 +292,42 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
             f"gam has no term to fit: {formula!r} has only an intercept. Add a term, for "
             "example a bbs(x) smooth or a bols(x) linear term")
     n = _frame_rows(data)
-    y = np.ascontiguousarray(np.asarray(_column(data, lhs), dtype=float))
+    surv = re.fullmatch(rf"\s*Surv\(\s*({IDENT})\s*,\s*({IDENT})\s*\)\s*", lhs)
+    if family_name == "CoxPH":
+        if not surv:
+            raise ValueError("gam with family='coxph' needs a Surv(time, status) response")
+        event_time = np.ascontiguousarray(
+            np.asarray(_column(data, unquote_name(surv.group(1))), dtype=float)
+        )
+        y = np.ascontiguousarray(
+            np.asarray(_column(data, unquote_name(surv.group(2))), dtype=float)
+        )
+    else:
+        if surv:
+            raise ValueError("Surv(time, status) response requires family='coxph' or mb.CoxPH()")
+        event_time = None
+        y = np.ascontiguousarray(np.asarray(_column(data, unquote_name(lhs)), dtype=float))
+    theta_init = None
+    if family_name == "NBinomial":
+        mu_bar = float(np.mean(y))
+        var_y = float(np.var(y))
+        theta_init = (mu_bar**2 / (var_y - mu_bar)) if var_y > mu_bar + 1e-6 else 10.0
+        theta_init = float(np.clip(theta_init, 0.2, 50.0))
     w = np.ones(n) if weights is None else np.asarray(weights, dtype=float).ravel()
     if w.size != n:
         raise ValueError(f"weights have {w.size} entries for {n} rows")
     off = np.zeros(n) if offset is None else np.asarray(offset, dtype=float).ravel()
     if off.size != n:
         raise ValueError(f"offset has {off.size} entries for {n} rows")
-    blocks, names, designs, penalties, bys = _refit_parts(terms, data)
+    blocks, names, designs, penalties, bys = _refit_parts(
+        terms, data, factor_ridge=bool(factor_ridge), env=env
+    )
     core = call_fit(
         _rust.gam_refit_core, names, designs, penalties, bys, y,
         weights=np.ascontiguousarray(w, dtype=float),
         offset=np.ascontiguousarray(off, dtype=float), family=family_name,
-        theta=None, time=None, variables=[list(_term_columns(name)) for name in names],
+        theta=theta_init, time=event_time,
+        variables=[[] if _REFIT_BRAD.match(name) else list(_term_columns(name)) for name in names],
         gram=True)
     _warn_refit_convergence(dict(core.convergence()), terms=terms)
     edf, smoothing = {}, {}
@@ -292,12 +343,12 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
         convergence=dict(core.convergence()), theta=core.theta, held=(),
         _blocks=tuple(blocks), _core=core, _held_model=None, _held_learners=(),
         _held_scale=1.0, _impute=recipe, _training_data=data, _weights=w,
-        _ranges=_training_ranges(terms, data))
+        _y=y, _ranges=_training_ranges(terms, data))
 
 
 @fit_checkpoint
 def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
-           method="REML"):
+           method="REML", factor_ridge=False, env=None):
     """Fit a distributional regression by REML from one formula per parameter.
 
     Workflow, pitfalls and worked analyses: ``mboostrs.agent_guide()``, or
@@ -323,13 +374,20 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
         As in :func:`gam`. The imputation is shared by all parameters.
     method : {"REML"}
         Only REML is available.
+    factor_ridge : bool, default False
+        Put a REML-estimated identity ridge penalty on categorical ``bols``
+        level indicators.
+    env : dict, optional
+        Symbol mapping for formula learner arguments such as ``K`` in
+        ``bmrf(region, K=K_mat)``.
 
     Returns
     -------
     GamlssRefit
-        With ``predict(parameter=..., interval=True)``, ``effects``,
-        ``contrast``, ``draws`` and ``vcov``, per parameter. Each parameter is
-        on its own link scale, identity for ``mu`` and log for ``sigma``.
+        With ``predict(parameter=..., interval=True)``, ``predict_uncertainty``,
+        ``effects``, ``contrast``, ``draws`` and ``vcov``, per parameter. Each
+        parameter is on its own link scale, identity for ``mu`` and log for
+        ``sigma``.
     """
     from mboostrs.gamlss import GaussianLSS
 
@@ -364,13 +422,14 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
     chosen, parts = {}, {}
     for p, formula in zip(params, prepared, strict=True):
         _, chosen[p] = _formula_terms(formula, data)
-        parts[p] = _refit_parts(chosen[p], data)
+        parts[p] = _refit_parts(chosen[p], data, factor_ridge=bool(factor_ridge), env=env)
     core = call_fit(
         _rust.gamlss_refit_core, family._rust_name, list(params),
         [parts[p][1] for p in params], [parts[p][2] for p in params],
         [parts[p][3] for p in params], [parts[p][4] for p in params], y,
         weights=weights, start_etas=None,
-        variables=[[list(_term_columns(t)) for t in parts[p][1]] for p in params])
+        variables=[[[] if _REFIT_BRAD.match(t) else list(_term_columns(t)) for t in parts[p][1]]
+                   for p in params])
     edf, smoothing, intercepts = {}, {}, {}
     coef = np.asarray(core.coef, dtype=float)
     variance = np.diag(np.asarray(core.cov, dtype=float))
