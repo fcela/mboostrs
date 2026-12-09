@@ -16,7 +16,7 @@ instrumentation-baseline = []
 hessboost = ["dep:hessboost"]
 
 [dependencies]
-hessboost = { version = "=0.4.8", optional = true }
+hessboost = { version = "=0.4.9", optional = true }
 # ndarray pinned to 0.16 to match `numpy = "0.23"` in mboostrs-py (its
 # IntoPyArray/into_pyarray impls are for ndarray 0.16). Bumping to 0.17 needs a
 # coordinated numpy/pyo3 bump; revisit those together.
