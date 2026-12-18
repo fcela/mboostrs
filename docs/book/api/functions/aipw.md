@@ -48,6 +48,16 @@ influence-function uncertainty. A grouped fold scheme uses the retained
 group labels for cluster-robust uncertainty. Ordered dependence needs an
 explicit time-series variance model and therefore has no interval.
 
+When rows are assigned or sampled together, for example every patient of a
+clinic gets the clinic's programme, declare the clinic column as
+`CausalSpec(cluster=...)`. An integer `folds` then draws grouped folds
+on that column, the variance sums the influence within each cluster, and
+`diagnostics["independent_units"]` is the number of clusters. A given
+FoldScheme must keep each cluster within one of its groups. Without a
+declared cluster, a column outside the spec within whose values the
+treatment never varies raises a warning that names it, since an interval
+that counts each row as a unit is then too narrow.
+
 `interval` chooses how the standard error and interval are computed.
 `"influence"` (the default) uses the influence function of the final
 estimate, treating the cross-fitted nuisance predictions as fixed. That
@@ -335,4 +345,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `TypeError`
 - `ValueError`
 
-Source: [`python/mboostrs/causal.py` lines 1931-2924](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L1931-L2924)
+Source: [`python/mboostrs/causal.py` lines 2075-3084](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L2075-L3084)

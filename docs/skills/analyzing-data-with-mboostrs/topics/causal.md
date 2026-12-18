@@ -12,7 +12,8 @@ Run the steps in this order. Each step names the sub-topic that gives its
 details.
 
 1. Declare the question with `CausalSpec`: the treatment and outcome columns,
-   the baseline covariates, the estimand, the time zero and the follow-up.
+   the baseline covariates, the estimand, the time zero and the follow-up, and
+   the `cluster` column when treatment is assigned by group, such as by clinic.
    Read `causal-roles`.
 2. Check the spec against the data with `mb.causal.causal_trap_report(frame, spec)`. A
    blocking finding means the estimand cannot be identified on those rows.

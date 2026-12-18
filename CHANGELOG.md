@@ -91,6 +91,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `aipw` treated rows as independent when treatment was assigned by group,
+  so on 60 clinics of 80 patients with no true effect it reported a
+  standard error of 0.066 and an interval that excluded zero (#87).
+  `CausalSpec` takes `cluster=`, the column whose rows are assigned or
+  sampled together. With it, an integer `folds` draws grouped folds on that
+  column and the interval is cluster-robust, with the clusters as the
+  independent units; on the same data the standard error is 0.40 and the
+  interval covers zero. A given `FoldScheme` must keep each cluster within
+  one of its groups. Without a declared cluster, `aipw` warns and
+  `causal_trap_report` adds an advisory `treatment_assigned_by_cluster`
+  finding when a column outside the spec has a single treatment arm within
+  each of its values. `iv_effect` with a cluster, or with a grouped
+  `FoldScheme`, now sums the influence within clusters as `aipw` does, and
+  the inside-bounds standard error of `overlap_report` counts clusters when
+  the result has them. `effect_model` keeps clusters whole in its folds but
+  its effect intervals still treat rows as independent, and it warns so.
 - `insights()` gave three misleading statements on data with a curved
   effect, an interaction or a spread driver (#79). An effect that turns,
   such as a sine, is now labelled by its shape (`U-shaped`,

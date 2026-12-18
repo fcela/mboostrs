@@ -210,6 +210,8 @@ def causal_trap_report(frame, spec, *, min_per_arm=5, min_arm_share=0.01,  # noq
     # purpose (the training file holds them, the test file does not), and the
     # design does not adjust for them, so their absence blocks nothing.
     named = [spec.treatment, spec.outcome, *spec.covariates]
+    if spec.cluster is not None:
+        named.append(spec.cluster)
     absent = sorted({n for n in named if n not in columns})
     if absent:
         findings.append(TrapFinding(
@@ -324,6 +326,13 @@ def causal_trap_report(frame, spec, *, min_per_arm=5, min_arm_share=0.01,  # noq
                  "treatment arm; within those levels the contrast is not "
                  "observed, and the estimate rests on the levels that are")
 
+    if spec.cluster is None and treatment_values is not None:
+        found = _assignment_columns(
+            frame, spec, treatment_values == spec.treatment_contrast[1])
+        if found:
+            flag("treatment_assigned_by_cluster", "advisory",
+                 _assignment_message("causal_trap_report", spec, found))
+
     has_time = any(read_column(frame, n).kind == "datetime" for n in columns)
     if not has_time:
         flag("timing_unverifiable", "advisory",
@@ -375,10 +384,24 @@ class CausalSpec:
     #: Propensity bounds that define the overlap region, read by
     #: :func:`overlap_report` when the call does not pass ``bounds``.
     overlap_bounds: tuple[float, float] = DEFAULT_OVERLAP_BOUNDS
+    #: The column whose rows are assigned or sampled together, such as a clinic
+    #: whose patients all receive its programme, or ``None`` when rows are
+    #: independent. With a cluster, :func:`aipw`, :func:`effect_model` and
+    #: :func:`iv_effect` keep each cluster in one cross-fitting fold, and
+    #: :func:`aipw` and :func:`iv_effect` compute a cluster-robust interval with
+    #: the clusters as the independent units.
+    cluster: str | None = None
 
     def __post_init__(self):
         if not self.treatment or not self.outcome:
             raise ValueError("treatment and outcome must be non-empty column names")
+        if self.cluster is not None:
+            if not isinstance(self.cluster, str) or not self.cluster:
+                raise ValueError("cluster must be a column name or None")
+            if self.cluster in (self.treatment, self.outcome):
+                raise ValueError(
+                    f"cluster={self.cluster!r} is the treatment or the outcome column; it "
+                    "must name the column of the unit that is assigned or sampled together")
         if self.treatment == self.outcome:
             raise ValueError("treatment and outcome must be different columns")
         covariates = tuple(self.covariates)
@@ -434,11 +457,14 @@ class CausalSpec:
             timing += f" Time zero: {self.time_zero}."
         if self.follow_up:
             timing += f" Follow-up: {self.follow_up}."
+        cluster = (f" Rows are clustered by {self.cluster}." if self.cluster is not None
+                   else "")
         return (
             f"{self.estimand.upper()} of setting {self.treatment} from {control!r} "
             f"to {treated!r} on {self.outcome} ({self.outcome_type}), "
             f"for {self.target_population}; "
-            f"unit: {self.unit}. Adjust for baseline {list(self.covariates)}.{timing}"
+            f"unit: {self.unit}.{cluster} Adjust for baseline "
+            f"{list(self.covariates)}.{timing}"
         )
 
 
@@ -846,6 +872,9 @@ class AIPWResult:
             if self.interval is not None else
             "interval unavailable for this dependence design"
         )
+        if self.diagnostics.get("variance") == "cluster_robust_influence":
+            uncertainty += (f" (cluster-robust, {self.diagnostics['independent_units']} "
+                            "clusters as independent units)")
         boot = self.diagnostics.get("bootstrap")
         if boot is not None:
             uncertainty += (f" (percentile interval of {boot['n_used']} of {boot['n_draws']} "
@@ -1547,13 +1576,128 @@ def _response_name(spec: CausalSpec):
     return name
 
 
-def _crossfit_folds(a, folds, seed):
+#: An undeclared column is reported as a likely unit of assignment when the
+#: treatment is constant within each of its values, it has at least this many
+#: values, and each arm holds at least two of them.
+_ASSIGNMENT_MIN_CLUSTERS = 4
+
+
+def _assignment_columns(data, spec: CausalSpec, a):
+    """Columns the spec does not name within whose values the treatment never
+    varies: candidates for a unit of assignment that the spec does not declare.
+
+    A column qualifies when it has at least ``_ASSIGNMENT_MIN_CLUSTERS`` values,
+    at most half as many values as rows (so most rows share their value with
+    another row), at least two values in each arm, and one arm per value. Date
+    and time columns are left out, since treatment that changes with calendar
+    time is a different design. Returns ``[(name, n_clusters), ...]``."""
+    from mboostrs._frame import column_names, read_column
+
+    named = {spec.treatment, spec.outcome, *spec.covariates, *spec.post_treatment}
+    a = np.asarray(a, dtype=np.float64)
+    n = a.size
+    found = []
+    for name in column_names(data):
+        if name in named:
+            continue
+        try:
+            column = read_column(data, name)
+        except (TypeError, ValueError):
+            continue
+        values = np.asarray(column.values)
+        if column.kind == "datetime" or values.shape != (n,) or column.n_missing:
+            continue
+        labels, code = np.unique(values, return_inverse=True)
+        n_clusters = int(labels.size)
+        if n_clusters < _ASSIGNMENT_MIN_CLUSTERS or 2 * n_clusters > n:
+            continue
+        treated = np.bincount(code, weights=a, minlength=n_clusters)
+        size = np.bincount(code, minlength=n_clusters)
+        all_treated = treated == size
+        if not np.all(all_treated | (treated == 0)):
+            continue
+        n_treated_clusters = int(all_treated.sum())
+        if min(n_treated_clusters, n_clusters - n_treated_clusters) < 2:
+            continue
+        found.append((name, n_clusters))
+    return found
+
+
+def _assignment_message(owner, spec, found):
+    """The warning text for columns found by :func:`_assignment_columns`."""
+    listed = ", ".join(f"{name!r} ({count} values)" for name, count in found)
+    first = found[0][0]
+    return (
+        f"{owner}: {spec.treatment!r} is the same for every row that shares a value "
+        f"of {listed}, so treatment looks assigned by that column rather than row by "
+        "row. Rows in one cluster are not independent, and an interval that counts "
+        "each row as a unit is too narrow. If the column is the unit of assignment, "
+        f"declare it with CausalSpec(..., cluster={first!r}), which keeps each cluster "
+        "in one fold and gives a cluster-robust interval.")
+
+
+def _cluster_labels(data, spec: CausalSpec, owner):
+    """The declared cluster label of each row, or None when the spec has no
+    cluster."""
+    if spec.cluster is None:
+        return None
+    from mboostrs._frame import column_names, read_column
+
+    if spec.cluster not in set(column_names(data)):
+        raise ValueError(
+            f"{owner}: data has no column for cluster={spec.cluster!r}. The CausalSpec "
+            "argument cluster must name a column of data.")
+    column = read_column(data, spec.cluster)
+    if column.n_missing:
+        raise ValueError(
+            f"{owner}: cluster column {spec.cluster!r} is missing for {column.n_missing} "
+            "rows; every row needs a cluster label")
+    return column.values
+
+
+def _crossfit_folds(a, folds, seed, clusters=None):
+    """The cross-fitting scheme and its held-out matrix.
+
+    An integer ``folds`` draws treatment-stratified folds, or grouped folds when
+    ``clusters`` labels the rows. A given scheme must keep every cluster within
+    one of its groups, since a cluster split across folds would let rows of
+    the cluster predict each other and its variance would count them as
+    independent."""
     n = len(a)
-    scheme = stratified_folds(a, B=folds, seed=seed) if isinstance(folds, int) else folds
+    if isinstance(folds, (int, np.integer)) and clusters is not None:
+        from mboostrs.folds import grouped_folds
+
+        n_clusters = int(np.unique(clusters).size)
+        if n_clusters < folds:
+            raise ValueError(
+                f"folds={folds} exceeds the {n_clusters} clusters; each fold needs at "
+                "least one whole cluster. Pass a smaller folds")
+        scheme = grouped_folds(clusters, B=int(folds), seed=seed)
+    elif isinstance(folds, (int, np.integer)):
+        scheme = stratified_folds(a, B=folds, seed=seed)
+    else:
+        scheme = folds
     if not isinstance(scheme, FoldScheme):
         raise TypeError("folds must be an integer or FoldScheme")
     if scheme.weights.shape[0] != n:
         raise ValueError(f"folds has {scheme.weights.shape[0]} rows, expected {n}")
+    if clusters is not None and not isinstance(folds, (int, np.integer)):
+        if scheme.groups is None:
+            raise ValueError(
+                "the CausalSpec declares a cluster, but folds is a FoldScheme without "
+                "groups, which splits clusters across folds and treats rows as "
+                "independent. Pass an integer folds, or a grouped_folds scheme on the "
+                "cluster column")
+        _, scheme_group = np.unique(np.asarray(scheme.groups), return_inverse=True)
+        _, cluster_code = np.unique(clusters, return_inverse=True)
+        groups_per_cluster = np.zeros(int(cluster_code.max()) + 1, dtype=np.int64)
+        pairs = np.unique(np.stack([cluster_code, scheme_group]), axis=1)
+        np.add.at(groups_per_cluster, pairs[0], 1)
+        if np.any(groups_per_cluster > 1):
+            raise ValueError(
+                "folds groups the rows so that a declared cluster spans more than one "
+                "of its groups. Pass a grouped_folds scheme on the cluster column, or on "
+                "a coarser grouping that contains each cluster")
     held = scheme.judge if scheme.judge is not None else scheme.held_out
     held = np.asarray(held, dtype=bool)
     if held.shape != scheme.weights.shape or np.any(held.sum(axis=1) != 1):
@@ -1947,6 +2091,16 @@ def aipw(data, spec: CausalSpec, *, folds=5, repeats=1, seed=42, smooth=False, d
     influence-function uncertainty. A grouped fold scheme uses the retained
     group labels for cluster-robust uncertainty. Ordered dependence needs an
     explicit time-series variance model and therefore has no interval.
+
+    When rows are assigned or sampled together, for example every patient of a
+    clinic gets the clinic's programme, declare the clinic column as
+    ``CausalSpec(cluster=...)``. An integer ``folds`` then draws grouped folds
+    on that column, the variance sums the influence within each cluster, and
+    ``diagnostics["independent_units"]`` is the number of clusters. A given
+    FoldScheme must keep each cluster within one of its groups. Without a
+    declared cluster, a column outside the spec within whose values the
+    treatment never varies raises a warning that names it, since an interval
+    that counts each row as a unit is then too narrow.
 
     ``interval`` chooses how the standard error and interval are computed.
     ``"influence"`` (the default) uses the influence function of the final
@@ -2353,11 +2507,17 @@ def aipw(data, spec: CausalSpec, *, folds=5, repeats=1, seed=42, smooth=False, d
             "repeats>1 requires an integer folds count so each partition can be drawn; "
             "pass repeats=1 with an explicit FoldScheme"
         )
+    clusters = _cluster_labels(data, spec, "aipw")
     schemes = [
-        _crossfit_folds(a, folds, seed + 104729 * repeat)
+        _crossfit_folds(a, folds, seed + 104729 * repeat, clusters)
         for repeat in range(repeats)
     ]
     scheme = schemes[0][0]
+    if clusters is None and scheme.groups is None and not scheme.ordered:
+        found = _assignment_columns(data, spec, a)
+        if found:
+            warnings.warn(_assignment_message("aipw", spec, found), UserWarning,
+                          stacklevel=2)
     if interval == "bootstrap" and (repeats > 1 or scheme.ordered):
         raise ValueError(
             "interval='bootstrap' needs repeats=1 and an unordered fold scheme: a draw "
@@ -2948,6 +3108,9 @@ def _aipw_bootstrap(spec, values, raw_treatment, y, sample_weight, weighted, sch
     n_folds = scheme.n_folds
     tally = BootstrapTally(draws)
     inner = aipw.__wrapped__
+    # The draws carry no cluster column: their grouped folds already keep the
+    # copies of one unit together, and the units are the spec's clusters.
+    draw_spec = replace(spec, cluster=None)
 
     def one(b):
         rows = np.repeat(np.arange(n), counts[:, b].astype(int))
@@ -2958,7 +3121,7 @@ def _aipw_bootstrap(spec, values, raw_treatment, y, sample_weight, weighted, sch
         try:
             folds_b = grouped_folds(units[rows], B=n_folds,
                                     seed=int(seed) + _REPEAT_SEED_STEP * (b + 1))
-            fit = inner(data, spec, folds=folds_b, repeats=1,
+            fit = inner(data, draw_spec, folds=folds_b, repeats=1,
                         seed=int(seed) + _REPEAT_SEED_STEP * (b + 1),
                         weights=sample_weight[rows] if weighted else None,
                         interval="influence", **kwargs)
@@ -3058,12 +3221,25 @@ def _covariate_region(column, outside):
     }
 
 
-def _weighted_mean_se(values, weight):
+def _weighted_mean_se(values, weight, groups=None):
     """The weighted mean and its standard error, with the weights read as
     frequencies: the variance of the mean is ``sum w (x - m)^2 / (W (W - 1))``
-    for total weight ``W``, which is the usual ``s^2 / n`` for unit weights."""
+    for total weight ``W``, which is the usual ``s^2 / n`` for unit weights.
+    With ``groups`` the variance is the cluster sandwich of
+    :func:`_influence_uncertainty`, and fewer than two groups give no standard
+    error."""
     total = float(weight.sum())
     mean = float(np.sum(weight * values) / total)
+    if groups is not None:
+        from mboostrs import _rust
+
+        labels, inverse = np.unique(np.asarray(groups), return_inverse=True)
+        if labels.size < 2:
+            return mean, None
+        variance = _rust.influence_variance(
+            np.asarray(values, dtype=np.float64), np.asarray(weight, dtype=np.float64),
+            inverse.astype(np.uint64))
+        return mean, float(np.sqrt(max(variance, 0.0)))
     if total <= 1:
         return mean, None
     variance = float(np.sum(weight * (values - mean) ** 2) / (total * (total - 1)))
@@ -3072,7 +3248,8 @@ def _weighted_mean_se(values, weight):
 
 def _restricted_aipw(result, inside):
     """The estimand among the rows inside the bounds, with a standard error
-    that treats the inside rows as an independent sample. For the ATE it is
+    that treats the inside rows as an independent sample, or their clusters as
+    the independent units when the result has clusters. For the ATE it is
     the weighted mean of the augmented score over those rows, which estimates
     ``E[tau(X) | X in region]``. For the ATT it is the ratio of the numerator
     sums over the treated rows in the region, which estimates
@@ -3085,8 +3262,9 @@ def _restricted_aipw(result, inside):
     weight = (np.ones(n) if result.weights is None
               else np.asarray(result.weights, dtype=np.float64))
     w_in = weight[inside]
+    groups_in = None if result._groups is None else np.asarray(result._groups)[inside]
     if result.spec.estimand == "ate":
-        return _weighted_mean_se(result.scores[inside], w_in)
+        return _weighted_mean_se(result.scores[inside], w_in, groups_in)
     treated_share = float(np.sum(weight * result.treatment) / weight.sum())
     numerator = result.scores[inside] * treated_share
     treated = result.treatment[inside]
@@ -3096,7 +3274,7 @@ def _restricted_aipw(result, inside):
     estimate = float(np.sum(w_in * numerator) / denominator)
     mean_treated = denominator / float(w_in.sum())
     influence = (numerator - estimate * treated) / mean_treated
-    _, se = _weighted_mean_se(influence, w_in)
+    _, se = _weighted_mean_se(influence, w_in, groups_in)
     return estimate, se
 
 
@@ -3112,7 +3290,8 @@ class OverlapReport:
     the full-population estimate of a result (``None`` for a bare propensity
     array), and ``estimate_inside`` the same estimand restricted to rows whose
     propensity is inside ``bounds``. The restricted standard error treats the
-    inside rows as an independent sample and does not account for the
+    inside rows as an independent sample, or their clusters as the independent
+    units when the result has clusters, and does not account for the
     cross-fitting or for choosing the bounds after seeing the propensities.
     """
 
@@ -4147,6 +4326,7 @@ def _interval_refits(method, count, spec, *, data, values, treatment, outcome, m
             rng = np.random.default_rng([seed, 2024])
             n = len(treatment)
             weight_array = None if weights is None else np.asarray(weights, dtype=np.float64)
+            clusters = _cluster_labels(data, spec, "effect_model")
             for b in range(count):
                 rows = rng.integers(0, n, n)
                 resample = {
@@ -4154,6 +4334,8 @@ def _interval_refits(method, count, spec, *, data, values, treatment, outcome, m
                     spec.outcome: outcome[rows],
                     **{name: values[name][rows] for name in spec.covariates},
                 }
+                if clusters is not None:
+                    resample[spec.cluster] = clusters[rows]
                 fits.append(effect_model(
                     resample, spec, modifiers=modifiers,
                     weights=None if weight_array is None else weight_array[rows],
@@ -4457,9 +4639,17 @@ def effect_model(data, spec: CausalSpec, *, nuisance=None, modifiers=None, terms
         isinstance(nuisance, AIPWResult) and nuisance.weights is not None)
     sample_weight = _sample_weights(weights, n)
     notes = _NuisanceNotes("effect_model", flat_tolerance)
+    clusters = _cluster_labels(data, spec, "effect_model")
+    if clusters is not None:
+        warnings.warn(
+            f"effect_model: the spec declares cluster={spec.cluster!r}, so cross-fitting "
+            "keeps each cluster in one fold. The effect intervals still treat rows as "
+            "independent, so they are too narrow when outcomes within a cluster are "
+            "correlated. aipw gives a cluster-robust interval for the average effect.",
+            UserWarning, stacklevel=2)
 
     if nuisance is None:
-        fold_scheme, held = _crossfit_folds(a, folds, seed)
+        fold_scheme, held = _crossfit_folds(a, folds, seed, clusters)
         m_hat, e_hat, pi_hat, stops, propensity_record = _crossfit_means(
             values, spec, a, y, observed, sample_weight, fold_scheme, held, seed, df,
             notes, extrapolation=extrapolation,
@@ -4549,7 +4739,7 @@ def effect_model(data, spec: CausalSpec, *, nuisance=None, modifiers=None, terms
         response = "_" + response
     fit_data = {name: values[name] for name in modifiers}
     fit_data[response] = pseudo
-    tau_scheme, tau_held = _crossfit_folds(a, folds, seed + 1)
+    tau_scheme, tau_held = _crossfit_folds(a, folds, seed + 1, clusters)
     candidates: tuple[str, ...] = ("smooth", "stumps", "joint") if terms == "auto" else (terms,)
     if terms == "auto" and len(modifiers) < 2:
         candidates = ("smooth", "stumps")
@@ -6282,6 +6472,21 @@ def _iv_nuisance_fit(alias, train_data, rhs, family, values_test, *, smooth, mst
     return model.predict(newdata=values_test, type="response"), info
 
 
+def _iv_uncertainty(influence, variance, scheme, level):
+    """The standard error and critical value of the IV ratio: the row sandwich
+    with a normal critical value, or, for a grouped scheme, the influence summed
+    within each cluster with a Student-t critical value on ``clusters - 1``
+    degrees of freedom, since rows of one cluster share their errors."""
+    if scheme.groups is None:
+        return float(np.sqrt(max(variance, 0.0))), NormalDist().inv_cdf(.5 + level / 2)
+    influence = np.asarray(influence, dtype=np.float64)
+    se, critical, _ = _influence_uncertainty(
+        influence, scheme, level, np.ones(influence.size))
+    if se is None:
+        raise ValueError("iv_effect needs at least two clusters for an interval")
+    return se, critical
+
+
 def iv_effect(data, spec: CausalSpec, instrument, *, folds=5, seed=0, smooth=False, df=4,
               mstop=200, max_mstop=None, tune=True, inner_folds=5, level=.95,
               weak_threshold=IV_WEAK_F, outcome_missing=FROM_SPEC, propensity_clip=FROM_SPEC):
@@ -6317,7 +6522,10 @@ def iv_effect(data, spec: CausalSpec, instrument, *, folds=5, seed=0, smooth=Fal
     weight (one when every outcome is observed) and a normal interval at
     ``level``. It treats the nuisance predictions as fixed and the rows as
     independent draws, and it does not include uncertainty from the choice of
-    fold split.
+    fold split. When the spec declares ``cluster``, or ``folds`` is a grouped
+    scheme, the influence is summed within each cluster and the interval is a
+    Student-t interval on ``clusters - 1`` degrees of freedom, as in
+    :func:`aipw`.
 
     The first stage is the squared correlation of ``Z~`` and ``D~``, the partial
     R2 of the treatment on the instrument after the covariates, and the partial
@@ -6341,8 +6549,9 @@ def iv_effect(data, spec: CausalSpec, instrument, *, folds=5, seed=0, smooth=Fal
         The instrument column. It may be continuous or binary (0/1). A
         categorical instrument is refused.
     folds : int or FoldScheme
-        Cross-fitting folds, stratified on the treatment. A FoldScheme must hold
-        every row out exactly once.
+        Cross-fitting folds, stratified on the treatment, or grouped on the
+        spec's ``cluster`` when it declares one. A FoldScheme must hold every
+        row out exactly once.
     seed : int
         Seed of the fold split and of the inner step-count searches.
     smooth, df, mstop, max_mstop, tune, inner_folds
@@ -6433,7 +6642,7 @@ def iv_effect(data, spec: CausalSpec, instrument, *, folds=5, seed=0, smooth=Fal
     # Missing outcomes carry no value into the residual products; their rows
     # get weight zero, so the filled value does not reach the estimate.
     y_filled = np.where(observed == 1, y, 0.0)
-    scheme, held = _crossfit_folds(d, folds, seed)
+    scheme, held = _crossfit_folds(d, folds, seed, _cluster_labels(data, spec, "iv_effect"))
 
     outcome_family = Binomial() if spec.outcome_type == "binary" else Gaussian()
     instrument_family = Binomial() if binary_instrument else Gaussian()
@@ -6514,8 +6723,7 @@ def iv_effect(data, spec: CausalSpec, instrument, *, folds=5, seed=0, smooth=Fal
     estimate, variance, influence, r2, f_stat, _used = _rust.iv_ratio_weighted(
         np.ascontiguousarray(residual_outcome), np.ascontiguousarray(residual_treatment),
         np.ascontiguousarray(residual_instrument), np.ascontiguousarray(inverse_weight))
-    standard_error = float(np.sqrt(max(variance, 0.0)))
-    critical = NormalDist().inv_cdf(.5 + level / 2)
+    standard_error, critical = _iv_uncertainty(influence, variance, scheme, level)
     interval = (float(estimate - critical * standard_error),
                 float(estimate + critical * standard_error))
     weak = bool(f_stat < weak_threshold)

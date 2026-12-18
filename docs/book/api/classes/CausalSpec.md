@@ -22,13 +22,14 @@ CausalSpec(
     assumptions: tuple[str, ...] = ('consistency: each observed outcome equals the potential outcome under the observed treatment', 'conditional exchangeability: potential outcomes are independent of treatment given the baseline covariates', 'positivity: both treatment levels have positive probability across the target covariate support', "no interference: one unit's treatment does not change another unit's outcome"),
     propensity_clip: tuple[float, float] | None = (0.01, 0.99),
     outcome_missing: str = 'error',
-    overlap_bounds: tuple[float, float] = (0.02, 0.98)
+    overlap_bounds: tuple[float, float] = (0.02, 0.98),
+    cluster: str | None = None
 ) -> None
 ```
 
 A binary-treatment causal question and its adjustment design.
 
-Source: [`python/mboostrs/causal.py` lines 352-442](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L352-L442)
+Source: [`python/mboostrs/causal.py` lines 361-468](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L361-L468)
 
 ## Members
 
@@ -48,7 +49,7 @@ CausalSpec.to_dict(*, include_arrays=False)
 
 A JSON-safe record; every field is a small scalar or tuple.
 
-Source: [`python/mboostrs/causal.py` lines 421-427](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L421-L427)
+Source: [`python/mboostrs/causal.py` lines 444-450](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L444-L450)
 
 (causalspec-describe)=
 ## `CausalSpec.describe`
@@ -61,4 +62,4 @@ CausalSpec.describe() -> str
 
 The intervention and identification claim in plain text.
 
-Source: [`python/mboostrs/causal.py` lines 429-442](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L429-L442)
+Source: [`python/mboostrs/causal.py` lines 452-468](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L452-L468)

@@ -24,6 +24,10 @@ what the number means.
   `overlap_report` and `causal_trap_report` read them when the call does not
   pass its own argument. A value passed to a call always wins, and
   `propensity_clip=None` means no clipping.
+- `cluster` names the column whose rows are assigned or sampled together, such
+  as a clinic whose patients all get its programme. `aipw` then uses grouped
+  folds on it and a cluster-robust interval with the clusters as the
+  independent units. Without it, every row counts as independent.
 
 The effect scale is part of the result. A continuous outcome in dollars gives
 a difference in dollars. A binary outcome gives a difference in probabilities,

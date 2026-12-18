@@ -44,4 +44,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/causal.py` lines 3173-3251](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L3173-L3251)
+Source: [`python/mboostrs/causal.py` lines 3352-3430](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/causal.py#L3352-L3430)
