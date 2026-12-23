@@ -10,9 +10,11 @@ Pipeline
 1. **Screen**: :func:`mboostrs.terms.column_screen` ranks columns by the variance
    their binned means explain; :func:`mboostrs.terms.screen_interactions` ranks
    pairs by held-out residual MSE removed. Both are detections, not fits.
-2. **Fit**: an additive specification over the screened mains -- ``bbs`` for
-   a column with more than two distinct values, ``bols`` for a two-level one
-   -- with ``mstop`` chosen by :func:`mboostrs.explore.tune_mstop`. The
+2. **Fit**: an additive specification over the screened mains, with each
+   column routed through :func:`mboostrs.terms.classify_columns` (``bols``
+   for a two-level column, ``bols`` or ``brandom`` for a categorical one,
+   ``bbs`` for a measurement), with ``mstop`` chosen by
+   :func:`mboostrs.explore.tune_mstop`. The
    ``family`` argument is threaded through the fit; ``None`` infers one from
    the response (``{0, 1}`` -> ``Binomial``, non-negative integer counts ->
    ``Poisson``, otherwise the Gaussian default).
@@ -263,17 +265,49 @@ def _is_gaussian(family) -> bool:
     return isinstance(family, (Gaussian, GaussReg))
 
 
+def _main_terms(data, response, columns):
+    """The additive terms for the screened columns.
+
+    Each column gets the learner :func:`mboostrs.terms.classify_columns`
+    names for it, the same dispatch ``suggest_terms`` and ``discover`` use:
+    a two-valued column gets ``bols``, an unordered categorical column gets
+    ``bols`` up to ``CATEGORICAL_BOLS_MAX_LEVELS`` levels and ``brandom``
+    beyond that, and a measurement gets ``bbs``. A string categorical
+    column never reaches ``bbs``, so the discovery entry point does not
+    raise a formula-authoring error for a call that contains no formula
+    (#168).
+    """
+    from mboostrs.discover import CATEGORICAL_BOLS_MAX_LEVELS
+    from mboostrs.terms import DEFAULT_DF, classify_columns
+
+    kinds = {kind.name: kind
+             for kind in classify_columns(data, response=response)}
+    terms = []
+    for column in columns:
+        kind = kinds.get(column)
+        if kind is None:
+            learner = "bols" if read_column(data, column).n_levels <= 2 else "bbs"
+            terms.append(f"{learner}({column})")
+        elif kind.kind == "categorical":
+            if not kind.ordered and kind.levels <= CATEGORICAL_BOLS_MAX_LEVELS:
+                terms.append(f"bols({quote_name(column)})")
+            else:
+                terms.append(f"brandom({quote_name(column)}, df={DEFAULT_DF})")
+        elif kind.kind == "binary":
+            terms.append(f"bols({quote_name(column)})")
+        else:
+            terms.append(f"bbs({quote_name(column)})")
+    return terms
+
+
 def _fit_additive(data, response, columns, family=None, seed=0):
-    """Fit the screened mains -- ``bols`` on a column with at most two
-    distinct values, ``bbs`` on the rest -- and return (model, mstop,
-    formula)."""
+    """Fit the screened mains with the per-column learners from
+    :func:`_main_terms` and return (model, mstop, formula)."""
     from mboostrs._control import boost_control
     from mboostrs.explore import tune_mstop
     from mboostrs.gamboost import gamboost
 
-    terms = " + ".join(
-        f"{'bols' if read_column(data, c).n_levels <= 2 else 'bbs'}({c})"
-        for c in columns)
+    terms = " + ".join(_main_terms(data, response, columns))
     formula = f"{quote_response(response)} ~ {terms}"
     tuned = tune_mstop(formula, data, family=family, seed=seed)
     mstop = int(tuned.mstop)
@@ -311,8 +345,7 @@ def _coordinate_surface_finding(data, response, columns, family, mstop, seed):
         return None
     x, y = pair
     others = [c for c in columns if c not in pair]
-    rest = [f"{'bols' if read_column(data, c).n_levels <= 2 else 'bbs'}({c})"
-            for c in others]
+    rest = _main_terms(data, response, others)
 
     def with_pair(term):
         return f"{quote_response(response)} ~ " + " + ".join(rest + [term])
