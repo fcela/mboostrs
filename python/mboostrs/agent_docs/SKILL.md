@@ -99,10 +99,10 @@ Respect a supplied formula; flag conflicts with the column review first.
 - For groups absent from training pass `unseen_levels="zero_effect"` to
   `mb.gam(...).predict`.
 - Terms are formula syntax, not Python constructors:
-  `"y ~ bols(x) + bbs(z, df=4) + brandom(site, df=4)"`; a two-column
+  `"y ~ bols(x) + bbs(z, df=4) + brandom(site, df=4)"`; a
   surface is `bbs(x, z)` (= `bspatial(x, z)`); `bmrf(region, K=K)` is
   areal (0-based codes), `bmono(x)` monotone. Exclude IDs/post-outcome
-  columns; set a missing-data policy; keep category dtypes consistent.
+  columns; set a missing-data policy; keep dtypes consistent.
 - Boosting: inspect `tune_mstop`'s `.mstop`/`.at_boundary`, use `.model`
   (reuses its fitted path); a boundary optimum needs more search or a
   reported budget limit. REML: inspect `.convergence`/warnings; no stop
