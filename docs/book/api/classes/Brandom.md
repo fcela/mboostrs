@@ -29,4 +29,4 @@ Args:
         is absorbed into the intercept.
     by: optional varying-coefficient variable name.
 
-Source: [`python/mboostrs/learners.py` lines 772-809](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L772-L809)
+Source: [`python/mboostrs/learners.py` lines 774-811](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L774-L811)

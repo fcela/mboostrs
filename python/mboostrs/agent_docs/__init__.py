@@ -102,8 +102,9 @@ TOPICS = {
                         "penalized GAM by REML without boosting: mb.gam and mb.gamlss "
                         "fitted from a formula, with contrasts and intervals"),
     "categoricals": ("categoricals.md",
-                     "bols vs brandom for labels, unseen levels, passing labels "
-                     "to predict and refits"),
+                     "bols vs brandom for labels, unseen levels, areal "
+                     "bmrf(region, K=K) with 0-based codes, monotone bmono, "
+                     "passing labels to predict and refits"),
     "costs": ("costs.md",
               "what each call costs in fits and seconds, and how to budget a run"),
     "unattended-pipelines": ("unattended-pipelines.md",

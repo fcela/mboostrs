@@ -622,9 +622,13 @@ class Bmrf:
     design (one column per level) is Ridge-penalized by K.
 
     Args:
-        name: predictor name in the data frame (must be a factor/column
-              whose integer codes 0, 1, ..., n_levels - 1 give the row of
-              `K` for each region).
+        name: predictor name in the data frame, whose integer codes give
+              the region levels, 0-based: code ``i`` is row ``i`` of
+              ``K``, so codes run ``0..K.shape[0] - 1``. A region absent
+              from the training rows still gets an effect, smoothed from
+              its neighbours through ``K``. Codes that never include 0
+              are taken at face value, so 1-based codes silently shift
+              every effect one row down ``K``; subtract 1 first.
         K: neighbourhood penalty matrix (n_levels x n_levels), in graph
            Laplacian form: ``K[i, i]`` is the number of neighbours of region
            ``i``, ``K[i, j] = -1`` when ``i`` and ``j`` are adjacent, and 0
@@ -641,8 +645,6 @@ class Bmrf:
                 (default False). When True, the constant effect is
                 absorbed into the intercept.
         by: optional varying-coefficient variable name.
-        bins: optional quantile-bin count per coordinate axis. Only occupied
-            two-dimensional cells are stored.
     """
 
     def __init__(self, name, *, K, df=4, lambda_value=None, center=False, by=None):

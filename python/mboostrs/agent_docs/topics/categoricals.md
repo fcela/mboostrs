@@ -51,3 +51,45 @@ print(fit.predict(newdata=pl.DataFrame({"x": [0.5], "roof": ["E"]}),
 To report a categorical effect, order the levels by their effect and say
 which levels cannot be told apart (overlapping refit intervals), instead
 of reporting a slope.
+
+## Areal regions and monotone curves
+
+Two more learners cover shapes `bols`/`brandom` cannot:
+
+- `bmrf(region, K=K)` — one effect per region, penalised toward its
+  neighbours. `region` holds integer codes, **0-based**: code `i` is row
+  `i` of `K`, codes run `0..K.shape[0] - 1`. Build `K` as the graph
+  Laplacian of the adjacency: `K[i, i]` is region `i`'s neighbour count,
+  `K[i, j] = -1` for adjacent regions, 0 otherwise, rows summing to
+  zero. An adjacency matrix (zero diagonal, `+1` for neighbours) is
+  rejected. Pass `K` through `env={"K": K}` in a formula. A region with
+  no training rows still gets an effect, smoothed from its neighbours.
+  1-based codes are taken at face value and silently shift every effect
+  one row down `K` — subtract 1 first.
+- `bmono(x, constraint="increasing")` — a P-spline that cannot reverse:
+  constraints are `"increasing"`, `"decreasing"`, `"convex"`,
+  `"concave"`, `"positive"`, `"negative"`, or a slope and curvature
+  together, such as `"increasing_concave"`. Use it when the direction is
+  known from mechanism (dose, exposure, time in state), not as a
+  regulariser for a curve whose shape is the question.
+
+```python
+import numpy as np, polars as pl
+import mboostrs as mb
+
+rng = np.random.default_rng(0)
+D = 6  # regions on a line, each adjacent to its neighbours
+K = np.zeros((D, D))
+for i in range(D - 1):
+    K[i, i] += 1; K[i + 1, i + 1] += 1; K[i, i + 1] -= 1; K[i + 1, i] -= 1
+district = rng.integers(0, D, 600)  # 0-based codes, row i of K
+dose = rng.uniform(0, 3, 600)
+y = np.array([0, .5, 1, 1.5, 2, 2.5])[district] + np.log1p(dose) \
+    + 0.3 * rng.normal(size=600)
+df = pl.DataFrame({"district": district, "dose": dose, "y": y})
+fit = mb.gamboost("y ~ bmrf(district, K=K, df=4) + bmono(dose, df=4)",
+                  data=df, family=mb.Gaussian(),
+                  control=mb.boost_control(300, 0.1), env={"K": K})
+grid = pl.DataFrame({"district": list(range(D)), "dose": [0.0] * D})
+print(np.round(np.asarray(fit.predict(newdata=grid)).ravel(), 2))
+```

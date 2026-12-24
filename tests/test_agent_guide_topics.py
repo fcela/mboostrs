@@ -232,3 +232,17 @@ def test_cv_risk_caveat_is_stated_where_agents_read():
     assert "cv_risk_note" in autofit
     assert "selection diagnostic" in autofit
     assert "honest CV" in autofit
+
+
+def test_areal_and_monotone_routes_are_named_where_agents_read():
+    # Test #76: bmrf/bmono were reachable only by namespace probing, and
+    # the Bmrf docstring stated the opposite coding convention from the
+    # implementation, silently shifting every district effect.
+    skill = mboostrs.agent.agent_guide()
+    assert "bmrf" in skill and "bmono" in skill
+    categoricals = mboostrs.agent.agent_guide("categoricals")
+    for term in ("bmrf(region, K=K)", "0-based", "graph", "Laplacian",
+                 "bmono", "increasing"):
+        assert term in categoricals, f"categoricals topic lacks {term!r}"
+    assert "0-based" in mboostrs.Bmrf.__doc__
+    assert "region levels, 1-based" not in mboostrs.Bmrf.__doc__

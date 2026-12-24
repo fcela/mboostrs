@@ -41,7 +41,7 @@ PYTHON_BUILTINS = frozenset({"hasattr", "help", "repr", "round", "sum"})
 #: Math and transform spellings used inside formulas or expressions.
 MATH_SPELLINGS = frozenset({"exp", "log", "log10", "log1p", "sin", "sqrt", "floor"})
 #: Formula term constructors: read from the formula string, never imported.
-FORMULA_TERMS = frozenset({"bbs", "bmono", "bols", "btree", "brandom", "bspatial"})
+FORMULA_TERMS = frozenset({"bbs", "bols", "btree", "brandom", "bspatial", "bmrf", "bmono"})
 #: Methods or attributes of a fit / result object, written without a receiver.
 RESULT_METHODS = frozenset({
     "btree_partition_table", "btree_splits", "coef", "confint", "contrast", "describe",

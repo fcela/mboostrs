@@ -50,4 +50,4 @@ Args:
         type="iterative" only.
     by: optional varying-coefficient variable name.
 
-Source: [`python/mboostrs/learners.py` lines 1178-1238](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1178-L1238)
+Source: [`python/mboostrs/learners.py` lines 1180-1240](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L1180-L1240)

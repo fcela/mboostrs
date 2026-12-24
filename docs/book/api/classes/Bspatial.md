@@ -67,7 +67,7 @@ Args:
         that coordinate and penalizes the integrated squared second
         derivative of each axis (an O-spline margin, as in `Bbs`).
 
-Source: [`python/mboostrs/learners.py` lines 661-769](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L661-L769)
+Source: [`python/mboostrs/learners.py` lines 663-771](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L663-L771)
 
 ## Members
 
@@ -86,4 +86,4 @@ Bspatial.name
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/learners.py` lines 767-769](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L767-L769)
+Source: [`python/mboostrs/learners.py` lines 769-771](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L769-L771)
