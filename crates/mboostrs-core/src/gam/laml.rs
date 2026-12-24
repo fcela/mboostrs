@@ -154,6 +154,22 @@ pub(crate) struct LamlEval {
     pub beta: Array1<f64>,
     pub ainv: Array2<f64>,
     pub xtwx: Array2<f64>,
+    /// `dbeta/drho`, one column per entry of `rho`, when known. It gives the
+    /// inner optimization at a nearby `rho` a first-order start.
+    pub dbeta: Option<Array2<f64>>,
+}
+
+impl LamlEval {
+    /// Starting coefficients for the inner optimization after `rho` moves by
+    /// `move_by`: `beta + (dbeta/drho) move_by`. A move of more than 2 in any
+    /// entry is outside the reach of the linear prediction and starts from
+    /// `beta`.
+    fn start_after(&self, move_by: &Array1<f64>) -> Array1<f64> {
+        match &self.dbeta {
+            Some(d) if move_by.iter().all(|v| v.abs() <= 2.0) => &self.beta + &d.dot(move_by),
+            _ => self.beta.clone(),
+        }
+    }
 }
 
 pub(crate) struct Data<'a> {
@@ -184,6 +200,19 @@ fn cholesky_inverse(a: &Array2<f64>) -> Option<(Array2<f64>, f64)> {
         Array2::from_shape_fn((p, p), |(i, j)| inv.read(i, j)),
         logdet,
     ))
+}
+
+/// `a^-1 b` from a Cholesky factor of `a`; `None` when `a` is not positive
+/// definite.
+fn cholesky_solve(a: &Array2<f64>, b: &Array1<f64>) -> Option<Array1<f64>> {
+    use faer::linalg::solvers::Cholesky;
+    use faer::prelude::SpSolver;
+    let p = a.nrows();
+    let fa = faer::Mat::from_fn(p, p, |i, j| a[[i, j]]);
+    let chol = Cholesky::try_new(fa.as_ref(), faer::Side::Lower).ok()?;
+    let x = chol.solve(&faer::Mat::from_fn(p, 1, |i, _| b[i]));
+    let x = Array1::from_shape_fn(p, |i| x.read(i, 0));
+    x.iter().all(|v| v.is_finite()).then_some(x)
 }
 
 impl Data<'_> {
@@ -218,8 +247,7 @@ impl Data<'_> {
                 dst.scaled_add(rho[k].exp(), &pen.matrix.dot(&b));
             }
             let score = self.model.x.t().dot(&t.d1) - &sbeta;
-            let (ainv, _) = cholesky_inverse(&a)?;
-            let step = ainv.dot(&score);
+            let step = cholesky_solve(&a, &score)?;
             let mut alpha = 1.0;
             let mut moved = false;
             for _ in 0..40 {
@@ -279,15 +307,17 @@ impl Data<'_> {
         let (up, down) = (terms(at[m] + step), terms(at[m] - step));
         let d3 = data.likelihood.terms(self.y, &eta, self.prior).d3;
         let score = (&up.d1 - &down.d1) / (2.0 * step);
-        let deta = self
-            .model
-            .x
-            .dot(&eval.ainv.dot(&self.model.x.t().dot(&score)));
+        let dbeta = eval.ainv.dot(&self.model.x.t().dot(&score));
+        let deta = self.model.x.dot(&dbeta);
         let weights: f64 = (0..h.len())
             .map(|i| h[i] * ((up.w[i] - down.w[i]) / (2.0 * step) + d3[i] * deta[i]))
             .sum();
         let slope = -(up.loglik - down.loglik) / step + weights;
         eval.grad = Array1::from_iter(eval.grad.iter().copied().chain([slope]));
+        if let Some(d) = &mut eval.dbeta {
+            let column = dbeta.view().insert_axis(ndarray::Axis(1));
+            *d = ndarray::concatenate(ndarray::Axis(1), &[d.view(), column]).ok()?;
+        }
         slope.is_finite().then_some(eval)
     }
 
@@ -319,6 +349,7 @@ impl Data<'_> {
         let h = (&b * &self.model.x).sum_axis(ndarray::Axis(1));
         let m = self.model.penalties.len();
         let mut grad = Array1::<f64>::zeros(m);
+        let mut dbetas = Array2::<f64>::zeros((beta.len(), m));
         for (k, pen) in self.model.penalties.iter().enumerate() {
             let block = &self.model.blocks[pen.block];
             let r = block.start..block.end;
@@ -334,6 +365,7 @@ impl Data<'_> {
             let deta = self.model.x.dot(&dbeta);
             let weight_change: f64 = (0..h.len()).map(|i| t.d3[i] * deta[i] * h[i]).sum();
             grad[k] = explicit + trace + weight_change - lds_grad[k];
+            dbetas.column_mut(k).assign(&dbeta);
         }
         let eval = LamlEval {
             value,
@@ -341,6 +373,7 @@ impl Data<'_> {
             beta,
             ainv,
             xtwx,
+            dbeta: Some(dbetas),
         };
         Some((eval, h))
     }
@@ -365,17 +398,23 @@ impl Data<'_> {
 impl Data<'_> {
     /// Hessian of the criterion in `rho` by central differences of the
     /// exact gradient, symmetrized.
-    pub fn hessian_fd(&self, rho: &Array1<f64>, beta: &Array1<f64>) -> Option<Array2<f64>> {
+    /// `at` is the evaluation at `rho`, or one with the same `beta` and
+    /// further columns in `dbeta`.
+    pub fn hessian_fd(&self, rho: &Array1<f64>, at: &LamlEval) -> Option<Array2<f64>> {
         let m = rho.len();
         let h = 1e-4;
         let mut hess = Array2::<f64>::zeros((m, m));
         for k in 0..m {
-            let mut up = rho.clone();
-            let mut down = rho.clone();
-            up[k] += h;
-            down[k] -= h;
-            let gu = self.evaluate(&up, beta)?.grad;
-            let gd = self.evaluate(&down, beta)?.grad;
+            let gradient = |shift: f64| {
+                let mut near = rho.clone();
+                near[k] += shift;
+                let start = match &at.dbeta {
+                    Some(d) => &at.beta + &(&d.column(k) * shift),
+                    None => at.beta.clone(),
+                };
+                self.evaluate(&near, &start).map(|e| e.grad)
+            };
+            let (gu, gd) = (gradient(h)?, gradient(-h)?);
             for j in 0..m {
                 hess[[k, j]] = (gu[j] - gd[j]) / (2.0 * h);
             }
@@ -502,7 +541,7 @@ pub(crate) fn optimize(
         for _ in 0..30 {
             trials += 1;
             let trial = (&rho + &(&step * alpha)).mapv(|v| v.clamp(-bound, bound));
-            if let Some(e) = evaluate(&trial, &eval.beta) {
+            if let Some(e) = evaluate(&trial, &eval.start_after(&(&trial - &rho))) {
                 if e.value <= eval.value + 1e-4 * alpha * step.dot(&g_free) {
                     accepted = Some((trial, e));
                     break;
@@ -625,6 +664,7 @@ mod tests {
             beta: Array1::zeros(1),
             ainv: Array2::zeros((1, 1)),
             xtwx: Array2::zeros((1, 1)),
+            dbeta: None,
         }
     }
 

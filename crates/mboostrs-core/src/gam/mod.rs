@@ -1032,36 +1032,40 @@ fn side_constraints(
     Ok(kept)
 }
 
+/// Residual ratios this close, relative to the largest, are tied, and the
+/// first column is taken. Sparse tensor columns produce exact ties, which
+/// rounding would otherwise decide: reordering the rows of the data then
+/// removed other columns and changed the fit.
+const TIE_TOLERANCE: f64 = 1e-6;
+
 /// Greedy pivoted Cholesky factorization of the residual cross-product `r`
 /// over the columns in `remaining`: repeatedly take the column whose
-/// residual, relative to its own squared norm in `norms`, is largest, and
-/// stop when every remaining ratio is below [`SIDE_TOLERANCE`]. Returns the
-/// columns taken, in order; `remaining` keeps the rest and `r` is updated.
+/// residual, relative to its own squared norm in `norms`, is largest (the
+/// first one among ties, see [`TIE_TOLERANCE`]), and stop when every
+/// remaining ratio is below [`SIDE_TOLERANCE`]. Returns the columns taken, in
+/// order; `remaining` keeps the rest and `r` is updated.
 fn pivoted_cholesky(r: &mut Array2<f64>, norms: &[f64], remaining: &mut Vec<usize>) -> Vec<usize> {
     let q = r.nrows();
     let mut chosen = Vec::new();
     while !remaining.is_empty() {
-        let (pos, ratio) = remaining
+        let ratios: Vec<f64> = remaining
             .iter()
-            .enumerate()
-            .map(|(pos, &j)| {
-                let ratio = if norms[j] > 0.0 {
+            .map(|&j| {
+                if norms[j] > 0.0 {
                     r[[j, j]] / norms[j]
                 } else {
                     0.0
-                };
-                (pos, ratio)
-            })
-            .fold((0, f64::NEG_INFINITY), |best, cur| {
-                if cur.1 > best.1 {
-                    cur
-                } else {
-                    best
                 }
-            });
+            })
+            .collect();
+        let ratio = ratios.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         if ratio < SIDE_TOLERANCE {
             break;
         }
+        let pos = (0..remaining.len())
+            .filter(|&pos| ratios[pos] >= ratio * (1.0 - TIE_TOLERANCE))
+            .min_by_key(|&pos| remaining[pos])
+            .expect("the largest ratio is within its own tolerance");
         let k = remaining.swap_remove(pos);
         chosen.push(k);
         let d = r[[k, k]].sqrt();

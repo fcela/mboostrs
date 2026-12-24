@@ -134,3 +134,110 @@ def test_cvrisk_runs_on_a_pig_fit(fitted):
         warnings.simplefilter("ignore")
         result = fitted.cvrisk(B=3, seed=1)
     assert np.all(np.isfinite(np.asarray(result.risk_matrix)))
+
+
+# ─── The distribution itself (issue #270) ───────────────────────────
+
+
+#: gamlss.dist 6.1-1: dPIG, pPIG and qPIG at mu = 4, sigma = 0.7.
+_R_PIG = {
+    "y": [0.0, 3.0, 80.0],
+    "pmf": [1.0629946543549094e-01, 1.3642885940535374e-01, 1.1371084679929998e-08],
+    "cdf": [1.0629946543549094e-01, 5.7219197168741309e-01, 9.9999994285364768e-01],
+}
+
+
+def test_mass_cdf_and_quantile_match_gamlss_dist():
+    family = mb.PIGLSS()
+    params = {"mu": 4.0, "sigma": 0.7}
+    np.testing.assert_allclose(family.pmf(_R_PIG["y"], params), _R_PIG["pmf"], rtol=1e-11)
+    np.testing.assert_allclose(family.cdf(_R_PIG["y"], params), _R_PIG["cdf"], rtol=1e-12)
+    np.testing.assert_array_equal(family.quantile([0.1, 0.5, 0.99], params), [0, 3, 18])
+
+
+@pytest.mark.parametrize("mu, sigma", [(0.05, 0.3), (4.0, 0.7), (4.0, 1e-7), (60.0, 1.0)])
+def test_mass_has_the_documented_moments(mu, sigma):
+    family = mb.PIGLSS()
+    y = np.arange(0.0, 6_000.0 if mu > 10 else 400.0)
+    mass = family.pmf(y, {"mu": mu, "sigma": sigma})
+    assert mass.sum() == pytest.approx(1.0, abs=1e-9)
+    assert (y * mass).sum() == pytest.approx(mu, rel=1e-8)
+    assert ((y - mu) ** 2 * mass).sum() == pytest.approx(mu + sigma * mu**2, rel=1e-7)
+
+
+def test_quantile_is_the_smallest_count_reaching_the_probability():
+    family = mb.PIGLSS()
+    mu, sigma = np.meshgrid([0.2, 3.0, 40.0], [0.1, 2.0])
+    params = {"mu": mu.ravel()[:, None], "sigma": sigma.ravel()[:, None]}
+    p = np.array([[0.01, 0.3, 0.5, 0.95, 0.9999]])
+    q = family.quantile(p, params)
+    assert q.shape == (6, 5)
+    assert np.all(family.cdf(q, params) >= p * (1 - 1e-13))
+    assert np.all(family.cdf(q - 1, params) < p)
+
+
+def test_values_outside_the_support_and_at_the_extremes():
+    family = mb.PIGLSS()
+    params = {"mu": 4.0, "sigma": 0.7}
+    np.testing.assert_array_equal(family.pdf([-1.0, 1.5, 1e9], params), 0.0)
+    np.testing.assert_array_equal(family.cdf([-1.0, -0.5], params), 0.0)
+    np.testing.assert_allclose(family.cdf([1e9, np.inf], params), 1.0, rtol=1e-12)
+    assert family.cdf(3.7, params) == family.cdf(3.0, params)
+    with pytest.raises(ValueError, match="non-negative integer"):
+        family.pmf(1.5, params)
+    for bad in ({"mu": 0.0, "sigma": 1.0}, {"mu": 1.0, "sigma": -1.0}):
+        for call, args in ((family.pdf, (1.0, bad)), (family.cdf, (1.0, bad)),
+                           (family.quantile, (0.5, bad)), (family.simulate, (bad,))):
+            with pytest.raises(ValueError, match="mu and sigma to be positive"):
+                call(*args)
+
+
+def test_simulated_counts_follow_the_mass():
+    family = mb.PIGLSS()
+    params = {"mu": 4.0, "sigma": 0.7}
+    draws = family.simulate(params, rng=np.random.default_rng(1), size=200_000)
+    observed = np.bincount(draws, minlength=12)[:12] / draws.size
+    np.testing.assert_allclose(observed, family.pmf(np.arange(12.0), params), atol=0.004)
+
+
+def test_every_lss_family_exposes_its_distribution():
+    """A family without these cannot be scored, checked or simulated from."""
+    names = [n for n in dir(mb) if n.endswith("LSS") and isinstance(getattr(mb, n), type)]
+    missing = {
+        (n, m) for n in names for m in ("pdf", "cdf", "quantile", "simulate", "mean")
+        if not hasattr(getattr(mb, n), m)
+    }
+    # The Dirichlet response is a composition: it has a mean per component and
+    # no scalar CDF or quantile. The Box-Cox families' mu is not their mean.
+    assert missing == {("DirichletLSS", "cdf"), ("DirichletLSS", "quantile"),
+                       ("DirichletLSS", "mean"), ("BCCGLSS", "mean")}
+
+
+@pytest.mark.parametrize("name, params", [
+    ("BCCGLSS", {"mu": 3.0, "sigma": 0.3, "nu": 0.5}),
+    ("GumbelLSS", {"mu": 1.0, "sigma": 2.0}),
+    ("InverseGaussianLSS", {"mu": 2.0, "sigma": 0.5}),
+    ("JSULSS", {"mu": 1.0, "sigma": 2.0, "nu": 0.5, "tau": 2.0}),
+    ("LogLogLSS", {"mu": 1.0, "sigma": 0.4}),
+    ("LogNormalLSS", {"mu": 1.0, "sigma": 0.4}),
+    ("LogisticLSS", {"mu": 1.0, "sigma": 0.4}),
+    ("Pareto2LSS", {"mu": 2.0, "sigma": 3.0}),
+    ("WeibullLSS", {"mu": 1.0, "sigma": 0.4}),
+    ("ZeroAdjustedGammaLSS", {"mu": 2.0, "sigma": 0.6, "nu": 0.3}),
+    ("ZeroAdjustedPoissonLSS", {"mu": 2.0, "sigma": 0.3}),
+])
+def test_simulated_values_follow_the_cdf(name, params):
+    family = getattr(mb, name)()
+    draws = family.simulate(params, rng=np.random.default_rng(3), size=20_000)
+    assert draws.shape == (20_000,)
+    for q in np.quantile(draws, [0.1, 0.5, 0.9]):
+        assert np.mean(draws <= q) == pytest.approx(float(family.cdf(q, params)), abs=0.015)
+    per_row = {k: np.full(5, v) for k, v in params.items()}
+    assert family.simulate(per_row, rng=np.random.default_rng(3)).shape == (5,)
+
+
+def test_known_variance_family_draws_with_the_total_variance():
+    draws = mb.GaussianKnownVarLSS().simulate(
+        {"mu": 1.0, "sigma": 1.5}, 4.0, rng=np.random.default_rng(3), size=100_000)
+    assert draws.mean() == pytest.approx(1.0, abs=0.04)
+    assert draws.std() == pytest.approx(2.5, abs=0.03)

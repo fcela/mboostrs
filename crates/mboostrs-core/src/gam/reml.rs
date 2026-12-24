@@ -27,6 +27,7 @@
 //! term's summed penalty. A single-penalty term has `log|lambda S|+ =
 //! rank * rho + const`.
 
+use faer::linalg::matmul::triangular::BlockStructure;
 use faer::linalg::solvers::Cholesky;
 use faer::prelude::{SolverCore, SpSolver};
 use faer::{Mat, Side};
@@ -46,17 +47,21 @@ pub(crate) fn weighted_gram(x: ArrayView2<f64>, w: ArrayView1<f64>) -> Array2<f6
         let rows = end - start;
         let xb = Mat::from_fn(rows, p, |i, j| x[[start + i, j]]);
         let wxb = Mat::from_fn(rows, p, |i, j| w[start + i] * x[[start + i, j]]);
-        faer::linalg::matmul::matmul(
+        // The product is symmetric, so only its lower triangle is computed.
+        faer::linalg::matmul::triangular::matmul(
             acc.as_mut(),
+            BlockStructure::TriangularLower,
             xb.transpose(),
+            BlockStructure::Rectangular,
             wxb.as_ref(),
+            BlockStructure::Rectangular,
             Some(1.0),
             1.0,
             crate::linalg::faer_parallelism(),
         );
         start = end;
     }
-    from_faer(&acc)
+    Array2::from_shape_fn((p, p), |(i, j)| acc.read(i.max(j), i.min(j)))
 }
 
 /// `a' W b` for two designs with the same rows, accumulated over blocks of

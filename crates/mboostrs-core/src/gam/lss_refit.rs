@@ -671,6 +671,7 @@ impl Joint<'_> {
                 beta: theta,
                 ainv,
                 xtwx: h,
+                dbeta: None,
             },
             floored,
         ))

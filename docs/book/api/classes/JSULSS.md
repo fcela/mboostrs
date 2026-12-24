@@ -14,7 +14,7 @@ Johnson's SU family: `mu` (identity link, location), `sigma`
 kurtosis). Matches R `gamboostLSS::JSULSS()` (wrapping gamlss.dist
 `JSU`).
 
-Source: [`python/mboostrs/gamlss.py` lines 2533-2602](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2533-L2602)
+Source: [`python/mboostrs/gamlss.py` lines 2603-2672](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2603-L2672)
 
 ## Members
 
@@ -43,7 +43,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2544-2550](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2544-L2550)
+Source: [`python/mboostrs/gamlss.py` lines 2614-2620](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2614-L2620)
 
 (jsulss-mean)=
 ## `JSULSS.mean`
@@ -56,7 +56,7 @@ JSULSS.mean(params) -> ndarray
 
 Conditional mean `mu` under the centered JSU parameterization.
 
-Source: [`python/mboostrs/gamlss.py` lines 2552-2554](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2552-L2554)
+Source: [`python/mboostrs/gamlss.py` lines 2622-2624](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2622-L2624)
 
 (jsulss-cdf)=
 ## `JSULSS.cdf`
@@ -70,7 +70,7 @@ JSULSS.cdf(y, params) -> ndarray
 Johnson SU CDF in the centered parameterization. Matches
 `gamlss.dist::pJSU`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2574-2583](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2574-L2583)
+Source: [`python/mboostrs/gamlss.py` lines 2644-2653](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2644-L2653)
 
 (jsulss-quantile)=
 ## `JSULSS.quantile`
@@ -83,7 +83,7 @@ JSULSS.quantile(p, params) -> ndarray
 
 Johnson SU quantile. Matches `gamlss.dist::qJSU`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2585-2587](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2585-L2587)
+Source: [`python/mboostrs/gamlss.py` lines 2655-2657](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2655-L2657)
 
 (jsulss-pdf)=
 ## `JSULSS.pdf`
@@ -97,4 +97,4 @@ JSULSS.pdf(y, params) -> ndarray
 Johnson SU density in the centered parameterization. Matches
 `gamlss.dist::dJSU`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2589-2602](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2589-L2602)
+Source: [`python/mboostrs/gamlss.py` lines 2659-2672](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2659-L2672)

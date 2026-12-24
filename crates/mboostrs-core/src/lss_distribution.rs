@@ -20,7 +20,7 @@
 //! `y` is the CDF at `floor(y)`. A continuous family's density is zero
 //! outside its support.
 
-use crate::lss::student_t_pdf;
+use crate::lss::{pig_cdf, pig_pmf, student_t_pdf};
 use crate::lss_quantile::{bcpe_cdf_t, bcpe_log_c, boxcox_edge, n_columns, validate, Family};
 use crate::special::{self as sp};
 use crate::MboostrsError;
@@ -53,6 +53,7 @@ fn has_density(family: Family) -> bool {
             | Family::Geometric
             | Family::Binomial
             | Family::ZIPo
+            | Family::PIG
             | Family::ZINB
             | Family::StudentT
             | Family::ZAGA
@@ -219,6 +220,7 @@ fn density(family: Family, row: &[f64]) -> (f64, bool) {
             exact(count_value(y).map_or(0.0, |k| dnbinom_mu(k, 1.0 / row[2], row[1])))
         }
         Family::Poisson => exact(count_value(y).map_or(0.0, |k| dpois_raw(k, row[1]))),
+        Family::PIG => exact(count_value(y).map_or(0.0, |k| pig_pmf(k, row[1], row[2]))),
         Family::Geometric => {
             let prob = 1.0 / (1.0 + row[1]);
             exact(count_value(y).map_or(0.0, |k| prob * (1.0 - prob).powf(k)))
@@ -318,6 +320,7 @@ fn has_cdf(family: Family) -> bool {
             | Family::Geometric
             | Family::Binomial
             | Family::ZIPo
+            | Family::PIG
             | Family::ZINB
             | Family::ZAGA
             | Family::BCT
@@ -365,6 +368,8 @@ fn cdf(family: Family, row: &[f64]) -> (f64, bool) {
         Family::NBinomial => special(sp::nbinom_cdf(y, row[1], row[2])),
         Family::NegBinomial => special(sp::nbinom_cdf(y, row[1], 1.0 / row[2])),
         Family::Poisson => special(sp::poisson_cdf(y, row[1])),
+        Family::PIG if y < 0.0 => (0.0, true),
+        Family::PIG => (pig_cdf(y, row[1], row[2]), true),
         Family::Geometric => {
             if y < 0.0 {
                 return (0.0, true);
@@ -474,7 +479,6 @@ fn cdf(family: Family, row: &[f64]) -> (f64, bool) {
 pub fn lss_mean(family: &str, columns: &[Vec<f64>]) -> Result<Vec<f64>, MboostrsError> {
     let refuse = |message: &str| Err(MboostrsError::Control(message.to_string()));
     let (name, expected) = match family {
-        "PIGLSS" => ("PIGLSS", 2),
         "DirichletLSS" => {
             return refuse(
                 "DirichletLSS has one compositional mean per component; scalar lss_mean is \
@@ -506,9 +510,6 @@ pub fn lss_mean(family: &str, columns: &[Vec<f64>]) -> Result<Vec<f64>, Mboostrs
     let map2 = |f: &dyn Fn(f64, f64) -> f64| -> Vec<f64> {
         mu.iter().zip(&columns[1]).map(|(&m, &s)| f(m, s)).collect()
     };
-    if name == "PIGLSS" {
-        return Ok(mu.clone());
-    }
     let family = Family::from_class(name)?;
     Ok(match family {
         Family::Gaussian
@@ -522,6 +523,7 @@ pub fn lss_mean(family: &str, columns: &[Vec<f64>]) -> Result<Vec<f64>, Mboostrs
         | Family::Binomial
         | Family::InvGauss
         | Family::Logistic
+        | Family::PIG
         | Family::JSU => mu.clone(),
         Family::StudentT => {
             if any(&columns[2], |d| d <= 1.0) {

@@ -186,13 +186,13 @@ def test_every_family_with_a_density_reports_a_deviance():
         name for name in dir(mb)
         if name.endswith("LSS") and isinstance(getattr(mb, name), type)
     )
-    # PIGLSS: Bessel-kernel density still unimplemented. GaussianKnownVarLSS:
+    # GaussianKnownVarLSS:
     # its density is defined on the total scale s2 + excess, so pdf takes a
     # required third argument and the two-argument deviance mixin does not
     # apply — it exposes total_sd/pdf/cdf/quantile with explicit s2 instead.
     with_density = [n for n in families
                     if hasattr(getattr(mb, n), "pdf") and n != "GaussianKnownVarLSS"]
-    assert len(with_density) == len(families) - 2
+    assert len(with_density) == len(families) - 1
     assert all(hasattr(getattr(mb, n), "deviance_increment") for n in with_density)
 
 

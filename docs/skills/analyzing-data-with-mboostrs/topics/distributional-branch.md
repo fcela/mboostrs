@@ -54,6 +54,10 @@ weight policy come back unsorted with a `comparison` column giving the reason. W
 `tune_mstop(..., score="family")` (a mapping spec needs one rhs per
 parameter) and read its terms with `term_report` on the mapping form.
 
+A mapping gives each parameter its own terms, and names the response once:
+`mb.gamlss({"mu": "y ~ bbs(x)", "sigma": "~ bols(z)"}, data, family=mb.GaussianLSS())`
+by REML, or `mb.gamboostLSS` with the same mapping by boosting.
+
 Choose the number of steps of a `gamboostLSS` fit by cross-validation:
 `fit.update(mstop=k)`, with `k` the `optimal_mstop` of the fit's `cvrisk`
 method. Boosting for

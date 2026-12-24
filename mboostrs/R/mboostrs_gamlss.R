@@ -810,15 +810,12 @@ lss_simulate <- function(family, params, n = NULL, ...) {
       ifelse(mask, 0.0,
              stats::rnbinom(n, mu = rep_len(mu, n), size = rep_len(1 / sigma, n)))
     },
-    # Inverse-CDF draws: R's uniforms through the core quantile.
-    bctlss = ,
-    bctlss_logmu = ,
-    bcpelss_logmu = ,
-    bcpelss = {
-      if (is.null(n)) n <- max(length(mu), length(sigma))
+    # Every other family: inverse-CDF draws, R's uniforms through the core
+    # quantile, which refuses a family that has none.
+    {
+      if (is.null(n)) n <- max(lengths(params))
       lss_quantile(family, stats::runif(n), lapply(params, rep_len, n))
-    },
-    stop(family$name, " simulation helper is not implemented yet")
+    }
   )
 }
 

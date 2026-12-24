@@ -353,7 +353,6 @@ def test_known_variance_family_prediction_interval_is_refused_with_a_reason(
 
 
 def test_families_without_a_core_quantile_are_not_listed():
-    assert "PIGLSS" not in G._CORE_QUANTILE_FAMILIES
     assert "DirichletLSS" not in G._CORE_QUANTILE_FAMILIES
 
 

@@ -5329,6 +5329,32 @@ fn percentile_interval(
         .map_err(mboostrs_error_to_pyerr)
 }
 
+/// Density or mass (`kind = "pdf"`) or CDF (`"cdf"`) of each row of an LSS
+/// family; see `mboostrs_core::lss_distribution`. Returns the values and the
+/// number of rows that did not converge.
+#[pyfunction(signature = (kind, family, columns))]
+fn lss_distribution(
+    py: Python<'_>,
+    kind: &str,
+    family: &str,
+    columns: Vec<Vec<f64>>,
+) -> PyResult<(Vec<f64>, usize)> {
+    use mboostrs_core::lss_distribution::{lss_cdf, lss_pdf};
+    let evaluate = match kind {
+        "pdf" => lss_pdf,
+        "cdf" => lss_cdf,
+        other => {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "kind must be 'pdf' or 'cdf'; got '{other}'"
+            )))
+        }
+    };
+    let out = py
+        .detach(|| evaluate(family, &columns))
+        .map_err(mboostrs_error_to_pyerr)?;
+    Ok((out.values, out.unconverged))
+}
+
 /// Quantile of each row of an LSS family; see `mboostrs_core::lss_quantile`.
 /// Returns the values and the number of rows that did not converge.
 #[pyfunction(signature = (family, columns))]
@@ -9084,6 +9110,7 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(group_bootstrap_counts, m)?)?;
     m.add_function(wrap_pyfunction!(bootstrap_counts, m)?)?;
     m.add_function(wrap_pyfunction!(percentile_interval, m)?)?;
+    m.add_function(wrap_pyfunction!(lss_distribution, m)?)?;
     m.add_function(wrap_pyfunction!(lss_quantile, m)?)?;
     m.add_function(wrap_pyfunction!(joint_support, m)?)?;
     m.add_function(wrap_pyfunction!(cell_nearest_distance, m)?)?;

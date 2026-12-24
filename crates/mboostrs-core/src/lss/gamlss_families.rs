@@ -759,6 +759,83 @@ pub(super) fn pig_terms(y: f64, mu: f64, sigma: f64) -> PigTerms {
     PigTerms { log_density, ty }
 }
 
+/// Call `each(count, mass, cumulative mass)` for the counts from 0 to `last`,
+/// ending early once the cumulative mass reaches `stop` or the mass left
+/// above the count is below 1e-18. One pass of the Bessel recurrence serves
+/// all of them.
+fn pig_masses(mu: f64, sigma: f64, last: f64, stop: f64, mut each: impl FnMut(f64, f64, f64)) {
+    // Past the mode the ratio of successive masses stays below
+    // 2 mu sigma / (1 + 2 mu sigma), which bounds the mass left.
+    let negligible = 1e-18 / (1.0 + 2.0 * mu * sigma);
+    let alpha = (1.0 / (sigma * sigma) + 2.0 * mu / sigma).sqrt();
+    let ratio = (mu / (alpha * sigma)).ln();
+    // log K_{1/2}(alpha) + alpha: the exponential is kept apart because it
+    // cancels against exp(1/sigma) in the density.
+    let base = 0.5 * (std::f64::consts::PI / (2.0 * alpha)).ln();
+    // 1/sigma - alpha without cancellation for a small sigma.
+    let gap = -2.0 * mu / (1.0 + (1.0 + 2.0 * mu * sigma).sqrt());
+    let head = 0.5 * (2.0 * alpha / std::f64::consts::PI).ln() + gap;
+    let (mut below, mut at) = (base, base);
+    let (mut k, mut log_scale, mut total) = (0.0f64, 0.0f64, 0.0f64);
+    while k <= last && total < stop {
+        let mass = (head + log_scale + at).exp();
+        total += mass;
+        each(k, mass, total);
+        if k > mu && mass < negligible {
+            break;
+        }
+        // Orders k - 1/2 (`at`) and k - 3/2 (`below`) give order k + 1/2.
+        let next = if k == 0.0 {
+            base
+        } else {
+            log_add_exp(below, (2.0 * (k - 0.5) / alpha).ln() + at)
+        };
+        below = at;
+        at = next;
+        k += 1.0;
+        log_scale += ratio - k.ln();
+    }
+}
+
+/// Probability mass at the count `y`; see [`PIGLSS`].
+pub(crate) fn pig_pmf(y: f64, mu: f64, sigma: f64) -> f64 {
+    if y.is_nan() || mu.is_nan() || sigma.is_nan() {
+        return f64::NAN;
+    }
+    let mut out = 0.0;
+    pig_masses(mu, sigma, y, f64::INFINITY, |k, mass, _| {
+        out = if k == y { mass } else { 0.0 };
+    });
+    out
+}
+
+/// `P(Y <= y)` for `y >= 0`.
+pub(crate) fn pig_cdf(y: f64, mu: f64, sigma: f64) -> f64 {
+    if y.is_nan() || mu.is_nan() || sigma.is_nan() {
+        return f64::NAN;
+    }
+    let mut out = 0.0;
+    pig_masses(mu, sigma, y.floor(), 1.0, |_, _, total| out = total);
+    out.min(1.0)
+}
+
+/// The smallest count whose CDF reaches `p`, and whether it was found within
+/// ten million counts. As in R's discrete quantiles, a CDF within 64 rounding
+/// units of `p` counts as reaching it.
+pub(crate) fn pig_quantile(p: f64, mu: f64, sigma: f64) -> (f64, bool) {
+    const LIMIT: f64 = 1e7;
+    if mu.is_nan() || sigma.is_nan() {
+        return (f64::NAN, true);
+    }
+    let target = p * (1.0 - 64.0 * f64::EPSILON);
+    let (mut at, mut reached) = (0.0, 0.0);
+    pig_masses(mu, sigma, LIMIT, target, |k, _, total| {
+        at = k;
+        reached = total;
+    });
+    (at, reached >= target)
+}
+
 // ─── PIGLSS (PIG) — 2 param, log links ─────────────────────────
 
 /// Poisson-Inverse Gaussian (variance = mu + sigma * mu^2, so a larger

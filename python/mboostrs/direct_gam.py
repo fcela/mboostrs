@@ -20,7 +20,13 @@ import numpy as np
 from mboostrs import _rust
 from mboostrs._its import warn_smooth_absorbs_intervention
 from mboostrs._names import IDENT_SRC as IDENT
-from mboostrs._names import partition_tilde, quote_name, quote_response, unquote_name
+from mboostrs._names import (
+    partition_tilde,
+    quote_name,
+    quote_response,
+    share_response,
+    unquote_name,
+)
 from mboostrs._workflow import call_fit, fit_checkpoint
 from mboostrs.formula import refuse_intercept_control
 from mboostrs.interactions import warn_factor_by_without_main
@@ -452,8 +458,8 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
     ----------
     formulas : dict
         ``{parameter: "y ~ terms"}``, with the parameter names of the family. A
-        parameter left out has an intercept only. Every formula must name the
-        same response. Terms are those of :func:`gam`.
+        parameter left out has an intercept only. The response is named
+        once or repeated: ``{"mu": "y ~ bbs(x)", "sigma": "~ bols(x)"}``. Terms are those of :func:`gam`.
     data : polars DataFrame, pandas DataFrame or dict of columns
     family : LSS family object, default ``mb.GaussianLSS()``
     weights : array, optional
@@ -498,6 +504,7 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
     if unknown:
         raise ValueError(f"{type(family).__name__} has parameters {params}; the formulas "
                          f"name {unknown}, which it does not have")
+    formulas = share_response(formulas)
     for formula in formulas.values():
         refuse_intercept_control(formula, data, "gamlss")
     given = {k: _as_formula(formulas[k]) for k in params if k in formulas}
@@ -505,6 +512,8 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
     if len(set(responses.values())) > 1:
         raise ValueError(f"every formula must name the same response; got {responses}")
     response = next(iter(responses.values()))
+    if not response:
+        raise ValueError("no formula names a response; write one as 'y ~ bbs(x)'")
     response_name = unquote_name(response)
     if response.replace(" ", "").startswith("Surv("):
         raise ValueError(

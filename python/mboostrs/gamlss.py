@@ -53,7 +53,7 @@ from mboostrs._comparison_identity import fit_identity, record_data_identity
 from mboostrs._control import boost_control, step_kwargs
 from mboostrs._errors import MboostrsKeyError
 from mboostrs._model_api import capture_fit_warnings
-from mboostrs._names import partition_tilde, quote_name
+from mboostrs._names import partition_tilde, quote_name, share_response
 from mboostrs._output import export_result
 from mboostrs._reference_settings import note as _note_setting
 from mboostrs._results import MappingResultMixin, Provenance
@@ -151,6 +151,20 @@ def _special(name: str, *args) -> np.ndarray:
             "iteration limit before converging; they may be inaccurate.",
             RuntimeWarning, stacklevel=3)
     return np.asarray(values, dtype=np.float64).reshape(shape)
+
+
+def _core_distribution(kind: str, family: str, y, params, names) -> np.ndarray:
+    """Density or mass (``kind="pdf"``) or CDF (``"cdf"``) of an LSS family at
+    ``y``, computed in the core over broadcast arguments."""
+    from mboostrs import _rust
+
+    columns = [np.asarray(y, dtype=np.float64)]
+    columns += [_param_array(params, name) for name in names]
+    arrays = np.broadcast_arrays(*columns)
+    values, _ = _rust.lss_distribution(
+        kind, family,
+        [np.ascontiguousarray(a, dtype=np.float64).ravel().tolist() for a in arrays])
+    return np.asarray(values, dtype=np.float64).reshape(arrays[0].shape)
 
 
 def _core_quantile(family: str, p, params, names, extra=()) -> np.ndarray:
@@ -989,6 +1003,8 @@ class _StabilizedNGradient:
 
     #: Gradient stabilization applied by the fit: "L2" (default), "MAD", "none".
     stabilization: str = "L2"
+    #: Distribution parameters, in the family's order; set by each family.
+    param_names: tuple[str, ...] = ()
 
     def __init__(self, stabilization: str = "L2"):
         self.stabilization = _check_stabilization(stabilization)
@@ -1005,6 +1021,20 @@ class _StabilizedNGradient:
             if not key.startswith("_") and value is not None
             and not (key == "stabilization" and value == "L2"))
         return f"{type(self).__name__}({args})"
+
+    def simulate(self, params, rng=None, size=None) -> np.ndarray:
+        """Draw responses with the response-scale parameters ``params``: the
+        family's quantile function at uniform probabilities. ``size`` is the
+        shape of the result, by default that of the broadcast parameters."""
+        if not hasattr(self, "quantile"):
+            raise NotImplementedError(f"{type(self).__name__} has no quantile function to draw from")
+        rng = np.random.default_rng() if rng is None else rng
+        if size is None:
+            size = np.broadcast_shapes(*(np.shape(_param_array(params, name))
+                                         for name in self.param_names))
+        # The quantile functions take probabilities strictly inside (0, 1).
+        u = np.clip(rng.random(size), np.finfo(float).tiny, 1.0 - np.finfo(float).epsneg)
+        return self.quantile(u, params)
 
 
 def _check_response_scale(value):
@@ -1252,6 +1282,12 @@ class GaussianKnownVarLSS(_StabilizedNGradient):
 
     def quantile(self, p, params, s2) -> np.ndarray:
         return _core_quantile("GaussianKnownVarLSS", p, params, ("mu", "sigma"), extra=(s2,))
+
+    def simulate(self, params, s2, rng=None, size=None) -> np.ndarray:  # type: ignore[override]
+        """Draw Normal responses with mean ``mu`` and variance ``s2 + sigma**2``,
+        ``s2`` being the known sampling variance of each row."""
+        rng = np.random.default_rng() if rng is None else rng
+        return rng.normal(_param_array(params, "mu"), self.total_sd(params, s2), size=size)
 
 
 class GammaLSS(_StabilizedNGradient):
@@ -2426,15 +2462,19 @@ class ZeroAdjustedPoissonLSS(_StabilizedNGradient, _DensityDeviance):
         return np.where(_on_count_support(y), mass, 0.0)
 
 
-class PIGLSS(_StabilizedNGradient):
+class PIGLSS(_StabilizedNGradient, _DensityDeviance):
     """Poisson-inverse-Gaussian family: ``mu`` (log link, mean), ``sigma``
-    (log link, dispersion). Matches R ``gamboostLSS::PIGLSS()`` (wrapping
+    (log link, dispersion), variance ``mu + sigma * mu**2``. A count is
+    Poisson with a rate drawn from the inverse Gaussian distribution of mean
+    ``mu`` and shape ``mu / sigma``, whose upper tail is heavier than that of
+    the gamma rates behind the negative binomial. Matches R ``gamboostLSS::PIGLSS()`` (wrapping
     gamlss.dist ``PIG``). Requires non-negative integer counts.
     """
 
     n_params = 2
     param_names = ("mu", "sigma")
     _rust_name = "piglss"
+    _discrete = True
 
     _EPS = 2.220446049250313e-16
 
@@ -2447,6 +2487,36 @@ class PIGLSS(_StabilizedNGradient):
     def mean(self, params) -> np.ndarray:
         """Conditional count mean ``mu``."""
         return _param_array(params, "mu")
+
+    def pmf(self, y, params) -> np.ndarray:
+        """Poisson-inverse-Gaussian mass; refuses a ``y`` that is not a
+        non-negative integer."""
+        if not np.all(_on_count_support(y)):
+            raise ValueError("PIGLSS requires non-negative integer y")
+        return self.pdf(y, params)
+
+    def pdf(self, y, params) -> np.ndarray:
+        """Poisson-inverse-Gaussian mass, zero where ``y`` is not a
+        non-negative integer. Matches ``gamlss.dist::dPIG``."""
+        return _core_distribution("pdf", "PIGLSS", y, params, ("mu", "sigma"))
+
+    def cdf(self, y, params) -> np.ndarray:
+        """Poisson-inverse-Gaussian CDF. Matches ``gamlss.dist::pPIG``."""
+        return _core_distribution("cdf", "PIGLSS", y, params, ("mu", "sigma"))
+
+    def quantile(self, p, params) -> np.ndarray:
+        """Smallest count whose CDF reaches ``p``."""
+        return _core_quantile("PIGLSS", p, params, ("mu", "sigma"))
+
+    def simulate(self, params, rng=None, size=None) -> np.ndarray:
+        """Draw counts: a rate from the inverse Gaussian distribution of mean
+        ``mu`` and shape ``mu / sigma``, then a Poisson count."""
+        rng = np.random.default_rng() if rng is None else rng
+        mu = _param_array(params, "mu")
+        sigma = _param_array(params, "sigma")
+        if np.any(mu <= 0) or np.any(sigma <= 0):
+            raise ValueError("PIGLSS requires mu and sigma to be positive")
+        return rng.poisson(lam=rng.wald(mean=mu, scale=mu / sigma, size=size))
 
 
 class BCCGLSS(_StabilizedNGradient, _DensityDeviance):
@@ -3140,7 +3210,7 @@ _CORE_QUANTILE_FAMILIES = frozenset({
     "GaussianLSS", "GaussianKnownVarLSS", "GammaLSS", "StudentTLSS", "BetaLSS",
     "NBinomialLSS", "ZIPoLSS", "ZINBLSS", "PoissonLSS", "GeometricLSS",
     "BinomialLSS", "NegativeBinomialLSS", "ZeroAdjustedGammaLSS",
-    "InverseGaussianLSS", "LogisticLSS", "GumbelLSS", "Pareto2LSS",
+    "InverseGaussianLSS", "LogisticLSS", "GumbelLSS", "PIGLSS", "Pareto2LSS",
     "ZeroAdjustedPoissonLSS", "BCCGLSS", "JSULSS", "BCTLSS", "BCPELSS",
     "LogNormalLSS", "LogLogLSS", "WeibullLSS",
 })
@@ -5143,21 +5213,25 @@ class LSSModel(WeightPolicyMixin):
                              if getattr(self, "_rewritten_formulas", None) is not None
                              else self._formula)
         if self._model_kind == "gamboostLSS":
-            refit = gamboostLSS(
-                formula_for_refit,
-                data=self._data,
-                families=self._family,
-                control=control,
-                offset=self._offset_arg,
-                mstop=mstop_arg,
-                weights=weights,
-                method=self._method,
-                bins=getattr(self, "_bins", None),
-                env=self._env,
-                stabilization=self._stabilization,
-                nu=self._nu_per_param,
-                response_scale=getattr(self, "_response_scale", "none"),
-            )
+            with warnings.catch_warnings():
+                # The caller has chosen the number of steps; the fit already
+                # said how to.
+                warnings.filterwarnings("ignore", message="the fitted sigma of some training rows")
+                refit = gamboostLSS(
+                    formula_for_refit,
+                    data=self._data,
+                    families=self._family,
+                    control=control,
+                    offset=self._offset_arg,
+                    mstop=mstop_arg,
+                    weights=weights,
+                    method=self._method,
+                    bins=getattr(self, "_bins", None),
+                    env=self._env,
+                    stabilization=self._stabilization,
+                    nu=self._nu_per_param,
+                    response_scale=getattr(self, "_response_scale", "none"),
+                )
         else:
             refit = glmboostLSS(
                 formula_for_refit,
@@ -6239,6 +6313,7 @@ def glmboostLSS(formula, data, *, families=None, family=None, control=None,
 
     # Resolve per-parameter formulas.
     if isinstance(formula, dict):
+        formula = share_response(formula)
         _check_parameter_mapping(formula, _family, "a formula mapping")
         formulas = [formula[name] for name in _family.param_names]
     else:
@@ -6771,6 +6846,7 @@ def gamboostLSS(
         mstop_pp = [int(mstop)] * k
 
     if isinstance(formula, dict):
+        formula = share_response(formula)
         _check_parameter_mapping(formula, _family, "a formula mapping")
     formulas = ([formula[name] for name in _family.param_names]
                 if isinstance(formula, dict) else [formula] * k)
@@ -6911,7 +6987,44 @@ def gamboostLSS(
     model._raw_inputs = _raw_inputs
     model._interactions = _interactions or None
     model._set_weight_policy(normalized)
+    _warn_narrow_tree_spread(model)
     return model
+
+
+#: Families whose ``sigma`` is a scale on a log link: smaller is tighter.
+_LOG_SCALE_FAMILIES = frozenset({
+    "GaussianLSS", "StudentTLSS", "LogisticLSS", "GumbelLSS", "JSULSS",
+    "LogNormalLSS", "LogLogLSS", "WeibullLSS",
+})
+
+#: First-percentile to median ratio of the fitted scale below which a fit with
+#: trees in the scale is reported. On 900 rows whose true spread varied by 2.5
+#: times, fits stopped by cross-validation stayed above 0.7 and fits of 300
+#: steps, with 2 to 4 times the held-out loss, fell below 0.26.
+_NARROW_SPREAD = 0.27
+
+
+def _warn_narrow_tree_spread(model):
+    """Warn when trees in the scale parameter leave some rows a very small one."""
+    from mboostrs.learners import Btree
+
+    if type(model._family).__name__ not in _LOG_SCALE_FAMILIES:
+        return
+    param = model._params[model.param_names.index("sigma")]
+    trees = [ln.name for ln in param["learners"] if isinstance(ln, Btree)]
+    eta = param["fitted"][np.asarray(model._weights) > 0]
+    if not trees or eta.size < 2 or not np.all(np.isfinite(eta)):
+        return
+    ratio = float(np.exp(np.quantile(eta, 0.01) - np.median(eta)))
+    if ratio >= _NARROW_SPREAD:
+        return
+    warnings.warn(
+        f"the fitted sigma of some training rows is {ratio:.2f} times its median or less. Trees "
+        f"in the sigma formula reach this by overfitting when mstop is too large: they isolate "
+        "rows whose residuals happen to be small, and new rows there get intervals that are too "
+        "narrow. Choose mstop by cross-validation, fit.update(mstop=fit.cvrisk().optimal_mstop); "
+        "if sigma still varies this much, the data support it.",
+        RuntimeWarning, stacklevel=2)
 
 
 def make_grid_lss(max_mstop, length_out=10, log=True):
@@ -7067,6 +7180,7 @@ def cvrisk_glmboostLSS(formula, data, families=None, family=None, control=None, 
         grid = diagonal_grid(int(mstop_val), k)
 
     nu_override = _resolve_nu_per_param(nu, _family)
+    formula = share_response(formula)
     formulas = ([formula[name] for name in _family.param_names]
                 if isinstance(formula, dict) else [formula] * k)
     formulas, data, _transform_recipe, _response_transform = (
@@ -7216,6 +7330,7 @@ def cvrisk_gamboostLSS(formula, data, families=None, family=None, control=None, 
         grid = diagonal_grid(int(mstop_val), k)
 
     nu_override = _resolve_nu_per_param(nu, _family)
+    formula = share_response(formula)
     formulas = ([formula[name] for name in _family.param_names]
                 if isinstance(formula, dict) else [formula] * k)
     # The rows a missing value removes are removed from the data, the weights
@@ -7541,6 +7656,7 @@ def stabsel_glmboostLSS(formula, data, families=None, family=None, control=None,
     mstop_val, nu_scalar = control[0], control[1]
 
     nu_override = _resolve_nu_per_param(nu, _family)
+    formula = share_response(formula)
     formulas = ([formula[name] for name in _family.param_names]
                 if isinstance(formula, dict) else [formula] * k)
     formulas, data, _transform_recipe, _response_transform = (
@@ -7712,6 +7828,7 @@ def stabsel_gamboostLSS(formula, data, families=None, family=None, control=None,
     mstop_val, nu_scalar = control[0], control[1]
 
     nu_override = _resolve_nu_per_param(nu, _family)
+    formula = share_response(formula)
     formulas = ([formula[name] for name in _family.param_names]
                 if isinstance(formula, dict) else [formula] * k)
     # Rows a missing value removes leave the data, the weights and any

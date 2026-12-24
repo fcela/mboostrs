@@ -1163,6 +1163,42 @@ class _StageBudget:
         return model
 
 
+class _ArrayCall:
+    """A bound method that returns an array and says so when it is used as one.
+
+    ``np.asarray`` turns an ordinary bound method into a 0-dimensional object
+    array, so ``np.asarray(fit.oof_predictions)`` fails only later, at the
+    first index.
+    """
+
+    def __init__(self, function, instance):
+        self.__self__ = instance
+        self.__func__ = function
+        functools.update_wrapper(self, function)
+
+    def __call__(self, *args, **kwargs):
+        return self.__func__(self.__self__, *args, **kwargs)
+
+    def __reduce__(self):
+        return getattr, (self.__self__, self.__name__)
+
+    def _refuse(self, *_args, **_kwargs):
+        raise TypeError(f"{self.__name__} is a method; call it: {self.__name__}()")
+
+    __array__ = __getitem__ = __len__ = __iter__ = _refuse
+
+
+class _array_method:
+    """Decorator for a method that callers tend to read as an array attribute."""
+
+    def __init__(self, function):
+        self._function = function
+        functools.update_wrapper(self, function)
+
+    def __get__(self, instance, owner=None):
+        return self._function if instance is None else _ArrayCall(self._function, instance)
+
+
 class StagedBoostModel:
     """Immutable multi-stage boosted model with exact fold-local OOF CV.
 
@@ -2241,6 +2277,7 @@ class StagedBoostModel:
             aleatoric=aleatoric,
         )
 
+    @_array_method
     def oof_predictions(self, *, type: str = "response") -> np.ndarray:
         """Out-of-fold training predictions from the active stage chain.
 

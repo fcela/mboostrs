@@ -11,6 +11,7 @@ newline and a tab. This is the rule of R's parser and of ``deparse``.
 from __future__ import annotations
 
 import re
+from typing import Any
 
 #: Regex source matching one column name in formula text: a plain identifier or
 #: a backticked name with backslash escapes.
@@ -175,3 +176,25 @@ def split_terms(rhs: str) -> list[str]:
     """The terms of a right-hand side, split on ``+`` outside brackets and
     backticked names."""
     return [piece.strip() for _, piece in split_top_level(rhs, "+") if piece.strip()]
+
+
+def share_response(formulas: Any) -> Any:
+    """Per-parameter formulas with the response filled in where it is left out.
+
+    In ``{"mu": "y ~ bbs(x)", "sigma": "~ bols(x)"}`` the second formula takes
+    the response of the first. Anything but a mapping, and a mapping whose
+    formulas name no response or several, is returned as it is, so the caller's
+    own checks report it.
+    """
+    if not isinstance(formulas, dict):
+        return formulas
+    parts = {k: partition_tilde(f) for k, f in formulas.items() if isinstance(f, str)}
+    named = {left.strip() for left, tilde, _ in parts.values() if tilde and left.strip()}
+    if len(named) != 1:
+        return formulas
+    response = named.pop()
+    return {
+        k: f"{response} ~{parts[k][2]}"
+        if k in parts and parts[k][1] and not parts[k][0].strip() else f
+        for k, f in formulas.items()
+    }

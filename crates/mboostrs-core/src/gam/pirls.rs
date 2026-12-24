@@ -123,6 +123,9 @@ fn family_name(family: &RefitFamily) -> &'static str {
     }
 }
 
+/// Performance iterations run to start an outer iteration.
+const START_PIRLS: usize = 10;
+
 pub(crate) fn fit(
     model: &Model,
     y: ArrayView1<f64>,
@@ -139,6 +142,20 @@ pub(crate) fn fit(
     }
     check_response(&y, family)?;
     let known_scale = family.known_scale();
+    // Where the outer iteration follows, the performance iteration only
+    // supplies its start, so it runs to a low accuracy. It need not converge
+    // at all: on a sparse tensor design it can alternate between two
+    // solutions.
+    let inner = if known_scale && control.outer_iteration {
+        RefitControl {
+            newton_tol: control.newton_tol.max(1e-4),
+            pirls_tol: control.pirls_tol.max(1e-3),
+            max_pirls: control.max_pirls.min(START_PIRLS),
+            ..control.clone()
+        }
+    } else {
+        control.clone()
+    };
     let solve = |z: &Array1<f64>, wz: &Array1<f64>, rho: &Array1<f64>| {
         let xtwx = weighted_gram(model.x.view(), wz.view());
         let wzz = wz * z;
@@ -164,7 +181,7 @@ pub(crate) fn fit(
             data,
             root,
         };
-        let optimum = optimize(&problem, rho, control).ok_or_else(|| {
+        let optimum = optimize(&problem, rho, &inner).ok_or_else(|| {
             MboostrsError::Solver(
                 "the penalized normal equations are singular at every smoothing parameter \
                  tried; a term may have basis columns with no data"
@@ -186,7 +203,7 @@ pub(crate) fn fit(
             let mut last = None;
             let mut converged = false;
             let mut iterations = 0;
-            for _ in 0..control.max_pirls {
+            for _ in 0..inner.max_pirls {
                 iterations += 1;
                 let (z, weight) = working(&y, &eta, offset, w, family);
                 let wz = &weight * &w;
@@ -197,7 +214,7 @@ pub(crate) fn fit(
                 let scale = new_eta.iter().fold(0.0f64, |a, v| a.max(v.abs()));
                 eta = new_eta;
                 last = Some((opt, xtwx));
-                if moved < control.pirls_tol * (1.0 + scale) {
+                if moved < inner.pirls_tol * (1.0 + scale) {
                     converged = true;
                     break;
                 }
@@ -455,11 +472,11 @@ fn outer(
             for &k in &at_bound {
                 restart[k] = 0.0;
             }
-            let identity = ndarray::Array2::<f64>::eye(restart.len());
+            let curvature = restart_hessian(model, &restart, &opt);
             if let Some(alt) = laml::optimize(
                 &evaluate,
                 &restart,
-                &identity,
+                &curvature,
                 &opt.eval.beta,
                 control.rho_bound,
                 control.max_newton,
@@ -506,7 +523,7 @@ fn outer(
         likelihood,
     };
     let hessian = data
-        .hessian_fd(&opt.rho, &opt.eval.beta)
+        .hessian_fd(&opt.rho, &opt.eval)
         .unwrap_or_else(|| opt.hessian.clone());
     Ok(Final {
         beta: opt.eval.beta,
@@ -534,6 +551,45 @@ fn outer(
             _ => None,
         },
     })
+}
+
+/// The Hessian a restart of the outer iteration begins with: that of the
+/// criterion with the log-likelihood replaced by its quadratic expansion at
+/// the current fit, evaluated at the smoothing parameters `restart`. The
+/// expansion has weights `W` and `X'Wz = X'WX beta + X'(dl/deta) = A beta`,
+/// because `X'(dl/deta) = S beta` at the penalized estimate. The dispersion
+/// entry, if any, keeps the curvature the first pass found.
+fn restart_hessian(
+    model: &Model,
+    restart: &Array1<f64>,
+    opt: &laml::LamlOptimum,
+) -> ndarray::Array2<f64> {
+    let smooth = model.penalties.len();
+    let mut out = ndarray::Array2::<f64>::eye(restart.len());
+    if restart.len() > smooth {
+        out[[smooth, smooth]] = opt.hessian[[smooth, smooth]].abs().max(1e-3);
+    }
+    let mut a = opt.eval.xtwx.clone();
+    super::reml::add_penalty(model, &mut a, &opt.rho);
+    let problem = Problem {
+        model,
+        xtwx: opt.eval.xtwx.clone(),
+        xtwz: a.dot(&opt.eval.beta),
+        // A constant of the criterion; its derivatives do not involve it.
+        zwz: 0.0,
+        n: model.x.nrows(),
+        known_scale: true,
+        data: None,
+        root: None,
+    };
+    let at = restart.slice(ndarray::s![..smooth]).to_owned();
+    if let Some(e) = problem.evaluate(&at, true) {
+        if e.hess.iter().all(|v| v.is_finite()) {
+            out.slice_mut(ndarray::s![..smooth, ..smooth])
+                .assign(&e.hess);
+        }
+    }
+    out
 }
 
 /// Log-likelihood of the fitted model (unpenalized) and the number of

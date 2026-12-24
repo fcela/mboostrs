@@ -13,7 +13,7 @@ Gamma location-shape family: `mu` (log link, mean), `sigma` (log link,
 shape), variance `mu**2 / sigma`: a larger `sigma` means less spread.
 Matches R `gamboostLSS::GammaLSS()`. Requires `y > 0`.
 
-Source: [`python/mboostrs/gamlss.py` lines 1257-1312](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1257-L1312)
+Source: [`python/mboostrs/gamlss.py` lines 1293-1348](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1293-L1348)
 
 ## Members
 
@@ -44,7 +44,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1267-1271](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1267-L1271)
+Source: [`python/mboostrs/gamlss.py` lines 1303-1307](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1303-L1307)
 
 (gammalss-mean)=
 ## `GammaLSS.mean`
@@ -57,7 +57,7 @@ GammaLSS.mean(params) -> ndarray
 
 Conditional response mean.
 
-Source: [`python/mboostrs/gamlss.py` lines 1273-1275](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1273-L1275)
+Source: [`python/mboostrs/gamlss.py` lines 1309-1311](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1309-L1311)
 
 (gammalss-pdf)=
 ## `GammaLSS.pdf`
@@ -76,7 +76,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1277-1286](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1277-L1286)
+Source: [`python/mboostrs/gamlss.py` lines 1313-1322](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1313-L1322)
 
 (gammalss-cdf)=
 ## `GammaLSS.cdf`
@@ -95,7 +95,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1288-1295](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1288-L1295)
+Source: [`python/mboostrs/gamlss.py` lines 1324-1331](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1324-L1331)
 
 (gammalss-quantile)=
 ## `GammaLSS.quantile`
@@ -108,7 +108,7 @@ GammaLSS.quantile(p, params) -> ndarray
 
 Gamma quantile, obtained by inverting `cdf`.
 
-Source: [`python/mboostrs/gamlss.py` lines 1297-1299](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1297-L1299)
+Source: [`python/mboostrs/gamlss.py` lines 1333-1335](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1333-L1335)
 
 (gammalss-simulate)=
 ## `GammaLSS.simulate`
@@ -127,7 +127,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 1301-1308](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1301-L1308)
+Source: [`python/mboostrs/gamlss.py` lines 1337-1344](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1337-L1344)
 
 (gammalss-deviance_increment)=
 ## `GammaLSS.deviance_increment`
@@ -140,4 +140,4 @@ GammaLSS.deviance_increment(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 1310-1312](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1310-L1312)
+Source: [`python/mboostrs/gamlss.py` lines 1346-1348](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L1346-L1348)

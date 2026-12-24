@@ -43,6 +43,7 @@ pub(crate) fn n_columns(family: Family) -> usize {
         | Family::Gumbel
         | Family::Pareto2
         | Family::ZAP
+        | Family::PIG
         | Family::LogNormal
         | Family::LogLog
         | Family::Weibull => 2,
@@ -81,6 +82,7 @@ pub(crate) enum Family {
     LogNormal,
     LogLog,
     Weibull,
+    PIG,
 }
 
 impl Family {
@@ -111,6 +113,7 @@ impl Family {
             "LogNormalLSS" => Family::LogNormal,
             "LogLogLSS" => Family::LogLog,
             "WeibullLSS" => Family::Weibull,
+            "PIGLSS" => Family::PIG,
             other => {
                 return Err(MboostrsError::Control(format!(
                     "no quantile function for family '{other}'; the quantile families are \
@@ -148,6 +151,7 @@ impl Family {
             Family::LogNormal => "LogNormalLSS",
             Family::LogLog => "LogLogLSS",
             Family::Weibull => "WeibullLSS",
+            Family::PIG => "PIGLSS",
         }
     }
 }
@@ -224,6 +228,7 @@ pub(crate) fn validate(family: Family, params: &[Vec<f64>]) -> Result<(), Mboost
         | Family::NegBinomial
         | Family::InvGauss
         | Family::Pareto2
+        | Family::PIG
         | Family::BCCG => {
             if any(&params[0], |m| m <= 0.0) || any(&params[1], |s| s <= 0.0) {
                 let message = match family {
@@ -234,6 +239,7 @@ pub(crate) fn validate(family: Family, params: &[Vec<f64>]) -> Result<(), Mboost
                     }
                     Family::InvGauss => "InverseGaussianLSS requires mu and sigma positive",
                     Family::Pareto2 => "Pareto2LSS requires mu and sigma positive",
+                    Family::PIG => "PIGLSS requires mu and sigma to be positive",
                     _ => "BCCGLSS requires mu and sigma positive",
                 };
                 return refuse(message.to_string());
@@ -370,6 +376,10 @@ fn evaluate(family: Family, row: &[f64]) -> Special {
             sp::nbinom_quantile_affine(p, mu, 1.0 / sigma, nu, 1.0 - nu)
         }
         Family::Poisson => sp::poisson_quantile_affine(p, row[1], 0.0, 1.0),
+        Family::PIG => {
+            let (value, converged) = crate::lss::pig_quantile(p, row[1], row[2]);
+            Special { value, converged }
+        }
         Family::Geometric => {
             let mu = row[1];
             let prob = 1.0 / (1.0 + mu);

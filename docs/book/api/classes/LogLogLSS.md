@@ -17,7 +17,7 @@ Negative log-likelihood, gradients, and risk match R
 offset minimizes the log-logistic negative log-likelihood; its value can
 differ from the initialization used by R's `gamboostLSS`.
 
-Source: [`python/mboostrs/gamlss.py` lines 3040-3072](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3040-L3072)
+Source: [`python/mboostrs/gamlss.py` lines 3110-3142](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3110-L3142)
 
 ## Members
 
@@ -42,4 +42,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 3052-3058](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3052-L3058)
+Source: [`python/mboostrs/gamlss.py` lines 3122-3128](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3122-L3128)

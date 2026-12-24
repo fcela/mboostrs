@@ -29,7 +29,7 @@ a log-normal accelerated-failure-time model, matching R
 `gamboostLSS::LogNormalLSS()`. A plain positive response is the case
 with every status 1.
 
-Source: [`python/mboostrs/gamlss.py` lines 2998-3037](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2998-L3037)
+Source: [`python/mboostrs/gamlss.py` lines 3068-3107](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3068-L3107)
 
 ## Members
 
@@ -54,4 +54,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 3021-3027](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3021-L3027)
+Source: [`python/mboostrs/gamlss.py` lines 3091-3097](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L3091-L3097)

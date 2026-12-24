@@ -6,6 +6,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed: tensor REML fits, count distributions and distributional formulas
+
+- A `gam` with tensor terms beside their main effects no longer depends on the
+  order of the rows. Redundant tensor columns are dropped before the fit, and
+  among tied columns rounding chose which; reordering the rows of one example
+  moved its fitted values by up to 0.65. Ties are now settled by column
+  position. Fits of such formulas change once with this release.
+- Poisson, binomial, negative binomial and Cox `gam` fits with tensor terms are
+  faster: the example of two tensor terms on 1,100 rows takes 22 seconds,
+  against 213 when it was reported (#297).
+- `PIGLSS` has `pmf`, `pdf`, `cdf`, `quantile` and `simulate`, and every LSS
+  family now has `simulate`, in Python and R (#270).
+- Per-parameter formulas may name the response once:
+  `{"mu": "y ~ bbs(x)", "sigma": "~ bols(x)"}` (#284).
+- `gamboostLSS` warns when trees in the `sigma` formula leave some rows a very
+  small scale, which happens when `mstop` is too large, and names the
+  cross-validation call that chooses it (#280).
+- Using `fit.oof_predictions` as an array without calling it raises an error
+  that says to call it, instead of producing a scalar (#300).
+
 ### Fixed: cyclic smooths, scoring, survival tuning and saved models
 
 - `bbs(x, cyclic=True)` now joins at the two ends of its period and matches R's
