@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `autofit` warns when the target looks like an ordered rating (#221), when
   counts have more zeros than a negative binomial with the same means (#219),
   and when residuals have heavy tails (#268), and names the family to use.
+- `autofit(groups=...)` warns when a predictor strongly associated with the
+  target is associated with it to a different degree in different groups, which
+  held-out groups cannot validate for a new one (#238).
 - `summary()` lists the predictors a Kumo specification left out of every kept
   stage (#216), and says that grouped folds measure the error on new groups
   (#217).

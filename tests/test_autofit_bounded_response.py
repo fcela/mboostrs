@@ -131,3 +131,18 @@ def test_grouped_summary_says_which_error_the_cv_risk_is():
     df = pl.DataFrame({"x": x, "store": store, "y": x + rng.normal(size=40)[store] + rng.normal(size=600)})
     model = mb.autofit(df, "y", groups="store", surrogate="none", seed=0)
     assert "the CV risk is the error on new groups" in model.summary()
+
+
+@pytest.mark.parametrize("agreement, reported", [((0.92, 0.82), True), ((0.88, 0.88), False)])
+def test_a_predictor_that_works_differently_by_group_is_reported(agreement, reported):
+    rng = np.random.default_rng(7)
+    parts = []
+    for site, agree in zip("AB", agreement, strict=True):
+        x = rng.normal(size=600)
+        y = (rng.random(600) < _inv_logit(x)).astype(int)
+        copy = np.where(rng.random(600) < agree, y, 1 - y).astype(float)
+        parts.append(pl.DataFrame({"x": x, "copy": copy, "site": [site] * 600, "y": y}))
+    model, messages = _fit(pl.concat(parts), groups="site")
+    assert (model.stability_note is not None) is reported
+    assert any("'copy' is strongly associated" in m for m in messages) is reported
+    assert ("Stability across groups:" in model.summary()) is reported

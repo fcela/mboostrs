@@ -1231,6 +1231,11 @@ class StagedBoostModel:
     shape_note: str | None = None
     #: Set by `autofit` when the target is computable from predictor columns.
     leakage_note: str | None = None
+    #: Set by `autofit` with ``groups=`` when a predictor strongly associated
+    #: with the target is associated with it to a different degree in
+    #: different groups, so that held-out groups do not show how it will
+    #: behave in a new one.
+    stability_note: str | None = None
     #: Interaction pairs and main effects the interaction radar added to a
     #: surrogate specification that named neither column (``from_spec``):
     #: ``("pair", left, right)`` and ``("main", column, "")`` entries.
@@ -1394,6 +1399,7 @@ class StagedBoostModel:
         m.search_constraints = self.search_constraints
         m.shape_note = self.shape_note
         m.leakage_note = self.leakage_note
+        m.stability_note = self.stability_note
         m.spec_rescue = self.spec_rescue
         m.budget_note = self.budget_note
         m.phase_seconds = dict(self.phase_seconds)
@@ -2500,6 +2506,8 @@ class StagedBoostModel:
             lines.append(self.cv_risk_note)
         if self.leakage_note:
             lines.append(f"Leakage: {self.leakage_note}")
+        if self.stability_note:
+            lines.append(f"Stability across groups: {self.stability_note}")
         if self.shape_note:
             lines.append(f"Residual shape: {self.shape_note}")
         if self.spec_rescue:
@@ -4423,8 +4431,97 @@ def _target_identity_note(df: pl.DataFrame, target: str, candidates=None) -> str
     return None
 
 
+#: A predictor is reported as unstable across groups when its mean within-group
+#: correlation with the target is at least this strong, and the between-group
+#: standard deviation of the Fisher-transformed correlations at least that large.
+_STABILITY_MIN_CORR = 0.5
+_STABILITY_MIN_SPREAD = 0.15
+
+
+def _corr_with_variance(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
+    """Correlation, and the sampling variance of its Fisher transform.
+
+    The variance comes from the influence values of the correlation, because the
+    usual ``1 / (n - 3)`` holds for normal data and is several times too small
+    for two binary variables. It is never taken below ``1 / (n - 3)``.
+    """
+    zx, zy = (x - x.mean()) / x.std(), (y - y.mean()) / y.std()
+    corr = float(np.clip(np.mean(zx * zy), -0.9999, 0.9999))
+    influence = zx * zy - 0.5 * corr * (zx**2 + zy**2)
+    variance = float(np.mean(influence**2)) / (x.size - 3) / (1.0 - corr**2) ** 2
+    return corr, max(variance, 1.0 / (x.size - 3))
+
+
+def _group_stability_note(model: StagedBoostModel) -> str | None:
+    """Names the strong predictor whose association with the target varies most by group.
+
+    Within each group of 50 rows or more, takes the correlation of the predictor
+    with the target, and compares the groups with Cochran's Q on the
+    Fisher-transformed correlations.
+    """
+    from mboostrs.formula import _formula_columns
+
+    data, y = model._data, model._y
+    if not model.groups or data is None or y is None:
+        return None
+    used = _formula_columns(" + ".join(s.spec.rhs for s in model.active_stages), data)
+    keep = np.isfinite(y)
+    if model._weights is not None:
+        keep &= model._weights > 0.0
+    worst: tuple[float, str] | None = None
+    for group in model.groups:
+        if group not in data.columns:
+            continue
+        labels = data[group].cast(pl.Utf8).fill_null("missing").to_numpy()
+        rows_of = {str(g): np.flatnonzero(keep & (labels == g)) for g in np.unique(labels)}
+        rows_of = {g: rows for g, rows in rows_of.items() if rows.size >= 50}
+        if len(rows_of) < 2:
+            continue
+        for col in used:
+            if col == model.target or col in model.groups or not data[col].dtype.is_numeric():
+                continue
+            x = data[col].cast(pl.Float64).to_numpy()
+            found = []
+            for g, rows in rows_of.items():
+                rows = rows[np.isfinite(x[rows])]
+                if rows.size >= 50 and np.ptp(x[rows]) > 0.0 and np.ptp(y[rows]) > 0.0:
+                    corr_g, var_g = _corr_with_variance(x[rows], y[rows])
+                    found.append((corr_g, g, 1.0 / var_g))
+            if len(found) < 2:
+                continue
+            corr = np.array([f[0] for f in found])
+            info = np.array([f[2] for f in found])
+            z = np.arctanh(corr)
+            mean = float(np.sum(info * z) / np.sum(info))
+            if abs(math.tanh(mean)) < _STABILITY_MIN_CORR:
+                continue
+            q, dof = float(np.sum(info * (z - mean) ** 2)), len(found) - 1
+            between = max(q - dof, 0.0) / float(np.sum(info) - np.sum(info**2) / np.sum(info))
+            # Q is chi-squared with `dof` degrees of freedom under equal
+            # correlations; Wilson-Hilferty gives its normal score.
+            cut = 2.0 / (9.0 * dof)
+            score = ((q / dof) ** (1.0 / 3.0) - (1.0 - cut)) / math.sqrt(cut)
+            if score < 3.5 or math.sqrt(between) < _STABILITY_MIN_SPREAD:
+                continue
+            low, high = min(found), max(found)
+            if worst is None or between > worst[0]:
+                worst = (between, (
+                    f"{col!r} is strongly associated with {model.target!r}, and by a different "
+                    f"amount in each {group}: the correlation runs from {low[0]:.2f} "
+                    f"({group} {low[1]}) to {high[0]:.2f} ({group} {high[1]}). Held-out groups "
+                    f"cannot show how it behaves in a new {group}, so cv_risk may be far too "
+                    f"optimistic there. If {col!r} is recorded with or after the outcome, or "
+                    f"depends on how each {group} records data, refit without it"
+                ))
+    return None if worst is None else worst[1]
+
+
 def _attach_shape_note(model: StagedBoostModel, family: Any) -> StagedBoostModel:
-    """Record and warn on residual shape when ``family="auto"`` kept Gaussian."""
+    """Record and warn on what the fit's own numbers do not show: residual shape
+    and family limits under ``family="auto"``, and stability across ``groups=``."""
+    model.stability_note = _group_stability_note(model)
+    if model.stability_note is not None:
+        warnings.warn(f"autofit: {model.stability_note}.", RuntimeWarning, stacklevel=3)
     if isinstance(family, str) and family.strip().lower() == "auto":
         note = _residual_shape_note(model)
         if note is not None:
