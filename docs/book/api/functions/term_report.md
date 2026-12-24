@@ -22,7 +22,8 @@ term_report(
     na_action='error',
     fit_budget=None,
     extrapolation='warn',
-    step='fixed'
+    step='auto',
+    offset=None
 )
 ```
 
@@ -75,4 +76,7 @@ range edge, `"error"` refuses, and `"allow"` predicts silently.
 `"line_search"`), as in `cv_risk`; score a specification with the rule
 it will be fitted with.
 
-Source: [`python/mboostrs/explore.py` lines 2278-2407](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2278-L2407)
+`offset` is a per-row offset on the link scale, such as log exposure,
+used in every fit and every held-out prediction.
+
+Source: [`python/mboostrs/explore.py` lines 2321-2455](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2321-L2455)

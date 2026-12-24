@@ -11,7 +11,7 @@ boost_control(
     nu: float = 0.1,
     risk: str = 'inbag',
     trace: bool = False,
-    step: str = 'fixed',
+    step: str = 'auto',
     step_iterations: int = 4,
     selection: str = 'inbag',
     selection_folds: int = 5,
@@ -26,8 +26,8 @@ step length of a tenth. See `BoostControl` for what each field
 means and how to choose it.
 
 `mstop` must be at least 1, `nu` in `(0, 1]`, and `risk` one of
-`"inbag"`, `"oobag"`, `"none"`. `step` must be `"fixed"` or
-`"line_search"`, and `step_iterations` at least 1. `selection` must be
+`"inbag"`, `"oobag"`, `"none"`. `step` must be `"auto"`,
+`"fixed"` or `"line_search"`, and `step_iterations` at least 1. `selection` must be
 `"inbag"`, `"oob"` or `"cv"`, `selection_folds` at least 2, and
 `selection_seed` `None` or a non-negative integer below `2**64`.
 
@@ -103,7 +103,7 @@ a model past its `mstop` refits it from the start.
 - `nu` (float, default 0.1): Step length in `(0, 1]`.
 - `risk` ({"inbag", "oobag", "none"}, default "inbag"): Which risk the recorded path holds.
 - `trace` (bool, default False): Print the risk at each iteration to stderr.
-- `step` ({"fixed", "line_search"}, default "fixed"): Step-length rule; see `BoostControl`.
+- `step` ({"auto", "fixed", "line_search"}, default "auto"): Step-length rule; see `BoostControl`.
 - `step_iterations` (int, default 4): Golden-section steps per iteration under `step="line_search"`;
   at least 1.
 - `selection` ({"inbag", "oob", "cv"}, default "inbag"): Which rows a candidate learner's error is measured on when choosing
@@ -124,4 +124,4 @@ BoostControl
 - `ValueError`: If any argument is outside the ranges above (`mstop`, `nu` and
 `risk` are checked by the Rust constructor).
 
-Source: [`python/mboostrs/_control.py` lines 104-252](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L104-L252)
+Source: [`python/mboostrs/_control.py` lines 108-256](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L108-L256)

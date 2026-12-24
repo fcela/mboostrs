@@ -636,7 +636,7 @@ _BCONSTRAINED_CALL_RE = re.compile(rf"^bconstrained\s*\(\s*({N})\s*(?:,\s*(.*))?
 _BUSER_CALL_RE = re.compile(rf"^buser\s*\(\s*({N})\s*(?:,\s*(.*))?\s*\)$", re.DOTALL)
 
 _KWARG_RE = re.compile(
-    r"""([\w.]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|(c\s*\([^)]*\))|([a-zA-Z]\w*\s*\((?:[^()]|\([^()]*\))*\))"""
+    r"""([\w.]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|((?:c\s*)?\([^)]*\)|\[[^\]]*\])|([a-zA-Z]\w*\s*\((?:[^()]|\([^()]*\))*\))"""
     r"""|(`(?:[^`\\]|\\.)+`|[^,)]+))""")
 
 
@@ -646,7 +646,9 @@ def _kwarg_value(m) -> str:
     if m.group(3) is not None:
         return m.group(3)
     if m.group(4) is not None:
-        return m.group(4).strip()
+        vector = m.group(4).strip()
+        # A Python tuple or list reads as the R vector c(...).
+        return vector if vector.startswith("c") else f"c({vector[1:-1].rstrip(', ')})"
     if m.group(5) is not None:
         return m.group(5).strip()
     return unquote_name(m.group(6))
@@ -912,7 +914,7 @@ def _parse_bbs_kwargs(kwargs_str: str) -> dict:
             kwargs[key] = _kwarg_bool(val, key, "bbs")
         elif key == "cyclic":
             kwargs[key] = _kwarg_bool(val, key, "bbs")
-        elif key == "boundary.knots":
+        elif key in ("boundary.knots", "boundary_knots"):
             parts = val.strip("c()")
             lo, hi = [float(x.strip()) for x in parts.split(",")]
             kwargs["boundary_knots"] = (lo, hi)

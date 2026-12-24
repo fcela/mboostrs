@@ -266,7 +266,11 @@ def _decode(value):
             raise ValueError(
                 f"unknown distributional family {value['name']!r} in artifact"
             )
-        return _construct_checked(cls, _decode(value["params"]), value["name"])
+        params = _decode(value["params"])
+        if hasattr(cls, "mu_link"):
+            # An artifact without the setting predates it: mu had an identity link.
+            params.setdefault("mu_link", "identity")
+        return _construct_checked(cls, params, value["name"])
     if kind == "learner":
         from mboostrs import learners
 

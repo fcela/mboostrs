@@ -17,7 +17,8 @@ design (one column per level) is Ridge-penalized by K.
 
 Args:
     name: predictor name in the data frame (must be a factor/column
-          whose integer codes give the region levels, 1-based).
+          whose integer codes 0, 1, ..., n_levels - 1 give the row of
+          `K` for each region).
     K: neighbourhood penalty matrix (n_levels x n_levels), in graph
        Laplacian form: `K[i, i]` is the number of neighbours of region
        `i`, `K[i, j] = -1` when `i` and `j` are adjacent, and 0
@@ -37,4 +38,4 @@ Args:
     bins: optional quantile-bin count per coordinate axis. Only occupied
         two-dimensional cells are stored.
 
-Source: [`python/mboostrs/learners.py` lines 617-657](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L617-L657)
+Source: [`python/mboostrs/learners.py` lines 617-658](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/learners.py#L617-L658)

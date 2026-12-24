@@ -70,7 +70,7 @@ The example fits an additive model with a linear term in `x` and a P-spline in
 the lowest risk over five cross-validation folds, and predicts at that
 iteration on the scale of `y`.
 
-For automatic or layered modeling on a new table, use `mb.autofit` or `mb.staged`:
+`mb.autofit` builds an automatic baseline to compare with your own specification:
 
 ```python
 auto = mb.autofit(data, "y", folds=5, seed=0)

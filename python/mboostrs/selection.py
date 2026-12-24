@@ -31,6 +31,7 @@ import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
+import polars as pl
 
 from mboostrs import _rust
 from mboostrs._names import IDENT_SRC as IDENT
@@ -165,8 +166,10 @@ def _terms(formula, data):
     a term to expand or to refit.
     """
     from mboostrs.formula import _signed_terms, data_columns, expand_formula
+    from mboostrs.transforms import lower_products
 
     lhs, _, rhs = partition_tilde(formula)
+    rhs = lower_products(rhs, data)
     columns = set(data_columns(data))
     kept = [(sign, term) for sign, term in _signed_terms(rhs)
             if not (term in ("0", "1") and term not in columns and sign == "+")]
@@ -835,6 +838,65 @@ class GamRefit:
     #: The caller's per-row offset of the fitting rows (zeros when none was
     #: given), which :meth:`residuals` adds back to the training prediction.
     _offset: object = field(repr=False, compare=False, default=None)
+    #: Factor from the offset's scale to the refit's link. It is 2 for the refit
+    #: of a boosted Binomial model, whose offset is on half the log-odds.
+    _offset_scale: float = field(repr=False, compare=False, default=1.0)
+    #: The response side of the fitted formula.
+    _response: object = field(repr=False, compare=False, default=None)
+    #: The cluster columns the standard errors allow for; see :meth:`clustered`.
+    clusters: tuple = ()
+
+    def clustered(self, by):
+        """This fit with standard errors that allow dependence within clusters.
+
+        ``by`` names one column of the fitting data, such as the date or the
+        shop, or several, such as ``["date", "shop"]``. The estimates are
+        unchanged. The covariance, and with it :meth:`coef`, :meth:`effects`,
+        :meth:`contrast`, the intervals of :meth:`predict` and the term tests,
+        no longer assumes that rows of one cluster are independent::
+
+            fit = mb.gam("sales ~ bbs(temperature) + brandom(shop)", d)
+            fit.clustered("date").summary()
+
+        Use it for a column that takes one value per cluster. Weather recorded
+        once a day for 60 shops has as many independent values as there are
+        days, not as there are rows; when shops also share daily shocks the
+        model leaves out, the ordinary standard error is too small, by a factor
+        that grows with the number of shops.
+
+        The covariance is the sandwich of the clusters' summed scores, with the
+        smoothing-bias part of the Bayesian covariance added back, as mgcv's
+        ``vcov(sandwich = TRUE)`` does. Several columns are combined as in
+        Cameron, Gelbach and Miller (2011). It relies on many clusters: with
+        fewer than about 20 the errors are too small, and a warning says so. A
+        random effect of the cluster column itself keeps an error that is only
+        meaningful from the ordinary fit.
+        """
+        from dataclasses import replace
+
+        if self._held_model is not None or self._training_data is None or self._y is None:
+            raise ValueError("clustered errors need a fit that kept its training rows and holds no "
+                             "boosted contribution fixed")
+        names = [by] if isinstance(by, str) else list(by)
+        if not names:
+            raise ValueError("by must name at least one column")
+        codes = []
+        for name in names:
+            labels, coded = np.unique(np.asarray(_column(self._training_data, name)).astype(str),
+                                      return_inverse=True)
+            if len(labels) < 20:
+                warnings.warn(f"{name!r} has {len(labels)} clusters; clustered standard errors are "
+                              "too small with fewer than about 20", UserWarning, stacklevel=2)
+            codes.append(coded.ravel().astype(np.uint32).tolist())
+        y = np.ascontiguousarray(self._y, dtype=float)
+        ones = np.ones_like(y)
+        weights = ones if self._weights is None else self._weights
+        offset = 0 * ones if self._offset is None else self._offset * self._offset_scale
+        core = self._core.clustered(
+            *self._design_rows(self._training_data, "error"), y,
+            np.ascontiguousarray(weights, dtype=float), np.ascontiguousarray(offset, dtype=float),
+            self.family, codes)
+        return replace(self, _core=core, clusters=tuple(names))
 
     def residuals(self, type="response"):
         """Response residuals ``y - fitted`` of the fitting rows, in row order.
@@ -977,6 +1039,8 @@ class GamRefit:
                   ("Log-likelihood", self.loglik)]
         if self.theta is not None:
             header.append(("Theta", float(self.theta)))
+        if self.clusters:
+            header.append(("Standard errors", f"clustered by {', '.join(self.clusters)}"))
         dispersion = self.dispersion
         if dispersion is not None:
             header.append(("Pearson dispersion", dispersion))
@@ -1514,8 +1578,11 @@ class GamRefit:
         one-time ``UserWarning`` per refit naming that scale, as the boosted
         models' ``predict`` does; pass ``type="link"`` explicitly for the
         link scale without the warning. ``unseen_levels`` is as in :meth:`effects`. ``offset`` is the new
-        rows' offset (log exposure) when the model was fitted with one; it is
-        added to the linear predictor.
+        rows' offset (log exposure), or the name of a column of `newdata` that
+        holds it, added to the linear predictor. A model
+        fitted with an offset requires it, as the boosted models do;
+        ``offset=0`` gives the prediction at a zero offset, such as the rate
+        per unit of exposure.
 
         ``extrapolation`` is as for :meth:`GAMBoostModel.predict`, applied to
         the covariates of the spline terms (``bbs``, ``bspatial`` and the
@@ -1555,6 +1622,9 @@ class GamRefit:
         inverse link when ``type="response"``. ``level`` is the coverage;
         ``corrected=True`` uses the covariance corrected for the uncertainty of
         the smoothing parameters; ``output`` is as for other frames. The
+        interval is for the fitted function: at a ``brandom`` group the fit
+        never saw it leaves out the variance of the group effects, which
+        :meth:`predict_uncertainty` includes. The
         interval is conditional on the held terms (``held``) and on the
         chosen terms, as :meth:`effects` is.
 
@@ -1573,6 +1643,16 @@ class GamRefit:
             type = "link"
         if type not in ("link", "response"):
             raise ValueError('type must be "link" or "response"')
+        if offset is None and self._offset is not None and np.any(self._offset):
+            raise ValueError(
+                "this model was fitted with a per-observation offset; predicting "
+                f"{_frame_rows(newdata)} rows needs offset=, one known contribution per "
+                "row (for a rate model, log(exposure) of the rows). offset=0 gives the "
+                "prediction at a zero offset, such as the rate per unit of exposure.")
+        if offset is not None:
+            if isinstance(offset, str):
+                offset = _column(newdata, offset)
+            offset = self._offset_scale * np.asarray(offset, dtype=float)
         maybe_warn_link_scale(self, type_was_default, method="predict",
                               scale=(_refit_scale_label(self.family, self.link), self.family))
         pairs = _range_rows(self._ranges, newdata)
@@ -1721,6 +1801,9 @@ class GamRefit:
         - ``epistemic`` is the Bayesian posterior standard error of the
           conditional mean ``sqrt(x' V x)`` (with Wood's smoothing-parameter
           correction when ``corrected=True``).
+          A row whose ``brandom`` group the fit never saw (allowed by
+          ``unseen_levels="zero_effect"`` or ``"average"``) also has the
+          estimated variance of the group effects in ``epistemic``.
         - ``aleatoric="homoscedastic"`` uses the REML residual scale
           ``sigma**2``; ``"heteroscedastic"`` fits a CV-regularized smooth
           log-variance model to leverage-adjusted squared residuals.
@@ -1762,7 +1845,8 @@ class GamRefit:
 
         Returns the PSD epistemic covariance ``X_star @ V_beta @ X_star.T``
         across the rows of ``newdata`` (enabling coherent sums, differences,
-        and joint posterior draws). Pass ``include_aleatoric=True`` on a
+        and joint posterior draws). Rows of a ``brandom`` group the fit never
+        saw also share the estimated variance of the group effects. Pass ``include_aleatoric=True`` on a
         Gaussian refit to add ``diag(aleatoric_var)``.
         """
         from mboostrs.uncertainty import gam_refit_predict_cov
@@ -1850,9 +1934,10 @@ def _refit_scale_label(family, link):
         return None
     return _REFIT_SCALE_LABELS.get(family, f"{link} scale")
 
-#: One column, bare or under a log/sqrt transform, with the term's options.
+#: One column, bare or under a log/sqrt transform, or arithmetic over columns
+#: in ``I(...)``, with the term's options.
 _REFIT_TERM = re.compile(
-    rf"^\s*(bbs|bols|brandom)\s*\(\s*(?:(?:log|sqrt)\(\s*{IDENT}\s*\)"
+    rf"^\s*(bbs|bols|brandom)\s*\(\s*(?:(?:log|sqrt)\(\s*{IDENT}\s*\)|I\([^()]+\)"
     rf"|{IDENT})\s*(,.*)?\)\s*$",
     re.DOTALL)
 _REFIT_SPATIAL = re.compile(
@@ -2521,10 +2606,10 @@ def gam_refit(model, terms=None, *, which="selected", unsupported="error"):
     raw_offset = (bundle.get("raw_arguments") or {}).get("offset")
     row_offset = (np.asarray(raw_offset, dtype=float).ravel()
                   if raw_offset is not None and np.ndim(raw_offset) > 0 else None)
-    offset = np.zeros(n) if row_offset is None else row_offset.copy()
     # mboostrs' Binomial predictor is half the log-odds; the refit's is the
-    # log-odds, so a held term's boosted contribution is doubled.
+    # log-odds, so the offset and a held term's boosted contribution are doubled.
     held_scale = 2.0 if family == "Binomial" else 1.0
+    offset = np.zeros(n) if row_offset is None else held_scale * row_offset
     if held_learners:
         offset = offset + held_scale * sum(
             np.asarray(model.predict(newdata=data, which=name), dtype=float).ravel()
@@ -2566,7 +2651,8 @@ def gam_refit(model, terms=None, *, which="selected", unsupported="error"):
                      _held_learners=held_learners, _held_scale=held_scale,
                      _impute=impute, _training_data=data, _weights=w,
                      _y=np.ascontiguousarray(y, dtype=float), _offset=row_offset,
-                     _ranges=_training_ranges(terms, data))
+                     _offset_scale=held_scale,
+                     _response=lhs.strip(), _ranges=_training_ranges(terms, data))
     note = _overdispersion_note(refit.dispersion)
     if note:
         warnings.warn(f"gam_refit: {note}", UserWarning, stacklevel=3)
@@ -2682,6 +2768,69 @@ def _linear_dependence(terms, data):
 #: Lag-1 residual autocorrelation, in row order, above which a refit's
 #: summary and `mb.gam` say that its p-values assume independent rows.
 SERIAL_NOTE_THRESHOLD = 0.5
+
+
+#: Dependence of residuals within the values of a column (1 for independent
+#: rows) and its standard errors above 1 from which `mb.gam` warns.
+CLUSTER_NOTE_RATIO = 1.5
+CLUSTER_NOTE_Z = 4.0
+
+
+def _cluster_note(fit, data, response):
+    """The sentence that names terms whose columns take one value per day, or
+    per shop, when residuals of one day or shop move together; "" otherwise."""
+    from mboostrs import _rust
+    from mboostrs._names import unquote_name
+
+    try:
+        residual = fit.residuals()
+    except (ValueError, NotImplementedError, TypeError):
+        return ""
+    if not isinstance(data, pl.DataFrame):
+        names = list(data.keys() if isinstance(data, dict) else data.columns)
+        frame = pl.DataFrame({str(n): np.asarray(_column(data, n)) for n in names}, strict=False)
+    else:
+        frame = data
+    n = frame.height
+    if len(residual) != n or not np.isfinite(residual).all():
+        return ""
+    if fit.family != "Gaussian":
+        # Rows with a larger mean vary more; compare them on one scale.
+        mean = np.clip(np.asarray(fit._y, dtype=float) - residual, 1e-8, None)
+        variance = {"Binomial": mean * (1 - mean), "Poisson": mean,
+                    "GammaReg": mean**2}.get(fit.family, mean + mean**2 / (fit.theta or np.inf))
+        residual = residual / np.sqrt(np.clip(variance, 1e-8, None))
+    # A column with a random effect has its groups' levels in the model.
+    own = {t for t in fit.terms if t.lstrip().startswith("brandom")}
+    grouped = {name for t in own for name in _term_margins(t)}
+    read = {t: [c for c in _term_margins(t) if c in frame.columns] for t in fit.terms if t not in own}
+    used = {c for names in read.values() for c in names}
+    found = []
+    for name in frame.columns:
+        if name in used | grouped | {unquote_name(response)} or frame[name].dtype.is_float():
+            continue
+        try:
+            codes = frame[name].rank("dense").to_numpy() - 1
+        except pl.exceptions.PolarsError:
+            continue
+        if frame[name].null_count():
+            continue
+        count = int(codes.max()) + 1
+        if not 10 <= count <= n / 3:
+            continue
+        ratio, z = _rust.cluster_dependence(residual.tolist(), codes.astype(np.uint32).tolist(), count)
+        if ratio > CLUSTER_NOTE_RATIO and z > CLUSTER_NOTE_Z:
+            fixed = [t for t, names in read.items() if names and frame.select(
+                pl.struct([name, *names]).n_unique()).item() == count]
+            if fixed:
+                found.append((ratio, name, count, fixed))
+    if not found:
+        return ""
+    ratio, name, count, fixed = max(found, key=lambda row: row[0])
+    return (f"{', '.join(fixed)} take{'s' if len(fixed) == 1 else ''} one value per {name} ({count} "
+            f"values, {n} rows), and residuals of the same {name} move together. Standard errors and "
+            f"p-values of such terms treat the rows as independent and are too small, by a factor of "
+            f"about {np.sqrt(ratio):.1f}. Use fit.clustered({name!r}).")
 
 
 def _serial_dependence_note(lag_one):
@@ -2889,6 +3038,8 @@ class GamlssRefit:
     #: predictor is the intercept, so `intercepts` is their coefficient and
     #: `vcov()` its variance.
     intercept_only: tuple = ()
+    #: The response column's name, for tables that show the observed values.
+    _response: object = field(repr=False, compare=False, default=None)
     #: ``{parameter: standard deviation of its training linear predictor}``,
     #: computed on first use by the edge-slope check of :meth:`predict`.
     _link_sd_cache: object = field(repr=False, compare=False, default=None)
@@ -3196,7 +3347,8 @@ class GamlssRefit:
         uncertainty and heteroscedastic scale uncertainty propagate via the
         exact law of total variance (``std**2 == epistemic**2 + aleatoric**2``).
         Supported for ``GaussianLSS``, ``StudentTLSS``, ``GammaLSS``, and
-        ``LogNormalLSS``.
+        ``LogNormalLSS``. A row whose ``brandom`` group the fit never saw also
+        has the estimated variance of the group effects in ``epistemic``.
         """
         from mboostrs.uncertainty import gamlss_refit_predict_uncertainty
 
@@ -3285,8 +3437,14 @@ class GamlssRefit:
         """
         from mboostrs.summary import Summary, SummaryTable
 
+        def smoothing_value(value):
+            # A tensor term has one smoothing parameter per margin.
+            if isinstance(value, (tuple, list, np.ndarray)):
+                return ", ".join(f"{float(v):.4g}" for v in value)
+            return float(value)
+
         rows = [[parameter, term, float(self.edf[parameter][term]),
-                 float(self.smoothing[parameter][term])]
+                 smoothing_value(self.smoothing[parameter][term])]
                 for parameter in self.parameters
                 for term in self.edf.get(parameter, {})]
         table = SummaryTable(None, ["parameter", "term", "edf", "smoothing"], rows)
@@ -3541,6 +3699,7 @@ def gamlss_refit(model, terms=None, *, which="selected", factor_ridge=False):
         intercept_only=tuple(p for p in params if not chosen[p]),
         _blocks={p: tuple(parts[p][0]) for p in params}, _core=core,
         _replay=getattr(model, "_replay_newdata", None), _training_data=model._data,
-        _family=family, _ranges={p: _training_ranges(chosen[p], data) for p in params})
+        _family=family, _ranges={p: _training_ranges(chosen[p], data) for p in params},
+        _response=getattr(model, "_response_name", None))
     _warn_lss_dependence(refit, "gamlss_refit")
     return refit

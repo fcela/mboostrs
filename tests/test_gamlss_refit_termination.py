@@ -65,8 +65,9 @@ def test_gamlss_refit_of_overlapping_tensors_and_by_smooths_terminates():
     # The work is bounded whatever the machine: before the fix a single
     # criterion evaluation could take 200 inner iterations, and the refit
     # took tens of thousands of them. The wall-clock bound is loose, for
-    # slow or busy machines.
-    assert conv["inner_iterations"] < 2000, conv
+    # slow or busy machines. A search that stops short is repeated from heavier
+    # smoothing, which adds its iterations to the count.
+    assert conv["inner_iterations"] < 4000, conv
     assert seconds < 600, (seconds, conv)
     assert np.isfinite(refit.reml_score)
     pred = refit.predict(data)

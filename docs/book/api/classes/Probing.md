@@ -17,7 +17,7 @@ Probing(
 
 Result of `probe`: selected terms, the first shadow, and its entry iteration.
 
-Source: [`python/mboostrs/selection.py` lines 91-116](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/selection.py#L91-L116)
+Source: [`python/mboostrs/selection.py` lines 92-117](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/selection.py#L92-L117)
 
 ## Members
 
@@ -37,7 +37,7 @@ Probing.variables
 
 The data columns the selected terms read, in formula order.
 
-Source: [`python/mboostrs/selection.py` lines 107-110](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/selection.py#L107-L110)
+Source: [`python/mboostrs/selection.py` lines 108-111](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/selection.py#L108-L111)
 
 (probing-to_dict)=
 ## `Probing.to_dict`
@@ -50,4 +50,4 @@ Probing.to_dict(*, include_arrays=False)
 
 A JSON-safe record (the model itself is not exported).
 
-Source: [`python/mboostrs/selection.py` lines 112-116](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/selection.py#L112-L116)
+Source: [`python/mboostrs/selection.py` lines 113-117](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/selection.py#L113-L117)

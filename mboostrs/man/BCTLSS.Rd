@@ -2,10 +2,10 @@
 % Please edit documentation in R/mboostrs_gamlss.R
 \name{BCTLSS}
 \alias{BCTLSS}
-\title{BCTLSS family (Box-Cox t; mu identity, sigma log, nu identity, tau log).
-4 parameters. Requires y > 0. Matches gamlss.dist BCT().}
+\title{BCTLSS family (Box-Cox t; mu log, sigma log, nu identity, tau log).
+4 parameters. Requires y > 0. The density matches gamlss.dist BCT().}
 \usage{
-BCTLSS(stabilization = c("L2", "none", "MAD"))
+BCTLSS(stabilization = c("L2", "none", "MAD"), mu_link = c("log", "identity"))
 }
 \arguments{
 \item{stabilization}{How each negative gradient is scaled before its
@@ -16,11 +16,14 @@ it. \code{"none"} is gamboostLSS's default and reproduces its fits. In
 held-out comparisons \code{"none"} made GammaLSS and LogNormalLSS fits worse
 with every step on the Dutch boys BMI data, as it does in gamboostLSS,
 and \code{"MAD"} overflowed on the polio counts; \code{"L2"} failed on none of them.}
+
+\item{mu_link}{Link of \code{mu}: "log" (default) keeps a predicted \code{mu}
+positive; "identity" is the link of \code{gamlss.dist::BCT()}.}
 }
 \value{
 Family list.
 }
 \description{
-BCTLSS family (Box-Cox t; mu identity, sigma log, nu identity, tau log).
-4 parameters. Requires y > 0. Matches gamlss.dist BCT().
+BCTLSS family (Box-Cox t; mu log, sigma log, nu identity, tau log).
+4 parameters. Requires y > 0. The density matches gamlss.dist BCT().
 }

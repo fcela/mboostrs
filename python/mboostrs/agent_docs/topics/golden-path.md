@@ -45,21 +45,18 @@ the search observed the minimum turn. Reusing `.model` avoids an extra refit.
 If you fit directly with `mb.gamboost`, use
 `control=mb.boost_control(mstop=chosen_count)`; its default count is not CV tuning.
 
-When there is no formula to start from, `mb.autofit(data, "y")` is the
-default first call: it chooses the family and the stages by
-cross-validation and returns a model with the same `predict(newdata)`.
-Its default `surrogate="auto"` lets Kumo propose the specification when
-the `onceover_kumo` add-on is installed with its weights downloaded,
-and mboostrs fits it; check
-`model.surrogate_used` to see which route ran. Read "autofit" for the
-surrogate modes and when autofit is the wrong route, and
-"intelligent-use" for the candidate set autofit belongs in. Its
-`model.cv_risk` is conditional on a specification discovered using
-all labels and optimistic: never compare it with honest CV or an
-untouched-holdout score, and never weight an ensemble by it; an
-honest estimate of a searched spec requires nested CV or untouched
-rows. The explicit path above exposes the folds, stopping search, and
-evaluation.
+This is one pass of the modelling loop. The formula comes from a hypothesis
+about how the data arose. After the fit, diagnose the residuals, revise one
+thing and compare the versions on shared folds; "intelligent-use" works
+through that loop with an example.
+
+Compare your model with flexible ones, such as CatBoost or Kumo, and use
+what they find as ideas for the next version. `mb.autofit(data, "y")` is one
+such automatic baseline. Check `model.surrogate_used` to see whether Kumo proposed its
+specification, and read "autofit" for its limits. Its `model.cv_risk` is
+conditional on a specification discovered using all labels and optimistic:
+never compare it with honest CV or an untouched-holdout score, and never
+weight an ensemble by it. Use nested CV or untouched rows.
 
 ## Adapt the example before running on real data
 

@@ -3953,6 +3953,25 @@ mod warm_continuation {
         assert!(text.contains("nu = 0.1"), "{text}");
         assert!(text.contains("step=\"line_search\""), "{text}");
 
+        // The automatic rule searches only where the fixed step fails.
+        let auto = BoostControl::new(50, 0.1)
+            .unwrap()
+            .with_step(crate::control::StepRule::Auto);
+        let path = FitRequest::new(&auto)
+            .run(&mut make(), y.view(), w.view(), &mut Poisson)
+            .expect("the automatic step must keep the fit finite");
+        assert!(path.risk.windows(2).all(|r| r[1] <= r[0] * (1.0 + 1e-9)));
+
+        let small = y.mapv(|v| (v / 100.0).round());
+        let run = |control: &BoostControl| {
+            FitRequest::new(control)
+                .run(&mut make(), small.view(), w.view(), &mut Poisson)
+                .unwrap()
+        };
+        let (fixed, auto) = (run(&control), run(&auto));
+        assert_eq!(fixed.coefs, auto.coefs);
+        assert_eq!(fixed.risk, auto.risk);
+
         let path = FitRequest::new(&line_search(50, 0.1))
             .run(&mut make(), y.view(), w.view(), &mut Poisson)
             .expect("the line search must keep the fit finite");

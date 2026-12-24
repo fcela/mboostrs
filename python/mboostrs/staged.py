@@ -54,7 +54,8 @@ from typing import Any, Literal
 import numpy as np
 import polars as pl
 
-from mboostrs._control import BoostControl
+from mboostrs._control import boost_control
+from mboostrs._names import quote_name
 from mboostrs.double_model import DoubleModel, lss_family_name
 from mboostrs.families import (
     SURVIVAL_FAMILIES,
@@ -912,6 +913,58 @@ class _ThenAsLevels:
         return _as_levels(out, self.columns)
 
 
+@dataclass(frozen=True)
+class _RecordedSpec:
+    """The contents of a Kumo ``DgpSpec`` in plain Python, as kept in a saved model.
+
+    The compiled ``DgpSpec`` cannot be pickled. A model loaded from a file
+    predicts from this record, so ``onceover_kumo`` need not be installed.
+    """
+
+    target: str | None
+    fidelity: dict[str, Any]
+    record: dict[str, Any]
+
+    @classmethod
+    def of(cls, spec):
+        """`spec` as a record; None, a record or an object without one unchanged."""
+        if spec is None or isinstance(spec, cls) or not hasattr(spec, "to_dict"):
+            return spec
+        return cls(getattr(spec, "target", None), dict(getattr(spec, "fidelity", {}) or {}),
+                   dict(spec.to_dict()))
+
+    def to_dict(self) -> dict[str, Any]:
+        return dict(self.record)
+
+    def apply_transforms(self, frame: pl.DataFrame, include_indices: bool = True) -> pl.DataFrame:
+        """`frame` with the ``log_``, label-pair and index columns that
+        ``DgpSpec.apply_transforms`` adds."""
+        def log(values):
+            return values.fill_nan(1e-9).clip(lower_bound=1e-9).log()
+
+        added = [log(pl.col(f["feature"]).cast(pl.Float64)).alias(f"log_{f['feature']}")
+                 for f in self.record.get("features", ())
+                 if f["transform"] == "log" and f["feature"] in frame.columns]
+        for pair in self.record.get("interactions", ()):
+            names = (pair["var1"], pair["var2"])
+            if pair["kind"] == "cat_cat" and all(c in frame.columns for c in names):
+                added.append(pl.concat_str(
+                    [pl.col(c).cast(pl.String).fill_null("(missing)") for c in names],
+                    separator=":").alias("_x_".join(names)))
+        for index in self.record.get("indices", ()) if include_indices else ():
+            parts = index["components"]
+            if any(c["feature"] not in frame.columns for c in parts):
+                continue
+            total = pl.lit(0.0)
+            for c in parts:
+                raw = pl.col(c["feature"]).cast(pl.Float64)
+                raw = pl.when(raw.is_finite()).then(raw).otherwise(pl.lit(float(c["center"])))
+                value = log(raw) if c["scale_mode"] == "log" else raw
+                total = total + c["weight"] * (value - c["center"]) / max(c["scale"], 1e-9)
+            added.append(total.alias(index["name"]))
+        return frame.with_columns(added) if added else frame
+
+
 @dataclass(frozen=True, eq=False)
 class _SpecTransform:
     """Apply `pre`, the specification's own transforms, then cast the group
@@ -925,6 +978,9 @@ class _SpecTransform:
         out = self.pre(frame) if self.pre is not None else frame
         out = self.spec.apply_transforms(out, include_indices=True)
         return _as_levels(out, self.groups)
+
+    def __reduce__(self):
+        return type(self), (self.pre, _RecordedSpec.of(self.spec), self.groups)
 
 
 # ---------------------------------------------------------------------------
@@ -1131,6 +1187,8 @@ class StagedBoostModel:
     #: residuals, or None. The family probe keys on the response's support;
     #: this note is where shape is reported.
     shape_note: str | None = None
+    #: Set by `autofit` when the target is computable from predictor columns.
+    leakage_note: str | None = None
     #: Interaction pairs and main effects the interaction radar added to a
     #: surrogate specification that named neither column (``from_spec``):
     #: ``("pair", left, right)`` and ``("main", column, "")`` entries.
@@ -1293,6 +1351,7 @@ class StagedBoostModel:
         m.selection_choices = self.selection_choices
         m.search_constraints = self.search_constraints
         m.shape_note = self.shape_note
+        m.leakage_note = self.leakage_note
         m.spec_rescue = self.spec_rescue
         m.budget_note = self.budget_note
         m.phase_seconds = dict(self.phase_seconds)
@@ -1714,7 +1773,7 @@ class StagedBoostModel:
                         form,
                         data,
                         family=self.family,
-                        control=BoostControl(chosen_m, nu, "inbag", False),
+                        control=boost_control(chosen_m, nu),
                         offset=eta_full,
                         weights=weights,
                         na_action=self.na_action,
@@ -1738,7 +1797,7 @@ class StagedBoostModel:
                     used_formula,
                     self._fold_frame(k, tr_idx),
                     family=self.family,
-                    control=BoostControl(chosen_m, nu, "inbag", False),
+                    control=boost_control(chosen_m, nu),
                     offset=fold_eta[k, tr_idx],
                     weights=w_tr,
                     na_action=self.na_action,
@@ -1806,7 +1865,7 @@ class StagedBoostModel:
                         form,
                         self._fold_frame(k, tr_idx),
                         family=self.family,
-                        control=BoostControl(cur_max, nu, "inbag", False),
+                        control=boost_control(cur_max, nu),
                         offset=fold_eta[k, tr_idx],
                         weights=w_tr,
                         na_action=self.na_action,
@@ -1920,7 +1979,7 @@ class StagedBoostModel:
             used_formula,
             data,
             family=self.family,
-            control=BoostControl(best_m, nu, "inbag", False),
+            control=boost_control(best_m, nu),
             offset=eta_full,
             weights=weights,
             na_action=self.na_action,
@@ -2042,11 +2101,46 @@ class StagedBoostModel:
         return pl.DataFrame(cols)
 
     def predict(self, newdata: Any, *, type: str = "response") -> np.ndarray:
-        """Predict on ``newdata`` (automatically replaying ``transform=`` if attached)."""
+        """Predict on ``newdata`` (automatically replaying ``transform=`` if attached).
+
+        A Gaussian model's response-scale predictions are compared with the
+        range of the training response. One
+        :class:`~mboostrs._extrapolation.ExtrapolationWarning` gives the number
+        of rows beyond it by more than 5% of its width and the largest
+        excess. The predictions are returned unchanged.
+        """
         if type not in ("response", "link"):
             raise ValueError(f"type must be 'response' or 'link', got {type!r}")
         dec = self.decompose(newdata)
-        return dec["prediction" if type == "response" else "eta"].to_numpy()
+        out = dec["prediction" if type == "response" else "eta"].to_numpy()
+        if type == "response":
+            self._warn_outside_response_range(out)
+        return out
+
+    def _warn_outside_response_range(self, predicted: np.ndarray) -> None:
+        """Warn when a Gaussian prediction leaves the training response's range.
+
+        The stages are checked one covariate at a time, and a sum of terms can
+        leave the range at a row where no covariate leaves its own.
+        """
+        observed = self._y_raw if self._y_raw is not None else self._y
+        if self.family.__class__.__name__ != "Gaussian" or observed is None:
+            return
+        low, high = float(np.nanmin(observed)), float(np.nanmax(observed))
+        margin = 0.05 * (high - low)
+        excess = np.maximum(low - predicted, predicted - high)
+        outside = excess > margin
+        if not outside.any():
+            return
+        from mboostrs._extrapolation import ExtrapolationWarning
+
+        row = int(np.nanargmax(excess))
+        warnings.warn(
+            f"{int(outside.sum())} of {predicted.size} predictions lie outside the range of "
+            f"the training response, [{low:.4g}, {high:.4g}], by more than 5% of its width; "
+            f"the farthest is {predicted[row]:.4g} at row {row}. They are returned as "
+            "computed. If the response cannot leave that range, clip them with np.clip.",
+            ExtrapolationWarning, stacklevel=3)
 
     def predict_uncertainty(
         self,
@@ -2257,6 +2351,13 @@ class StagedBoostModel:
             return {k: 0.0 for k in vars_map}
         return {k: v / total for k, v in vars_map.items()}
 
+    def __getstate__(self) -> dict[str, Any]:
+        """The state pickle writes: a Kumo specification is stored as its plain record,
+        because the compiled ``DgpSpec`` object cannot be pickled."""
+        state = dict(self.__dict__)
+        state["surrogate_spec"] = _RecordedSpec.of(state.get("surrogate_spec"))
+        return state
+
     def fidelity(self) -> dict[str, Any]:
         """Kumo's specification fidelity or the staged search's fitted and CV gains."""
         if self.surrogate_spec is not None:
@@ -2341,6 +2442,8 @@ class StagedBoostModel:
         )
         if self.cv_risk_note:
             lines.append(self.cv_risk_note)
+        if self.leakage_note:
+            lines.append(f"Leakage: {self.leakage_note}")
         if self.shape_note:
             lines.append(f"Residual shape: {self.shape_note}")
         if self.spec_rescue:
@@ -4030,6 +4133,74 @@ def _residual_shape_note(model: StagedBoostModel) -> str | None:
     )
 
 
+#: Predictor columns beyond which the pairwise target check is skipped: it
+#: compares every pair of numeric columns.
+_IDENTITY_MAX_COLUMNS = 200
+
+
+def _target_identity_note(df: pl.DataFrame, target: str, candidates=None) -> str | None:
+    """The sentence naming predictors that compute the target exactly, or None.
+
+    A rate next to its numerator and denominator, or a total next to its
+    parts, lets any model reproduce the target with an error near zero. The
+    check covers a rescaled copy of the target in one column, and the ratio,
+    product, sum and difference of two columns, on every row where the columns
+    are present.
+    """
+    if not df[target].dtype.is_numeric():
+        return None
+    y = df[target].cast(pl.Float64).to_numpy()
+    names = [c for c in df.columns if c != target and df[c].dtype.is_numeric()
+             and (candidates is None or c in candidates)][:_IDENTITY_MAX_COLUMNS]
+    # A target with few values can be a rule of two indicators without either
+    # recording the outcome.
+    finite = np.isfinite(y)
+    if not names or np.unique(y[finite]).size < 10:
+        return None
+    X = df.select([pl.col(c).cast(pl.Float64) for c in names]).to_numpy()
+    operations = {"/": np.divide, "*": np.multiply, "+": np.add, "-": np.subtract}
+    scale = float(np.max(np.abs(y[finite])))
+
+    def holds(value, rows):
+        ok = np.isfinite(value) & finite[rows]
+        return (ok.sum() >= 0.5 * rows.size
+                and bool(np.all(np.abs(value[ok] - y[rows][ok]) <= 1e-9 * scale)))
+
+    every = np.arange(y.size)
+    for j, name in enumerate(names):
+        ok = np.isfinite(X[:, j]) & finite
+        if ok.sum() < 10 or np.ptp(X[ok, j]) == 0:
+            continue
+        if abs(np.corrcoef(X[ok, j], y[ok])[0, 1]) > 1 - 1e-12:
+            return (f"{target!r} is an exact linear function of the predictor {name!r}, so "
+                    "the reported risk measures arithmetic, not prediction. Drop that column "
+                    "unless it is known before the outcome.")
+    # Most pairs fail on a few rows; only the survivors read the whole column.
+    probe = np.flatnonzero(finite)
+    probe = probe[np.linspace(0, probe.size - 1, min(32, probe.size)).astype(int)]
+    with np.errstate(all="ignore"):
+        for i in range(len(names)):
+            for symbol, operation in operations.items():
+                near = operation(X[probe, i][:, None], X[probe])
+                fits = np.isfinite(near) & (np.abs(near - y[probe][:, None]) <= 1e-9 * scale)
+                usable = np.isfinite(near).sum(axis=0) >= 0.5 * probe.size
+                matches = usable & np.all(fits | ~np.isfinite(near), axis=0)
+                for j in np.flatnonzero(matches).tolist():
+                    if i == j or not holds(operation(X[:, i], X[:, j]), every):
+                        continue
+                    note = (f"{target!r} equals {names[i]} {symbol} {names[j]} on every row, and "
+                            "both are predictors, so the reported risk measures arithmetic, not "
+                            "prediction. Drop the columns that are recorded with the outcome.")
+                    counts = X[np.isfinite(X[:, i]) & np.isfinite(X[:, j])][:, [i, j]]
+                    if (symbol == "/" and np.all((counts >= 0) & (counts == np.round(counts)))
+                            and np.all(counts[:, 0] <= counts[:, 1])):
+                        note += (f" For {names[i]} successes out of {names[j]} trials, "
+                                 f"mb.gam(\"{quote_name(target)} ~ ...\", data, family='binomial', "
+                                 f"weights=data[{names[j]!r}]) weights each rate by its trials.")
+                    return note
+    return None
+
+
 def _attach_shape_note(model: StagedBoostModel, family: Any) -> StagedBoostModel:
     """Record and warn on residual shape when ``family="auto"`` kept Gaussian."""
     if isinstance(family, str) and family.strip().lower() == "auto":
@@ -4252,6 +4423,10 @@ def autofit(  # noqa: C901
         raw_df, target, lss_name, candidates=candidates, mandatory_terms=mandatory_terms,
         heredity=heredity, forbidden_pairs=forbidden_pairs)
 
+    leakage = _target_identity_note(raw_df, target, candidates)
+    if leakage is not None:
+        warnings.warn(f"autofit: {leakage}", RuntimeWarning, stacklevel=2)
+
     budget = _StageBudget(budget_seconds, progress)
     budget.event("setup", "started", n=raw_df.height, p=raw_df.width - 1)
     if lss_name is not None:
@@ -4328,6 +4503,7 @@ def autofit(  # noqa: C901
             _budget=budget,
         )
         m_spec.search_constraints = mean_rules
+        m_spec.leakage_note = leakage
         return _attach_shape_note(budget.finish(m_spec), family)
 
     # Check if we should run Kumo surrogate discovery
@@ -4460,6 +4636,7 @@ def autofit(  # noqa: C901
                     m_kumo.search_constraints = mean_rules
                     # discover_dgp_spec read every row, the response included.
                     m_kumo.selection_choices = _autofit_selection_choices(fam_ev, (), kumo=True)
+                    m_kumo.leakage_note = leakage
                     return _attach_shape_note(budget.finish(m_kumo), family)
                 except (OSError, *_RECOVERABLE_STAGE_ERRORS) as exc:
                     if require_kumo:
@@ -4500,4 +4677,5 @@ def autofit(  # noqa: C901
             f"mboostrs route instead. Pass surrogate='kumo' to raise the error, "
             f"or surrogate='none' to choose the mboostrs route directly.",
             RuntimeWarning, stacklevel=4)
+    m_pure.leakage_note = leakage
     return _attach_shape_note(m_pure, family)

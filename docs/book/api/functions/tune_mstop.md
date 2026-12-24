@@ -16,7 +16,7 @@ tune_mstop(
     extensions=None,
     max_mstop=10000,
     seed=0,
-    step='fixed',
+    step='auto',
     score='family',
     score_parameter=None,
     unseen_levels='average',
@@ -77,7 +77,7 @@ a response score counts every grid up to the limit.
 - `extensions` (int, optional): How many times the grid may double; `None` (default) doubles until
   the risk turns or `max_mstop` is reached.
 - `max_mstop` (int): The largest step count searched.
-- `step` ({"fixed", "line_search"}): The step rule (see `mboostrs.boost_control`). `"line_search"`
+- `step` ({"auto", "fixed", "line_search"}): The step rule (see `mboostrs.boost_control`). `"line_search"`
   scales each step by a one-dimensional search, which keeps a Poisson,
   negative binomial or gamma fit of a large response from overflowing
   its inverse link in the first steps.
@@ -124,4 +124,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `NotImplementedError`
 
-Source: [`python/mboostrs/explore.py` lines 1424-1648](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1424-L1648)
+Source: [`python/mboostrs/explore.py` lines 1460-1684](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1460-L1684)

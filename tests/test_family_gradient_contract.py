@@ -129,9 +129,8 @@ def test_lss_family_gradient(name):
 
 @pytest.mark.parametrize("name", ["BCTLSS", "BCPELSS"])
 def test_box_cox_t_and_power_exponential_gradient(name):
-    # mu has an identity link here, so it is evaluated near the data's scale.
     rng = np.random.default_rng(3)
     y = rng.gamma(3, 1, N)
-    base = [3.0, np.log(0.3), 0.0, np.log(5.0)]
+    base = [np.log(3.0), np.log(0.3), 0.0, np.log(5.0)]
     etas = [b + rng.normal(0, 0.1, N) for b in base]
     _lss_check(name, y, etas)

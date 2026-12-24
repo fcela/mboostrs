@@ -23,7 +23,8 @@ def broadcast(params, n):
 def test_links_and_mean_boundary(family_cls):
     family = family_cls()
     eta = np.array([-.5, 0., .7])
-    np.testing.assert_array_equal(family.response(0, eta), eta)
+    np.testing.assert_allclose(family.response(0, eta), np.exp(eta))
+    np.testing.assert_array_equal(family_cls(mu_link="identity").response(0, eta), eta)
     np.testing.assert_allclose(family.response(1, eta), np.exp(eta))
     np.testing.assert_array_equal(family.response(2, eta), eta)
     np.testing.assert_allclose(family.response(3, eta), np.exp(eta))

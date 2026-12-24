@@ -52,4 +52,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `TypeError`
 
-Source: [`python/mboostrs/serialize.py` lines 428-534](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/serialize.py#L428-L534)
+Source: [`python/mboostrs/serialize.py` lines 432-538](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/serialize.py#L432-L538)

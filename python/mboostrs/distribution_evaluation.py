@@ -173,7 +173,10 @@ _COUNT_FAMILIES = frozenset({
 })
 _CRPS_TAIL = 1e-10
 _CRPS_COUNT_TAIL = 1e-12
-_CRPS_NODES = 1201
+_CRPS_NODES = 61
+#: Panels grow by a factor of four; this many growths span a range of 4**16
+#: interquartile ranges.
+_CRPS_MAX_GROWTHS = 16
 
 
 def _broadcast_rows(value, n):
@@ -197,9 +200,15 @@ def _crps_count(family, observed, params):
     return np.asarray(crps_discrete_sum(observed, cdf))
 
 
-def _crps_quadrature(family, observed, params, nodes=_CRPS_NODES):
+def _crps_quadrature(family, observed, params):
     """CRPS of a continuous or mixed distribution, by Simpson quadrature of
-    the integral of (F(t) - 1{y <= t})^2 over [q(1e-10), y] and [y, q(1 - 1e-10)].
+    the integral of (F(t) - 1{y <= t})^2 between the 1e-10 and 1 - 1e-10 quantiles.
+
+    The range is cut into panels around the median whose widths grow by a
+    factor of four, starting from the interquartile range, so a heavy tail does
+    not take nodes away from the center. Returns None when the outermost panel
+    still holds more than 1% of a row's total: the integral has then not
+    converged, as for a distribution with no finite CRPS.
 
     A point mass at the lower support bound (for example a zero-adjusted
     family's atom at zero) sits at the left endpoint, where the cdf is
@@ -208,18 +217,54 @@ def _crps_quadrature(family, observed, params, nodes=_CRPS_NODES):
     from mboostrs._rust import crps_cdf_quadrature
 
     n = observed.size
-    lower = np.minimum(_broadcast_rows(family.quantile(_CRPS_TAIL, params), n), observed)
-    upper = np.maximum(_broadcast_rows(family.quantile(1 - _CRPS_TAIL, params), n), observed)
-    step_below = (observed - lower) / (nodes - 1)
-    step_above = (upper - observed) / (nodes - 1)
-    cdf_below = np.empty((n, nodes))
-    cdf_above = np.empty((n, nodes))
-    for k in range(nodes):
-        at_below = observed - (nodes - 1 - k) * step_below
-        at_above = observed + k * step_above
-        cdf_below[:, k] = np.clip(_broadcast_rows(family.cdf(at_below, params), n), 0.0, 1.0)
-        cdf_above[:, k] = np.clip(_broadcast_rows(family.cdf(at_above, params), n), 0.0, 1.0)
-    return np.asarray(crps_cdf_quadrature(cdf_below, cdf_above, step_below, step_above))
+
+    def quantile(p):
+        return _broadcast_rows(family.quantile(p, params), n)
+
+    lower = np.minimum(quantile(_CRPS_TAIL), observed)
+    upper = np.maximum(quantile(1 - _CRPS_TAIL), observed)
+    if not (np.all(np.isfinite(lower)) and np.all(np.isfinite(upper))):
+        return None
+    median = quantile(0.5)
+    spread = quantile(0.75) - quantile(0.25)
+    reach = np.maximum(np.maximum(upper - median, median - lower), np.finfo(float).tiny)
+    spread = np.where(spread > 0, spread, reach / 4)
+    growths = int(np.ceil(np.max(np.log2(np.maximum(reach / spread, 1.0))) / 2))
+    if growths > _CRPS_MAX_GROWTHS:
+        return None
+    offsets = [spread * 4.0 ** k for k in range(growths + 1)]
+    cuts = [median - o for o in reversed(offsets)] + [median] + [median + o for o in offsets]
+    cuts = [lower, *cuts, upper]
+
+    far = 4096 * spread
+    total = np.zeros(n)
+    outer = np.zeros(n)
+    fraction = np.linspace(0.0, 1.0, _CRPS_NODES)
+    for left, right in zip(cuts[:-1], cuts[1:], strict=True):
+        left, right = np.clip(left, lower, upper), np.clip(right, lower, upper)
+        width = right - left
+        if not np.any(width > 0):
+            continue
+        # Each panel is split at the outcome; the empty side has step zero.
+        middle = np.clip(observed, left, right)
+        grids = []
+        for start, stop in ((left, middle), (middle, right)):
+            grid = np.empty((n, _CRPS_NODES))
+            for k, f in enumerate(fraction):
+                at = stop if k == _CRPS_NODES - 1 else start + f * (stop - start)
+                grid[:, k] = np.clip(_broadcast_rows(family.cdf(at, params), n), 0.0, 1.0)
+            grids.append(grid)
+        part = np.asarray(crps_cdf_quadrature(
+            *grids, (middle - left) / (_CRPS_NODES - 1), (right - middle) / (_CRPS_NODES - 1)))
+        total += part
+        # A panel that ends at a distant quantile limit is the tail the
+        # integral was cut in. A light tail or a support bound is never distant.
+        cut_tail = ((right >= upper) & (upper - median > far)
+                    | (left <= lower) & (median - lower > far)) & (width > 0)
+        outer = np.where(cut_tail, np.maximum(outer, part), outer)
+    if np.any(outer > 0.01 * total):
+        return None
+    return total
 
 
 def _crps(family, observed, params):
@@ -265,7 +310,8 @@ def evaluate_distribution(model, data, response=None, *, data_role,
     zero-inflated and zero-adjusted Poisson) as a sum over integer thresholds,
     and every other family, including the zero-adjusted gamma, by Simpson
     quadrature. CRPS is withheld for transformed responses, because it is not
-    invariant to the transform; the result's assumptions name the reason.
+    invariant to the transform, and for fits whose tail is too heavy for the
+    integral to converge; the result's assumptions name the reason.
 
     ``unseen_levels`` is the point policy of ``model.predict``: how a row
     whose ``brandom`` level the fit never saw is scored — ``"average"`` as a
@@ -433,8 +479,10 @@ def evaluate_distribution(model, data, response=None, *, data_role,
         if response_step is not None:
             reason = "the response transform is applied and CRPS is not invariant to it"
         else:
-            reason = (f"{type(family).__name__} has no cdf or quantile, or a count "
-                      "family was given outcomes that are not non-negative integers")
+            reason = (f"{type(family).__name__} has no cdf or quantile, a count "
+                      "family was given outcomes that are not non-negative integers, or "
+                      "a fitted distribution's tail is too heavy for the CRPS integral "
+                      "to converge; compare such fits by negative_log_score")
         assumptions = assumptions + (f"CRPS is not reported: {reason}.",)
     return DistributionEvaluationResult(
         family=type(family).__name__, response=response, data_role=data_role,

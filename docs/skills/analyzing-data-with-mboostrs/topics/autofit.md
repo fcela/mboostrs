@@ -1,12 +1,18 @@
 # Automatic model: autofit and the Kumo surrogate
 
-`mb.autofit(data, "y")` is the first modelling call when
-there is a tabular target and no formula to start from. It chooses the
-family and a staged specification by cross-validation, fits the stages to
-the real outcomes, and returns a model with `predict(newdata)`. Reserve
-evaluation rows first, as in "golden-path", and review every column's role
-before the call: autofit uses the columns it is given, including leakage
-and post-outcome columns, unless `candidates=` limits them.
+`mb.autofit(data, "y")` builds an automatic baseline. It chooses a family
+and a staged specification by cross-validation, fits the stages to the real
+outcomes, and returns a model with `predict(newdata)`. Write and diagnose
+your own specification first ("intelligent-use"), then use autofit to
+challenge it, alongside other models such as CatBoost or Kumo itself: if autofit scores better on untouched rows, read its stages
+to find the mechanism you missed, and test that in your own model.
+
+Its search is limited. It considers smooth, monotone, linear and group-level
+terms, pairs, one joint surface and a tree, with the families listed below.
+It proposes no cycles and no slopes that vary across the `groups=` column,
+and it cannot know that a response is censored, selected or mislabelled. Review every column's role
+before the call: autofit uses the columns it is given, including leakage and
+post-outcome columns, unless `candidates=` limits them.
 
 ## The surrogate argument decides who proposes the specification
 
@@ -26,7 +32,7 @@ and post-outcome columns, unless `candidates=` limits them.
 - `surrogate=<KumoModel or DgpSpec>`: reuse an already-loaded Kumo model
   or a pre-computed specification.
 
-Install the add-on with `pip install onceover-kumo`; it is not a
+Install the add-on with `pip install "onceover[kumo]"`; it is not a
 dependency of mboostrs, and one `surrogate="kumo"` call fetches its
 weights into the local cache for later `"auto"` calls. Because `"auto"`
 falls back without raising,

@@ -20,7 +20,7 @@ The fit counts are:
 |---|---|
 | `gamboost`, `gamboostLSS` | 1 |
 | `tune_mstop(..., folds=k)` | k + 1: one fit per fold, then one fit on the full data. Each grid's doubling resumes each fold's path where the previous grid stopped, so it adds no fits, except that a response-score fold on the Gaussian Gram route (for example a `bbs` term under `score="mse"`) is refitted from zero at each grid, adding one fit per grid per fold. `fit_budget` is checked against the worst case: k + 1 for a family-score or distributional search, and k times the grid count + 1 for a response-score search |
-| `compare_specifications(specs, ..., folds=k)` | k × len(specs); with `mstop="cv"` also k inner folds per outer fit, and under a score other than `"family"` the inner folds are refitted at each grid up to `max_mstop` (default 500) |
+| `compare_specifications(specs, ..., folds=k)` | k × len(specs), also for REML and function candidates; with `mstop="cv"` also k inner folds per outer fit, and under a score other than `"family"` the inner folds are refitted at each grid up to `max_mstop` (default 500) |
 | `term_report(..., folds=k)` | k × (1 + removals + shape candidates): the full model, one fit set per term removed, and one per shape tried for each term that has another shape to compare |
 | `stabsel(model, B=b)` | 2b under `sampling_type="SS"` (each complementary pair is two fits), b under `"MB"` |
 | `conformal_interval` | `"split"`: 1; `"cv+"`: `n_folds`; `"cqr"`: 2. Each tuned refit (`mstop="tune"`, or CQR without an integer `mstop`) adds 5 inner fits, and its grid doubles while the risk falls |

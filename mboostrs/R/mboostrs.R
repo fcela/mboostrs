@@ -55,7 +55,9 @@
 #'   seed makes the sequence of subsampled candidates, and therefore the
 #'   fitted path, reproducible. Ignored when `subsample` is `NA_real_`
 #'   (default: `0L`).
-#' @param step "fixed" (default) takes mboost's constant step. "line_search"
+#' @param step "auto" (default) takes mboost's constant step, except in a
+#'   Poisson fit where that step would raise the training loss: there the line
+#'   search sets it. "fixed" always takes the constant step. "line_search"
 #'   minimizes the training loss along the selected learner's direction before
 #'   multiplying it by `nu`. This also applies to cyclic distributional fits;
 #'   non-cyclic distributional selection rejects this option.
@@ -92,7 +94,7 @@
 #' @export
 boost_control <- function(mstop = 100L, nu = 0.1, risk = "inbag", trace = FALSE,
                           subsample = NA_real_, subsample_seed = 0L,
-                          step = c("fixed", "line_search"), step_iterations = 4L) {
+                          step = c("auto", "fixed", "line_search"), step_iterations = 4L) {
   step <- match.arg(step)
   step_iterations <- as.integer(.check_int_at_least("step_iterations", step_iterations, 1L))
   stopifnot(mstop > 0, length(nu) >= 1L, all(nu > 0 & nu <= 1),
@@ -2127,7 +2129,7 @@ concurvity.mboostrs_glmboost <- function(object, pairwise = FALSE, ...) {
 # as Huber with an estimated delta remain omitted.
 .warn_if_risk_rose <- function(risk, control, family_name, family_params) {
   if (!identical(control$risk %||% "inbag", "inbag") || length(risk) < 3L) return(invisible())
-  if (!identical(control$step %||% "fixed", "fixed")) return(invisible())
+  if (identical(control$step, "line_search")) return(invisible())
   found <- .Call("wrap__r_risk_path_rises", family_name, family_params,
                  as.double(risk), PACKAGE = "mboostrs")
   if (is.null(found)) return(invisible())

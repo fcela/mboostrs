@@ -26,7 +26,7 @@ MstopTuning(
 
 A cross-validated step count, and whether the grid grew to find it.
 
-Source: [`python/mboostrs/explore.py` lines 1296-1415](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1296-L1415)
+Source: [`python/mboostrs/explore.py` lines 1332-1451](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1332-L1451)
 
 ## Members
 
@@ -49,7 +49,7 @@ MstopTuning.total_fits
 
 Fold fits plus the preparation/final fits performed by the tuner.
 
-Source: [`python/mboostrs/explore.py` lines 1338-1341](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1338-L1341)
+Source: [`python/mboostrs/explore.py` lines 1374-1377](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1374-L1377)
 
 (mstoptuning-to_dict)=
 ## `MstopTuning.to_dict`
@@ -62,7 +62,7 @@ MstopTuning.to_dict(*, include_arrays=False)
 
 A JSON-safe record. The full risk path is exported only on request.
 
-Source: [`python/mboostrs/explore.py` lines 1350-1357](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1350-L1357)
+Source: [`python/mboostrs/explore.py` lines 1386-1393](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1386-L1393)
 
 (mstoptuning-extended)=
 ## `MstopTuning.extended`
@@ -75,7 +75,7 @@ MstopTuning.extended  # -> bool
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/explore.py` lines 1359-1361](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1359-L1361)
+Source: [`python/mboostrs/explore.py` lines 1395-1397](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1395-L1397)
 
 (mstoptuning-model)=
 ## `MstopTuning.model`
@@ -96,7 +96,7 @@ parameter moves by the same step count), and that refit is returned.
 An offset-only fit is returned directly: its constant score path has
 a positive selected grid index but the model has zero actual updates.
 
-Source: [`python/mboostrs/explore.py` lines 1363-1381](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1363-L1381)
+Source: [`python/mboostrs/explore.py` lines 1399-1417](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1399-L1417)
 
 (mstoptuning-sentence)=
 ## `MstopTuning.sentence`
@@ -109,4 +109,4 @@ MstopTuning.sentence  # -> str
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/explore.py` lines 1383-1415](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1383-L1415)
+Source: [`python/mboostrs/explore.py` lines 1419-1451](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1419-L1451)

@@ -716,7 +716,7 @@ fn check_step_risk(
     }
     let position = iteration + 1;
     let message = match control.step {
-        StepRule::Fixed => format!(
+        StepRule::Fixed | StepRule::Auto => format!(
             "{family} risk became non-finite after boosting iteration {position} \
              with the fixed step nu = {nu}: an update pushed the linear predictor \
              far enough that the inverse link overflowed. Remedy: fit with \
@@ -790,6 +790,36 @@ fn line_search_rho<F: Family + ?Sized>(
         },
         max_iter,
     )
+}
+
+/// The multiple of the winner's direction to step along. With `fixed` holding
+/// the step length `nu` it is 1 unless a step of `nu h` raises the training
+/// risk; then, and without `fixed`, it is [`line_search_rho`]'s.
+#[allow(clippy::too_many_arguments)]
+fn step_multiple<F: Family + ?Sized>(
+    fixed: Option<f64>,
+    family: &F,
+    y: ArrayView1<f64>,
+    f: &[f64],
+    h: &[f64],
+    weights: &[f64],
+    scratch: &mut [f64],
+    max_iter: usize,
+) -> f64 {
+    if let Some(nu) = fixed {
+        let mut risk_at = |step: f64| {
+            for ((s, a), b) in scratch.iter_mut().zip(f).zip(h) {
+                *s = a + step * b;
+            }
+            family.risk(y, ArrayView1::from(&*scratch), ArrayView1::from(weights))
+        };
+        let before = risk_at(0.0);
+        // Rounding of the summed risk does not count as a rise.
+        if risk_at(nu) <= before + 1e-10 * before.abs() {
+            return 1.0;
+        }
+    }
+    line_search_rho(family, y, f, h, weights, scratch, max_iter)
 }
 
 /// Identity element for the parallel candidate scan: index 0, no score, no
@@ -1376,7 +1406,7 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
         // retained selections, which reproduces them only when each step's
         // scale is `nu` and the gradient does not depend on a calibrated
         // nuisance that has moved since.
-        if !matches!(control.step, StepRule::Fixed) || family.calibrates() {
+        if control.step.may_search(family.name()) || family.calibrates() {
             return Err(MboostrsError::Control(format!(
                 "continuing a selection='{}' path is supported for the fixed \
                  step and families without a calibrated nuisance; refit from \
@@ -1768,15 +1798,21 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
     // loss-optimal one (`rho = 1` exactly), so `Fixed` and `LineSearch` agree
     // bit for bit and the Gram fast path is untouched.
     let (line_search, ls_max_iter) = match &control.step {
-        StepRule::Fixed => (false, 0usize),
+        StepRule::Fixed | StepRule::Auto => (false, 0usize),
         StepRule::LineSearch { max_iter } => (!use_incr_risk, *max_iter),
     };
-    let mut ls_h: Vec<f64> = if line_search {
+    // Under `Auto`, a fixed step that would raise the training risk is replaced
+    // by the line search's; every other step is the classic one.
+    let guard = matches!(control.step, StepRule::Auto)
+        && !use_incr_risk
+        && control.step.may_search(family.name());
+    let ls_max_iter = if guard { 4 } else { ls_max_iter };
+    let mut ls_h: Vec<f64> = if line_search || guard {
         vec![0.0f64; n]
     } else {
         Vec::new()
     };
-    let mut ls_scratch: Vec<f64> = if line_search {
+    let mut ls_scratch: Vec<f64> = if line_search || guard {
         vec![0.0f64; n]
     } else {
         Vec::new()
@@ -2000,11 +2036,12 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
             let best_base = best * n;
             let x_col = &x_raw[best_base..best_base + n];
             let nu = control.nu;
-            let rho = if line_search {
+            let rho = if line_search || guard {
                 for i in 0..n {
                     ls_h[i] = x_col[i] * best_beta;
                 }
-                line_search_rho(
+                step_multiple(
+                    guard.then_some(nu),
                     &*family,
                     y,
                     f_slice,
@@ -2250,7 +2287,7 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
             }
 
             let nu = control.nu;
-            let rho = if line_search {
+            let rho = if line_search || guard {
                 if winner_is_scalar {
                     let base = best_scalar_col * n;
                     for i in 0..n {
@@ -2259,7 +2296,8 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
                 } else {
                     ls_h[..n].copy_from_slice(&best_pred_buf[..n]);
                 }
-                line_search_rho(
+                step_multiple(
+                    guard.then_some(nu),
                     &*family,
                     y,
                     f.as_slice().unwrap(),
@@ -2528,9 +2566,10 @@ fn try_fit_with_options_warm<F: Family + ?Sized>(
             }
 
             let nu = control.nu;
-            let rho = if line_search {
+            let rho = if line_search || guard {
                 ls_h[..n].copy_from_slice(&best_pred_buf[..n]);
-                line_search_rho(
+                step_multiple(
+                    guard.then_some(nu),
                     &*family,
                     y,
                     f.as_slice().unwrap(),

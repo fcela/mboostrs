@@ -26,12 +26,13 @@ def _messages(model):
 def test_oscillating_poisson_path_warns(counts):
     with pytest.warns(RuntimeWarning, match="training risk rose"):
         fit = mb.gamboost("y ~ bbs(x)", data=counts, family=mb.Poisson(),
-                          control=mb.boost_control(100, 0.5))
+                          control=mb.boost_control(100, 0.5, step="fixed"))
     assert any("step='line_search'" in m for m in _messages(fit))
 
 
 @pytest.mark.parametrize("control", [
     mb.boost_control(100, 0.1),
+    mb.boost_control(100, 0.5),
     mb.boost_control(100, 0.5, step="line_search"),
 ])
 def test_descending_paths_are_quiet(counts, control):
@@ -78,7 +79,7 @@ def test_nbinomial_warning_keeps_the_fixed_fit_and_names_the_minimum(kind):
     fit = mb.glmboost if kind == "glm" else mb.gamboost
     with pytest.warns(RuntimeWarning, match=r"training risk rose.*minimum at step"):
         unstable = fit(formula, data, family=mb.NBinomial(), control=mb.boost_control(400, .3))
-    assert unstable.control.step == "fixed" and unstable.mstop == 400
+    assert unstable.control.step == "auto" and unstable.mstop == 400
     assert unstable.risk_[-1] > np.min(unstable.risk_) * 1.001
     messages = _messages(unstable)
     assert any(f"minimum at step {int(np.argmin(unstable.risk_))}" in message for message in messages)

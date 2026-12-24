@@ -206,7 +206,9 @@ gam_refit <- function(model, terms = NULL, which = c("selected", "all")) {
     time <- as.double(eval(lhs[[2L]], data, environment(model$formula)))
     y <- as.double(eval(lhs[[3L]], data, environment(model$formula)))
   } else {
-    y <- as.double(eval(lhs, data, environment(model$formula)))
+    y <- eval(lhs, data, environment(model$formula))
+    # The second level of a factor is the event, as in gamboost.
+    y <- if (is.factor(y)) as.double(as.integer(y) - 1L) else as.double(y)
   }
   theta <- 1
   if (family == "NBinomial") {
@@ -222,8 +224,15 @@ gam_refit <- function(model, terms = NULL, which = c("selected", "all")) {
     }
   }
   w <- model$weights %||% rep(1, length(y))
+  # A per-row offset (log exposure) is known, not estimated; a scalar offset is
+  # the boosting start, which the refit's intercept replaces.
+  # The boosted Binomial predictor is half the log-odds and the refit's is the
+  # log-odds, so that offset is doubled.
+  offset_scale <- if (family == "Binomial") 2 else 1
+  row_offset <- if (length(model$user_offset) > 1L) as.double(model$user_offset)
   core_terms <- lapply(recipes, function(r) r[c("name", "basis", "vars", "by")])
-  fit <- .Call("wrap__r_gam_refit", core_terms, y, as.double(w), numeric(0),
+  fit <- .Call("wrap__r_gam_refit", core_terms, y, as.double(w), 
+               if (is.null(row_offset)) numeric(0) else offset_scale * row_offset,
                family, theta, time, PACKAGE = "mboostrs")
   edf <- vapply(fit$blocks, function(b) b$edf, numeric(1))
   names(edf) <- terms
@@ -238,6 +247,8 @@ gam_refit <- function(model, terms = NULL, which = c("selected", "all")) {
       theta = if (family == "NBinomial") fit$theta else NULL,
       link = fit$link,
       family = family,
+      offset = row_offset,
+      offset_scale = offset_scale,
       reml_score = fit$reml_score,
       loglik = fit$loglik,
       df = fit$df,
@@ -309,15 +320,33 @@ effects.mboostrs_gam_refit <- function(object, newdata = NULL, level = 0.9,
 #' @param type \code{"link"} or \code{"response"} (the mean, or the relative
 #'   hazard for CoxPH).
 #' @param unseen_levels As in \code{effects.mboostrs_gam_refit}.
+#' @param offset The new rows' offset, one value per row or one number, required
+#'   with \code{newdata} when the model was fitted with a per-row offset
+#'   (\code{log(exposure)}); \code{0} gives the rate per unit of exposure.
 #' @param ... Not used.
 #' @return A numeric vector.
 #' @export
 predict.mboostrs_gam_refit <- function(object, newdata = NULL, type = c("link", "response"),
-                                       unseen_levels = c("error", "zero_effect"), ...) {
+                                       unseen_levels = c("error", "zero_effect"),
+                                       offset = NULL, ...) {
+  if (is.null(offset) && !is.null(object$offset)) {
+    if (!is.null(newdata)) {
+      stop("this model was fitted with a per-row offset; predicting new rows needs ",
+           "offset =, one value per row (for a rate model, log(exposure) of the new ",
+           "rows). offset = 0 gives the rate per unit of exposure.", call. = FALSE)
+    }
+    offset <- object$offset
+  }
   type <- match.arg(type)
   unseen_levels <- match.arg(unseen_levels)
   eff <- effects.mboostrs_gam_refit(object, newdata, unseen_levels = unseen_levels)
   eta <- object$coefficients[1] + Reduce(`+`, lapply(eff, `[[`, "estimate"))
+  if (!is.null(offset)) {
+    if (!length(offset) %in% c(1L, length(eta)) || !all(is.finite(offset))) {
+      stop("offset needs one finite value per row, or one number", call. = FALSE)
+    }
+    eta <- eta + (object$offset_scale %||% 1) * as.double(offset)
+  }
   if (type == "link") return(eta)
   switch(object$link, identity = eta, logit = stats::plogis(eta), log = exp(eta))
 }

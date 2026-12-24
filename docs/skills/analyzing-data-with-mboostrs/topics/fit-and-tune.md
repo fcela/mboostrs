@@ -15,8 +15,9 @@ step 8's job, not an excuse to guess `NBinomial` now); positive continuous
 `scan_lss_families` (step 8) propose the exotic ones. The
 default `mstop=100` is a placeholder to be tuned away in step 4 — never
 report a fit whose `mstop` you did not choose deliberately. `nu=0.1` is the
-conservative default; count families with large responses may need
-`step="line_search"` (see step 4).
+conservative default. A Poisson step that would raise the training loss is
+shortened by itself; other families that warn about a rising training risk
+need `step="line_search"` (see step 4).
 
 Branches: a bare numeric name in the formula is a smooth (`bbs` at df=4),
 not a line — write `bols(x)` when you mean the line. A bare categorical name

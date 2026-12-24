@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+import warnings
 from collections import defaultdict
 from typing import Any
 
@@ -52,6 +53,18 @@ def _score(model, frame, y):
     return float(np.mean(crps_normal(y, prediction, np.full(y.size, scale))))
 
 
+def _uses(model, variable):
+    """Whether a boosted model selected a term of ``variable``; a REML fit
+    contains every term of its formula."""
+    from mboostrs.formula import term_variables
+
+    selected = getattr(model, "selected", None)
+    if selected is None:
+        return True
+    names = selected() if callable(selected) else selected
+    return any(variable in term_variables(str(name)) for name in set(map(str, names)))
+
+
 def _fit_candidates(train, test, target, specification, *, exposure, mstop, contrast):
     from mboostrs._control import boost_control
     from mboostrs.gamboost import gamboost
@@ -66,15 +79,32 @@ def _fit_candidates(train, test, target, specification, *, exposure, mstop, cont
         candidate_sets = [tuple(sorted(marked))]
     else:
         candidate_sets = [tuple(sorted({exposure, *adjustment})) for adjustment in specification["adjustment_sets"]]
-    control = boost_control(mstop)
     cache = {}
+
+    def fit_terms(formula):
+        if mstop is not None or formula.endswith(" ~ 1"):  # gam needs a term
+            return gamboost(formula, train, control=boost_control(mstop or 1), na_action="impute")
+        from mboostrs.direct_gam import gam
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            return gam(formula, train, na_action="impute")
 
     def fitted(selected):
         selected = tuple(sorted(selected))
         if selected not in cache:
             formula = _formula(target, selected, learners)
-            fit = gamboost(formula, train, control=control, na_action="impute")
-            cache[selected] = {"formula": formula, "held_out_crps": _score(fit, test, y), "model": fit}
+            note = None
+            try:
+                fit = fit_terms(formula)
+            except ValueError as error:
+                # A column constant within the levels of another (floor area
+                # beside the shop) adds nothing REML can estimate.
+                if mstop is not None or "reproduced entirely" not in str(error):
+                    raise
+                fit, note = None, str(error)
+            cache[selected] = {"formula": formula, "model": fit, "note": note,
+                               "held_out_crps": None if fit is None else _score(fit, test, y)}
         return cache[selected]
 
     fits = []
@@ -84,7 +114,9 @@ def _fit_candidates(train, test, target, specification, *, exposure, mstop, cont
         fit = result["model"]
         record = {"columns": list(candidate), "formula": result["formula"],
                   "held_out_crps": result["held_out_crps"]}
-        if exposure is not None and candidate_sets:
+        if fit is None:
+            record["note"] = result["note"]
+        elif exposure is not None and candidate_sets:
             ref, alt = contrast or (float(train[exposure].quantile(.1)), float(train[exposure].quantile(.9)))
             low = test.with_columns(pl.lit(ref).alias(exposure))
             high = test.with_columns(pl.lit(alt).alias(exposure))
@@ -96,14 +128,25 @@ def _fit_candidates(train, test, target, specification, *, exposure, mstop, cont
         for variable in columns:
             rest = set(candidate) - {variable}
             without, with_var = fitted(rest), fitted(rest | {variable})
-            links.append({"variable": variable, "graph_link": variable in marked,
-                          "controls": sorted(rest),
-                          "change": with_var["held_out_crps"] - without["held_out_crps"],
-                          "without": without["held_out_crps"], "with": with_var["held_out_crps"]})
+            link = {"variable": variable, "graph_link": variable in marked,
+                    "controls": sorted(rest), "change": None,
+                    "without": without["held_out_crps"], "with": with_var["held_out_crps"]}
+            if with_var["model"] is None or without["model"] is None:
+                link["note"] = ("not compared: a term is reproduced by the other terms: "
+                                + (with_var["note"] or without["note"]))
+            elif not _uses(with_var["model"], variable):
+                link["note"] = (f"not compared: {variable} was never selected in {mstop} boosting "
+                                "steps; raise mstop, or leave it out to fit by REML")
+            else:
+                link["change"] = with_var["held_out_crps"] - without["held_out_crps"]
+            links.append(link)
     # A graph-independent screen, compared on the same held-out rows.
     reference = fitted(())["held_out_crps"]
-    screen = {var: (reference - fitted((var,))["held_out_crps"]) /
-              max(abs(reference), np.finfo(float).eps) for var in columns}
+    screen = {}
+    for var in columns:
+        alone = fitted((var,))["held_out_crps"]
+        screen[var] = 0.0 if alone is None else (reference - alone) / max(
+            abs(reference), np.finfo(float).eps)
     return fits, links, screen, [fit["formula"] for fit in cache.values()]
 
 
@@ -117,7 +160,7 @@ def _merge_links(folds, min_gain):
         ids = {key for key, _ in records}
         graph = {key for key, link in records if link["graph_link"]}
         stable = {key for key in ids if all(
-            row["change"] <= -min_gain * max(abs(row["without"]), np.finfo(float).eps)
+            row["change"] is not None and row["change"] <= -min_gain * max(abs(row["without"]), np.finfo(float).eps)
             for fold, row in records if fold == key)}
         screen = {fold["fold"] for fold in folds if fold["independent_screen"].get(name, 0) >= min_gain}
         result.append({"variable": name, "graph_folds": len(graph), "assessed_folds": len(ids),
@@ -129,7 +172,7 @@ def _merge_links(folds, min_gain):
 
 def graph_search(data: Any, target: str, *, graph="kumo", exposure: str | None = None,
                  temporal_order=(), required_edges=(), forbidden_edges=(), folds=5,
-                 seed: int = 0, mstop: int = 200, min_gain: float = .01,
+                 seed: int = 0, mstop: int | None = None, min_gain: float = .01,
                  contrast: tuple[float, float] | None = None, orientation_budget: int = 4096,
                  graph_options: dict | None = None) -> dict:
     """Fit and test graph-based specifications on common outer folds.
@@ -139,7 +182,10 @@ def graph_search(data: Any, target: str, *, graph="kumo", exposure: str | None =
     its own discovered graph. Temporal order and required or forbidden edges
     constrain the candidate specifications. The report retains every formula,
     paired predictive scores for each link and exposure contrasts across the
-    allowed adjustment sets. Predictive scores test associations. Directions
+    allowed adjustment sets. Models are fitted by REML (:func:`gam`), so every
+    term is in the fit; ``mstop`` fits them by boosting with that many steps
+    instead. A link's ``change`` is ``None``, with a ``note``, when the model
+    could not test it. Predictive scores test associations. Directions
     and adjustment sets depend on the graph and its causal assumptions.
     """
     from mboostrs._rust import causal_graph_candidates
@@ -148,7 +194,7 @@ def graph_search(data: Any, target: str, *, graph="kumo", exposure: str | None =
     frame = _to_polars(data)
     if target not in frame.columns or exposure is not None and exposure not in frame.columns:
         raise ValueError("target and exposure must name columns of data")
-    if not 0 <= min_gain < 1 or mstop < 1 or orientation_budget < 1:
+    if not 0 <= min_gain < 1 or (mstop is not None and mstop < 1) or orientation_budget < 1:
         raise ValueError("use a relative min_gain in [0, 1), positive mstop and positive orientation budget")
     if isinstance(graph, str):
         if graph != "kumo":

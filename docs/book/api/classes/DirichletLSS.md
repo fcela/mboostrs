@@ -14,7 +14,7 @@ parameters `alpha_k = exp(eta_k)` (log links). The response is a `K`-column
 composition specified as `cbind(y1, ..., yK) ~ ...` (each row sums to 1).
 Matches R `gamboostLSS::DirichletLSS(K)`. Requires `0 < y < 1`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2793-2839](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2793-L2839)
+Source: [`python/mboostrs/gamlss.py` lines 2834-2899](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2834-L2899)
 
 ## Members
 
@@ -22,7 +22,7 @@ Source: [`python/mboostrs/gamlss.py` lines 2793-2839](https://github.com/fcela/m
 |---|---|---|
 | `response` | Method |  |
 | `pdf` | Method | Dirichlet density for a K-column compositional response. |
-| `simulate` | Method | Draw Dirichlet samples with concentration ``alpha_k``. |
+| `simulate` | Method | Draw one composition for each row of ``params``. |
 | `deviance_increment` | Method |  |
 
 (dirichletlss-response)=
@@ -42,7 +42,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2811-2814](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2811-L2814)
+Source: [`python/mboostrs/gamlss.py` lines 2852-2855](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2852-L2855)
 
 (dirichletlss-pdf)=
 ## `DirichletLSS.pdf`
@@ -55,7 +55,7 @@ DirichletLSS.pdf(y, params) -> ndarray
 
 Dirichlet density for a K-column compositional response.
 
-Source: [`python/mboostrs/gamlss.py` lines 2816-2827](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2816-L2827)
+Source: [`python/mboostrs/gamlss.py` lines 2857-2868](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2857-L2868)
 
 (dirichletlss-simulate)=
 ## `DirichletLSS.simulate`
@@ -66,7 +66,11 @@ Source: [`python/mboostrs/gamlss.py` lines 2816-2827](https://github.com/fcela/m
 DirichletLSS.simulate(params, rng=None, size=None) -> ndarray
 ```
 
-Draw Dirichlet samples with concentration `alpha_k`.
+Draw one composition for each row of `params`.
+
+With `n` parameter rows the result has shape `(n, K)`, and
+`size=(m, n)` draws `m` compositions for every row, with shape
+`(m, n, K)`. A single parameter row takes any `size`.
 
 **Exceptions raised in the body**
 
@@ -74,7 +78,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2829-2835](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2829-L2835)
+Source: [`python/mboostrs/gamlss.py` lines 2870-2895](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2870-L2895)
 
 (dirichletlss-deviance_increment)=
 ## `DirichletLSS.deviance_increment`
@@ -87,4 +91,4 @@ DirichletLSS.deviance_increment(y, params) -> ndarray
 
 *No description in the docstring.*
 
-Source: [`python/mboostrs/gamlss.py` lines 2837-2839](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2837-L2839)
+Source: [`python/mboostrs/gamlss.py` lines 2897-2899](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2897-L2899)

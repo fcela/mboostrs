@@ -24,4 +24,4 @@ LearnerDesign
     `design` and `penalty` can be passed to `buser`; `transform`
     constructs the conformable design for new rows.
 
-Source: [`python/mboostrs/interactions.py` lines 1272-1290](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L1272-L1290)
+Source: [`python/mboostrs/interactions.py` lines 1354-1372](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L1354-L1372)

@@ -379,6 +379,16 @@ fn outer(
     } else {
         1
     };
+    // Negative binomial theta or gamma shape: its logarithm is estimated
+    // jointly with the smoothing parameters by the same criterion, as mgcv's
+    // nb() does. The gamma shape is always estimated; theta when
+    // `estimate_theta`. It is then the last entry of the vector optimized.
+    let estimate = match likelihood {
+        Likelihood::Gamma(_) => true,
+        Likelihood::NegativeBinomial(_) => control.estimate_theta,
+        _ => false,
+    };
+    let smooth = rho.len();
     let mut last = None;
     let mut settled = rounds == 1;
     let mut total_iterations = 0;
@@ -391,8 +401,31 @@ fn outer(
             offset: off.view(),
             likelihood,
         };
+        let evaluate = |v: &Array1<f64>, b: &Array1<f64>| {
+            if estimate {
+                data.evaluate_joint(v, b)
+            } else {
+                data.evaluate(v, b)
+            }
+        };
+        if let (true, Some(d)) = (estimate, likelihood.dispersion()) {
+            // Start from the dispersion the fitted values support, with the
+            // curvature the criterion has there.
+            let log_d = data.log_dispersion_at(&beta, d.ln());
+            let extended =
+                |shift: f64| Array1::from_iter(start.rho.iter().copied().chain([log_d + shift]));
+            let slope =
+                |shift: f64| evaluate(&extended(shift), &beta).map_or(f64::NAN, |e| e.grad[smooth]);
+            let curvature = (slope(0.05) - slope(-0.05)) / 0.1;
+            let mut wide = ndarray::Array2::<f64>::zeros((smooth + 1, smooth + 1));
+            wide.slice_mut(ndarray::s![..smooth, ..smooth])
+                .assign(&start.hessian);
+            wide[[smooth, smooth]] = if curvature > 0.0 { curvature } else { 1.0 };
+            rho = extended(0.0);
+            hessian = wide;
+        }
         let mut opt = laml::optimize(
-            &|r, b| data.evaluate(r, b),
+            &evaluate,
             &rho,
             &hessian,
             &beta,
@@ -413,7 +446,7 @@ fn outer(
         // criterion is not convex in rho. Restart those coordinates from the
         // balanced value 0 and keep the lower criterion. The basin is chosen
         // once, in the first round; later Cox rounds only move the baseline.
-        let at_bound: Vec<usize> = (0..opt.rho.len())
+        let at_bound: Vec<usize> = (0..smooth)
             .filter(|_| round == 0)
             .filter(|&k| opt.rho[k] >= control.rho_bound - 1e-6)
             .collect();
@@ -424,7 +457,7 @@ fn outer(
             }
             let identity = ndarray::Array2::<f64>::eye(restart.len());
             if let Some(alt) = laml::optimize(
-                &|r, b| data.evaluate(r, b),
+                &evaluate,
                 &restart,
                 &identity,
                 &opt.eval.beta,
@@ -454,59 +487,13 @@ fn outer(
     }
     let mut opt = last.expect("at least one outer round");
     let mut likelihood = likelihood;
-    // Negative binomial theta or gamma shape: estimated by the same
-    // criterion, alternating a one-dimensional search over its logarithm at
-    // fixed smoothing parameters with the smoothing-parameter optimization at
-    // fixed dispersion (mgcv's nb() estimates theta jointly with them). The
-    // gamma shape is always estimated; theta when `estimate_theta`.
-    let estimate = match likelihood {
-        Likelihood::Gamma(_) => true,
-        Likelihood::NegativeBinomial(_) => control.estimate_theta,
-        _ => false,
-    };
-    if let (Some(theta0), true) = (likelihood.dispersion(), estimate) {
-        let (prior, off) = outer_data(model, y, w, offset, family, &opt.eval.beta);
-        let mut log_theta = theta0.ln();
-        for _ in 0..30 {
-            let at = |lt: f64| {
-                Data {
-                    model,
-                    y: y.view(),
-                    prior: prior.view(),
-                    offset: off.view(),
-                    likelihood: likelihood.with_dispersion(lt.exp()),
-                }
-                .evaluate(&opt.rho, &opt.eval.beta)
-                .map_or(f64::INFINITY, |e| e.value)
-            };
-            let next =
-                crate::families::minimize_brent(&at, log_theta - 3.0, log_theta + 3.0, 1e-7, 200);
-            let data = Data {
-                model,
-                y: y.view(),
-                prior: prior.view(),
-                offset: off.view(),
-                likelihood: likelihood.with_dispersion(next.exp()),
-            };
-            if let Some(refined) = laml::optimize(
-                &|r, b| data.evaluate(r, b),
-                &opt.rho,
-                &opt.hessian,
-                &opt.eval.beta,
-                control.rho_bound,
-                control.max_newton,
-                control.newton_tol,
-            ) {
-                total_iterations += refined.iterations;
-                opt = refined;
-            }
-            let moved = (next - log_theta).abs();
-            log_theta = next;
-            if moved < 1e-6 {
-                break;
-            }
-        }
-        likelihood = likelihood.with_dispersion(log_theta.exp());
+    if estimate {
+        likelihood = likelihood.with_dispersion(opt.rho[smooth].exp());
+        opt.rho = opt.rho.slice(ndarray::s![..smooth]).to_owned();
+        opt.hessian = opt
+            .hessian
+            .slice(ndarray::s![..smooth, ..smooth])
+            .to_owned();
     }
     // The exact Hessian at the optimum (BFGS only approximates it), for the
     // smoothing-parameter-uncertainty correction of the covariance.

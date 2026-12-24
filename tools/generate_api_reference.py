@@ -134,7 +134,7 @@ SECTIONS: list[tuple[str, str, Any]] = [
     ("Choosing a specification", "Compare candidate families and terms using the specified folds and scoring rules.",
      lambda name, _obj: name in (
          "check_declarations", "DeclarationCheck", "classify_columns", "column_screen", "insights", "Finding",
-         "discover", "DiscoveryResult", "explore_table", "graph_search", "agent_guide", "api_card",
+         "discover", "DiscoveryResult", "explore_table", "graph_search", "scan_residuals", "agent_guide", "api_card",
          "install_skill", "suggest_terms", "term_report", "cv_risk",
          "compare_specifications", "suggest_specifications", "sensitivity",
          "estimate_cost",
@@ -252,6 +252,11 @@ EXAMPLES: dict[str, str] = {
     "Finding": 'f.finding, f.effect_size, f.uncertainty, f.basis, f.evidence, f.next_action',
     "discover": 'result = mb.discover(data, "y", newdata=new, seed=0)\nprint(result.formula, result.mean_effects)',
     "explore_table": 'report = mb.explore_table(mb.datasets.munich_rent(), seed=0)\nreport["predictability"]',
+    "scan_residuals": (
+        'fit = mb.gam("DEXfat ~ bbs(waistcirc)", df)\n'
+        'found = mb.scan_residuals(fit, df)\n'
+        "print(found)  # what the residuals still follow, with a term for each finding"
+    ),
     "graph_search": (
         'df = mb.datasets.bodyfat().select("age", "waistcirc", "DEXfat")\n'
         'graph = {"directed": [("age", "waistcirc"), ("age", "DEXfat"), ("waistcirc", "DEXfat")]}\n'

@@ -54,7 +54,7 @@ def _fit_mboostrs(mstop=MSTOP, offset=None):
     if offset is not None:
         kwargs["offset"] = offset
     return mb.gamboost(FORMULA, data=data, family=mb.Poisson(),
-                       control=mb.boost_control(mstop, NU), **kwargs)
+                       control=mb.boost_control(mstop, NU, step="fixed"), **kwargs)
 
 
 def test_risk_path_is_pinned_at_iterations_1_and_20():

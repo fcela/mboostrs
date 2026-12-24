@@ -779,7 +779,7 @@ def _fitted_scale(predictions, y, columns):
     for index, column in enumerate(splittable):
         name = f"_x{index}"
         frame[name] = column
-        terms.append(f"bbs({quote_name(name)}, df=4)")
+        terms.append(f"bbs({quote_name(name)})")
     try:
         from mboostrs.direct_gam import gam
 
@@ -1543,7 +1543,7 @@ def _fit_local_scale_model(train_dict: dict[str, np.ndarray], train_pred: np.nda
     for idx, col_arr in enumerate(splittable):
         alias = f"_sx{idx}"
         fit_frame[alias] = col_arr
-        terms.append(f"bbs({quote_name(alias)}, df=4)")
+        terms.append(f"bbs({quote_name(alias)})")
     try:
         from mboostrs.direct_gam import gam
 

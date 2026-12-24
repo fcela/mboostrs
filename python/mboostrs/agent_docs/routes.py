@@ -60,22 +60,26 @@ ROUTES: dict[str, Route] = {
         topics=("before-the-first-fit",),
     ),
     "predict": Route(
-        need="Predict with a formula",
+        need="Model and predict an outcome",
         entry="`mb.gamboost` + `mb.tune_mstop`",
         calls=("holdout", "gamboost", "tune_mstop"),
         decisions=(
+            "Write the formula from a hypothesis about how the data arose; "
+            "diagnose the fit, revise one thing, and compare on shared folds.",
             "Reserve evaluation rows by the deployment unit (rows, groups or "
             "future times) before tuning.",
             "Use the tuned .model and check .at_boundary before trusting mstop.",
             "Predict with type='response' for means or probabilities.",
         ),
-        topics=("golden-path", "intelligent-use", "fit-and-tune", "pitfalls"),
+        topics=("intelligent-use", "golden-path", "diagnostics", "fit-and-tune", "pitfalls"),
     ),
     "autofit": Route(
-        need="Predict without a formula",
+        need="Automatic baseline for your model",
         entry="`mb.autofit(data, 'y')`",
         calls=("autofit",),
         decisions=(
+            "Fit your own specification first; this is one baseline for it. "
+            "CatBoost and Kumo are others.",
             "Check the family it chose.",
             "Pass groups= or time= when evaluation must split by group or time, "
             "and check whether those columns also enter the predictors.",
@@ -90,7 +94,7 @@ ROUTES: dict[str, Route] = {
             "weight an ensemble by it; nested CV or untouched rows give "
             "the honest estimate.",
         ),
-        topics=("before-the-first-fit", "autofit", "intelligent-use", "golden-path"),
+        topics=("intelligent-use", "autofit", "before-the-first-fit"),
     ),
     "reml": Route(
         need="REML smooth regression",

@@ -58,6 +58,7 @@ pub mod preexplore;
 pub mod radial;
 pub mod rearrange;
 pub mod report;
+pub mod residual_scan;
 pub mod residual_structure;
 /// Maximum-likelihood linear fit in the same family as a boost.
 pub mod same_family;

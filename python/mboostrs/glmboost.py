@@ -26,7 +26,7 @@ from mboostrs._boost_data import (
     np_all_finite,
 )
 from mboostrs._comparison_identity import fit_identity
-from mboostrs._control import BoostControl, as_control, step_kwargs
+from mboostrs._control import BoostControl, as_control, boost_control, step_kwargs
 from mboostrs._model_api import capture_fit_warnings
 from mboostrs._names import quote_name
 from mboostrs._rust import coef_glmboost_py as _coef_glmboost
@@ -930,6 +930,49 @@ def _column_specs(x_matrix, names, centerings, *, intercept):
     return specs
 
 
+def _warn_aliased_columns(x_matrix, names, weights) -> None:
+    """Warn when predictors are the same column up to a shift and a scale.
+
+    Boosting picks one learner per step, and between two such columns the
+    choice is the order of the formula: the first carries the whole effect
+    and the others keep a coefficient of zero. Columns are compared through
+    one random projection of their standardized values, and a match is checked
+    on every row.
+    """
+    rows = np.asarray(weights) > 0
+    x = x_matrix if rows.all() else x_matrix[rows]
+    n, p = x.shape
+    if p < 2 or n < 3:
+        return
+    centred = x - x.mean(axis=0)
+    norm = np.linalg.norm(centred, axis=0)
+    varies = norm > 1e-10 * np.maximum(np.linalg.norm(x, axis=0), 1e-300)
+    projection = np.random.default_rng(0).standard_normal(n) @ centred
+    score = np.abs(np.divide(projection, norm, out=np.full(p, np.nan), where=varies))
+    order = [j for j in np.argsort(score, kind="stable") if varies[j]]
+    groups, current = [], order[:1]
+    for before, j in zip(order, order[1:], strict=False):
+        same = (score[j] - score[before] <= 1e-8 * max(score[j], 1.0)
+                and abs(centred[:, before] @ centred[:, j]) / (norm[before] * norm[j]) > 1 - 1e-12)
+        if same:
+            current.append(j)
+            continue
+        groups.append(current)
+        current = [j]
+    groups.append(current)
+    aliased = sorted(sorted(g) for g in groups if len(g) > 1)
+    if not aliased:
+        return
+    shown = "; ".join(", ".join(names[j] for j in g) for g in aliased[:3])
+    more = f"; and {len(aliased) - 3} more groups" if len(aliased) > 3 else ""
+    warnings.warn(
+        f"glmboost: these predictors are the same column up to a shift and a scale: "
+        f"{shown}{more}. The data cannot tell their effects apart, and the coefficient "
+        "goes to whichever comes first in the formula. Keep one of each group, and read "
+        "its coefficient as the effect of the group.",
+        UserWarning, stacklevel=4)
+
+
 @capture_fit_warnings
 @fit_checkpoint
 def glmboost(
@@ -1063,7 +1106,7 @@ def glmboost(
 
     if control is None:
         # A family may set its own default step length (Quantile: 0.3).
-        control = (100, getattr(family, "default_nu", 0.1), "inbag", False)
+        control = boost_control(100, getattr(family, "default_nu", 0.1))
     if len(control) == 2:
         control = (control[0], control[1], "inbag", False)
 
@@ -1234,6 +1277,7 @@ def glmboost(
     # least-squares coefficients while the uncentered one is still short of
     # them, which is what mboost's own example demonstrates.
     centering_means = _design_centerings(x_matrix, center=center)
+    _warn_aliased_columns(x_matrix, _display_names(_recipe, list(predictor_names)), w)
 
     (
         offset_val,

@@ -1,4 +1,58 @@
-# Ranking and scoring candidate specifications (steps 6 and 7)
+# Finding, ranking and scoring candidate specifications
+
+## Find what is missing: `scan_residuals`
+
+The scan takes a fitted `mb.gam`, `gamboost` or `glmboost` model, or the
+residuals of any model as an array, and the rows it was fitted on. It tests:
+
+- each column as a line, a step and a curve, with the weekday of a date;
+- each pair of columns beyond their separate effects;
+- slopes of a numeric column that depend on two factors at once, such as a
+  temperature effect found only in parks at weekends;
+- with `groups=` and `time=`: values 1 to `max_lag` (7) steps earlier, up to
+  `max_event_lag` (30) for a column that marks rare events, and their mean or
+  maximum over 3 and 7 steps; levels and slopes that differ between groups;
+  shifts of single groups, lasting or temporary, with the dates;
+- columns that the size of the residuals depends on.
+
+The strongest finding is removed from the residuals before the next round.
+A column that only stood in for it is then listed under it ("no longer needed
+after this") and is not a finding of its own.
+
+```python
+import numpy as np
+import polars as pl
+import mboostrs as mb
+
+rng = np.random.default_rng(1)
+d = pl.DataFrame({"shop": np.repeat([f"s{k:02d}" for k in range(20)], 150),
+                  "day": list(range(150)) * 20,
+                  "staff": rng.normal(size=3000), "stock": rng.normal(size=3000),
+                  "rain": rng.normal(size=3000)})
+moved = (d["shop"] == "s07").to_numpy() & (d["day"] >= 90).to_numpy()
+d = d.with_columns(sales=0.3 * d["rain"] + 0.3 * d["staff"] * d["stock"]
+                   - 0.8 * moved + rng.normal(0, 0.4, 3000))
+
+fit = mb.gam("sales ~ bols(rain)", d)
+found = mb.scan_residuals(fit, d, groups="shop", time="day")
+print(found)  # each finding in words, with its gain and its term
+assert {row.kind for row in found} == {"pair", "group shift"}
+
+data = found.add_columns(d)  # makes the columns that the terms name
+print(mb.compare_specifications(found.specifications(cumulative=True), data, "sales",
+                                folds=5, estimator="reml"))
+```
+
+A finding is a lead. Name the mechanism behind it, test it with
+`compare_specifications`, and confirm it on reserved rows. A shift date or a
+threshold was chosen on these rows, so its gain here is optimistic. For new
+rows, call `add_columns` on the history and the new rows together: earlier
+values are looked up in it. "No structure found" covers only the candidates
+tested. The lines that begin "Not tested" name what was left out, such as
+longer delays: raise `max_lag` where a mechanism could act later.
+
+`compare_specifications` costs one fit per candidate and fold. For many
+candidates, compare boosted fits first and refit the few finalists by REML.
 
 ## Step 6 — Ranked changes: `suggest_specifications`
 
@@ -52,6 +106,18 @@ measured by nested-CV simulation says read it as about 15% too small at
 n≈200, with the two-SE rule flagging pure-noise candidates 6.3% of the time
 (grouped and rolling schemes are not covered by that check). Two SE is a screen for
 "worth believing", not a proof.
+
+What it accepts: a candidate is a right-hand side or a function. Right-hand
+sides are boosted by default; `estimator="reml"`, or a mapping such as
+`{"name": "reml"}`, fits them with `mb.gam` or `mb.gamlss`. A function
+of `(train, new)` fits any model on `train` and returns one response-scale
+prediction per row of `new`: the mean, or a probability for a binomial family.
+Under the family score a function works with Gaussian, Binomial and Poisson;
+for other families use `score="mse"` or `score="pinball"`. `folds` may be a
+count, an mboostrs scheme, or the list of `(train, test)` index
+pairs a scikit-learn splitter yields.
+`family` may be a name such as `"poisson"`. The result prints as a short table;
+each row is a dict with the full record.
 
 Branches: `mstop="cv"` tunes each candidate's step count inside every outer
 fold — the right choice when candidates differ in how fast they learn, and

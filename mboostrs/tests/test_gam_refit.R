@@ -184,4 +184,27 @@ pm <- predict(m, d, type = "response")
 close(p$mu, pm[, 1], 2e-3, "glmboostLSS mean")
 close(p$sigma, 1 / pm[, 2], 5e-3, "glmboostLSS standard deviation")
 
+# A per-row offset is part of the refit, and new rows must supply theirs.
+set.seed(4)
+n <- 400
+d <- data.frame(x = rnorm(n), exposure = exp(rnorm(n, 0, 0.5)) * 20)
+d$y <- rpois(n, d$exposure * exp(-0.5 + 0.4 * d$x))
+b <- gamboost(y ~ bbs(x), data = d, family = Poisson(), offset = log(d$exposure),
+              control = boost_control(mstop = 50, nu = 0.05))
+r <- gam_refit(b, which = "all")
+m <- gam(y ~ s(x, bs = "ps", k = 24), family = poisson(), offset = log(d$exposure),
+         data = d, method = "REML")
+rate <- predict(r, d, type = "response", offset = 0)
+close(rate, exp(as.numeric(predict(m, d))), 0.02, "rate per unit of exposure")
+close(predict(r, type = "response"), rate * d$exposure, 1e-10, "fitted counts")
+stopifnot(inherits(try(predict(r, d), silent = TRUE), "try-error"))
+
+# A boosted logistic model's offset is on half the log-odds.
+d$z <- rbinom(n, 1, plogis(0.5 * d$x + 2 * d$x^2 - 1))
+b <- gamboost(z ~ bols(x), data = transform(d, z = factor(z)), family = Binomial(),
+              offset = d$x^2, control = boost_control(mstop = 500))
+r <- gam_refit(b, which = "all")
+close(predict(r, type = "response"), as.numeric(predict(b, type = "response")), 0.02,
+      "logistic offset")
+
 cat("gam_refit checks passed\n")

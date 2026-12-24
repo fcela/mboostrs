@@ -39,7 +39,8 @@ form, count families (Poisson, negative binomial, geometric, binomial,
 zero-inflated and zero-adjusted Poisson) as a sum over integer thresholds,
 and every other family, including the zero-adjusted gamma, by Simpson
 quadrature. CRPS is withheld for transformed responses, because it is not
-invariant to the transform; the result's assumptions name the reason.
+invariant to the transform, and for fits whose tail is too heavy for the
+integral to converge; the result's assumptions name the reason.
 
 `unseen_levels` is the point policy of `model.predict`: how a row
 whose `brandom` level the fit never saw is scored — `"average"` as a
@@ -55,4 +56,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/distribution_evaluation.py` lines 246-446](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/distribution_evaluation.py#L246-L446)
+Source: [`python/mboostrs/distribution_evaluation.py` lines 291-494](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/distribution_evaluation.py#L291-L494)

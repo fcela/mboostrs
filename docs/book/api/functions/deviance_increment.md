@@ -22,4 +22,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `NotImplementedError`
 
-Source: [`python/mboostrs/diagnostics.py` lines 157-185](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L157-L185)
+Source: [`python/mboostrs/diagnostics.py` lines 203-231](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L203-L231)

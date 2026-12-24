@@ -37,4 +37,4 @@ and p-values against them; those need the exact reference definition and
 its assumptions reproduced before they would mean anything, which is a
 separate piece of work.
 
-Source: [`python/mboostrs/diagnostics.py` lines 370-410](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L370-L410)
+Source: [`python/mboostrs/diagnostics.py` lines 416-456](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L416-L456)

@@ -31,6 +31,8 @@
 //! here.
 
 mod bootstrap;
+mod cluster;
+pub use cluster::cluster_dependence;
 mod concurvity;
 mod design;
 mod json;
@@ -41,6 +43,7 @@ mod reml;
 mod term_test;
 
 use ndarray::{s, Array1, Array2, ArrayView1, ArrayView2};
+use rayon::prelude::*;
 
 use crate::MboostrsError;
 
@@ -708,7 +711,16 @@ fn unidentified_directions(
             }
         })
         .collect();
-    let normalized = Array2::from_shape_fn((m, m), |(a, b)| gram[[a, b]] * scale[a] * scale[b]);
+    // Directions whose column is zero on every fitting row are handled on
+    // their own below. Left in here, each adds a zero eigenvalue whose vector
+    // holds rounding error in the other entries, and normalizing that vector
+    // would penalize the identified terms.
+    let live: Vec<usize> = (0..m).filter(|&j| scale[j] > 0.0).collect();
+    let q = live.len();
+    let normalized = Array2::from_shape_fn((q, q), |(a, b)| {
+        let (a, b) = (live[a], live[b]);
+        gram[[a, b]] * scale[a] * scale[b]
+    });
     let (vals, vecs) = reml::symmetric_eigen(&normalized);
     let top = vals.iter().cloned().fold(0.0f64, f64::max);
     if top <= 0.0 {
@@ -717,24 +729,24 @@ fn unidentified_directions(
     let mut dependent: Vec<Array1<f64>> = Vec::new();
     // Blocks whose directions take part in a dependency, by block index.
     let mut involved: Vec<usize> = Vec::new();
-    for i in 0..m {
+    for i in 0..q {
         if vals[i] > 1e-10 * top {
             continue;
         }
         // Each direction's column of Z has unit weighted norm after scaling,
         // so its share of the dependency is the eigenvector entry.
-        let share: Vec<f64> = (0..m).map(|j| vecs[[j, i]].abs()).collect();
+        let share: Vec<f64> = (0..q).map(|j| vecs[[j, i]].abs()).collect();
         let peak = share.iter().cloned().fold(0.0f64, f64::max);
-        for j in 0..m {
+        for j in 0..q {
             if share[j] > 1e-6 * peak {
-                if let Some(b) = owners[j] {
+                if let Some(b) = owners[live[j]] {
                     involved.push(b);
                 }
             }
         }
         let mut d = Array1::<f64>::zeros(p);
-        for j in 0..m {
-            d.scaled_add(vecs[[j, i]] * scale[j], &directions[j]);
+        for j in 0..q {
+            d.scaled_add(vecs[[j, i]] * scale[live[j]], &directions[live[j]]);
         }
         let norm = d.dot(&d).sqrt();
         if norm > 0.0 {
@@ -1396,12 +1408,37 @@ pub fn predictor_with_se(
             cov.dim()
         )));
     }
-    let eta = x.dot(&coef);
+    let n = x.nrows();
+    let parts: Vec<(Array1<f64>, Array1<f64>)> = (0..n.div_ceil(EFFECT_ROWS))
+        .into_par_iter()
+        .map(|k| {
+            let rows = x.slice(s![k * EFFECT_ROWS..((k + 1) * EFFECT_ROWS).min(n), ..]);
+            (rows.dot(&coef), row_standard_errors(rows, cov))
+        })
+        .collect();
+    Ok(join_effects(parts))
+}
+
+/// Rows evaluated at a time by the effect functions, so that a design with
+/// many rows and columns is never copied whole.
+const EFFECT_ROWS: usize = 4096;
+
+/// `sqrt(x_i' V x_i)` for each row `x_i`.
+fn row_standard_errors(x: ArrayView2<f64>, cov: ArrayView2<f64>) -> Array1<f64> {
     let xv = x.dot(&cov);
-    let se = (&xv * x)
-        .sum_axis(ndarray::Axis(1))
-        .mapv(|v| v.max(0.0).sqrt());
-    Ok((eta, se))
+    xv.rows()
+        .into_iter()
+        .zip(x.rows())
+        .map(|(a, b)| a.dot(&b).max(0.0).sqrt())
+        .collect()
+}
+
+fn join_effects(parts: Vec<(Array1<f64>, Array1<f64>)>) -> (Array1<f64>, Array1<f64>) {
+    let (estimate, se): (Vec<_>, Vec<_>) = parts.into_iter().unzip();
+    (
+        estimate.into_iter().flatten().collect(),
+        se.into_iter().flatten().collect(),
+    )
 }
 
 /// A term's effect and standard error at new rows, from its raw design
@@ -1427,20 +1464,32 @@ pub fn block_effect(
             cov.dim()
         )));
     }
-    let x = constrained_design(
-        raw,
-        householder,
-        width,
-        has_by,
-        by,
-        zero_rows_have_no_effect,
-    )?;
-    let estimate = x.dot(&coef);
-    let xv = x.dot(&cov);
-    let se = (&xv * &x)
-        .sum_axis(ndarray::Axis(1))
-        .mapv(|v| v.max(0.0).sqrt());
-    Ok((estimate, se))
+    let n = raw.nrows();
+    if let Some(by) = by.as_ref().filter(|by| has_by && by.len() != n) {
+        return Err(MboostrsError::Shape(format!(
+            "by column of length {} for {n} rows",
+            by.len()
+        )));
+    }
+    // At least one block, so that the checks also run for zero rows.
+    let parts = (0..n.div_ceil(EFFECT_ROWS).max(1))
+        .into_par_iter()
+        .map(|k| {
+            let (lo, hi) = (k * EFFECT_ROWS, ((k + 1) * EFFECT_ROWS).min(n));
+            let x = constrained_design(
+                raw.slice(s![lo..hi, ..]),
+                householder,
+                width,
+                has_by,
+                by.as_ref()
+                    .filter(|_| has_by)
+                    .map(|by| by.slice(s![lo..hi])),
+                zero_rows_have_no_effect,
+            )?;
+            Ok((x.dot(&coef), row_standard_errors(x.view(), cov)))
+        })
+        .collect::<Result<Vec<_>, MboostrsError>>()?;
+    Ok(join_effects(parts))
 }
 
 /// Simultaneous (whole-curve) Bayesian confidence band critical multiplier

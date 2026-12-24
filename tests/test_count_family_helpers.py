@@ -58,8 +58,10 @@ def test_mass_is_zero_off_the_non_negative_integers(name):
 
 def test_binomial_mass_only_at_its_codings():
     family = mb.BinomialLSS()
-    mass = family.pdf(np.array([-1.0, 0.0, 1.0, 0.5, 2.0]), {"mu": 0.3})
-    np.testing.assert_allclose(mass, [0.7, 0.7, 0.3, 0.0, 0.0])
+    mass = family.pdf(np.array([-1.0, 0.0, 1.0, 2.0]), {"mu": 0.3})
+    np.testing.assert_allclose(mass, [0.7, 0.7, 0.3, 0.0])
+    with pytest.raises(ValueError, match="size=trials"):
+        family.pdf(np.array([0.5]), {"mu": 0.3})
 
 
 def test_nbi_and_zinbi_against_scipy():

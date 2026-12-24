@@ -16,7 +16,7 @@ A fitted design/penalty recipe for `buser` and inspection.
 spline boundary knots and factor levels. The object currently supports the
 marginal learners accepted by `%X%`: `bbs`, `bols` and `brandom`.
 
-Source: [`python/mboostrs/interactions.py` lines 124-144](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L124-L144)
+Source: [`python/mboostrs/interactions.py` lines 127-147](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L127-L147)
 
 ## Members
 
@@ -38,4 +38,4 @@ Evaluate the fitted design on `data` without refitting its basis.
 `unseen="zero"` gives rows with a factor level the fit never saw
 all-zero indicators instead of raising.
 
-Source: [`python/mboostrs/interactions.py` lines 138-144](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L138-L144)
+Source: [`python/mboostrs/interactions.py` lines 141-147](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/interactions.py#L141-L147)

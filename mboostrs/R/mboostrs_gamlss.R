@@ -525,7 +525,7 @@ PIGLSS <- function(stabilization = c("L2", "none", "MAD")) {
   )
 }
 
-#' BCCGLSS family (mu identity link = median, sigma log link = scale,
+#' BCCGLSS family (mu log link = median, sigma log link = scale,
 #' nu identity link = Box-Cox power). Requires y > 0.
 #' @return Family list.
 #' @inheritParams GaussianLSS
@@ -550,27 +550,35 @@ JSULSS <- function(stabilization = c("L2", "none", "MAD")) {
   )
 }
 
-#' BCTLSS family (Box-Cox t; mu identity, sigma log, nu identity, tau log).
-#' 4 parameters. Requires y > 0. Matches gamlss.dist BCT().
+#' BCTLSS family (Box-Cox t; mu log, sigma log, nu identity, tau log).
+#' 4 parameters. Requires y > 0. The density matches gamlss.dist BCT().
+#' @param mu_link Link of \code{mu}: "log" (default) keeps a predicted \code{mu}
+#'   positive; "identity" is the link of \code{gamlss.dist::BCT()}.
 #' @return Family list.
 #' @inheritParams GaussianLSS
 #' @export
-BCTLSS <- function(stabilization = c("L2", "none", "MAD")) {
+BCTLSS <- function(stabilization = c("L2", "none", "MAD"), mu_link = c("log", "identity")) {
+  mu_link <- match.arg(mu_link)
   structure(
-    list(stabilization = match.arg(stabilization), name = "BCTLSS", rust_name = "bctlss",
+    list(stabilization = match.arg(stabilization), name = "BCTLSS",
+         rust_name = if (mu_link == "log") "bctlss_logmu" else "bctlss",
          param_names = c("mu", "sigma", "nu", "tau")),
     class = "mboostrs_lss_family"
   )
 }
 
-#' BCPELSS family (Box-Cox Power Exponential; mu identity, sigma log, nu
-#' identity, tau log). 4 parameters. Requires y > 0. Matches gamlss.dist BCPE().
+#' BCPELSS family (Box-Cox Power Exponential; mu log, sigma log, nu
+#' identity, tau log). 4 parameters. Requires y > 0. The density matches gamlss.dist BCPE().
+#' @param mu_link Link of \code{mu}: "log" (default) keeps a predicted \code{mu}
+#'   positive; "identity" is the link of \code{gamlss.dist::BCPE()}.
 #' @return Family list.
 #' @inheritParams GaussianLSS
 #' @export
-BCPELSS <- function(stabilization = c("L2", "none", "MAD")) {
+BCPELSS <- function(stabilization = c("L2", "none", "MAD"), mu_link = c("log", "identity")) {
+  mu_link <- match.arg(mu_link)
   structure(
-    list(stabilization = match.arg(stabilization), name = "BCPELSS", rust_name = "bcpelss",
+    list(stabilization = match.arg(stabilization), name = "BCPELSS",
+         rust_name = if (mu_link == "log") "bcpelss_logmu" else "bcpelss",
          param_names = c("mu", "sigma", "nu", "tau")),
     class = "mboostrs_lss_family"
   )
@@ -636,11 +644,15 @@ BCPELSS <- function(stabilization = c("L2", "none", "MAD")) {
     return(pmax(exp(eta), .Machine$double.eps))
   }
   if (family$rust_name == "bccglss") {
-    if (parameter %in% c("mu", "nu")) return(eta)
+    if (parameter == "nu") return(eta)
     return(exp(eta))
   }
   if (family$rust_name == "jsulss") {
     if (parameter %in% c("mu", "nu")) return(eta)
+    return(exp(eta))
+  }
+  if (family$rust_name %in% c("bctlss_logmu", "bcpelss_logmu")) {
+    if (parameter == "nu") return(eta)
     return(exp(eta))
   }
   if (family$rust_name %in% c("bctlss", "bcpelss")) {
@@ -800,6 +812,8 @@ lss_simulate <- function(family, params, n = NULL, ...) {
     },
     # Inverse-CDF draws: R's uniforms through the core quantile.
     bctlss = ,
+    bctlss_logmu = ,
+    bcpelss_logmu = ,
     bcpelss = {
       if (is.null(n)) n <- max(length(mu), length(sigma))
       lss_quantile(family, stats::runif(n), lapply(params, rep_len, n))

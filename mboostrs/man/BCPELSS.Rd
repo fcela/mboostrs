@@ -2,10 +2,10 @@
 % Please edit documentation in R/mboostrs_gamlss.R
 \name{BCPELSS}
 \alias{BCPELSS}
-\title{BCPELSS family (Box-Cox Power Exponential; mu identity, sigma log, nu
-identity, tau log). 4 parameters. Requires y > 0. Matches gamlss.dist BCPE().}
+\title{BCPELSS family (Box-Cox Power Exponential; mu log, sigma log, nu
+identity, tau log). 4 parameters. Requires y > 0. The density matches gamlss.dist BCPE().}
 \usage{
-BCPELSS(stabilization = c("L2", "none", "MAD"))
+BCPELSS(stabilization = c("L2", "none", "MAD"), mu_link = c("log", "identity"))
 }
 \arguments{
 \item{stabilization}{How each negative gradient is scaled before its
@@ -16,11 +16,14 @@ it. \code{"none"} is gamboostLSS's default and reproduces its fits. In
 held-out comparisons \code{"none"} made GammaLSS and LogNormalLSS fits worse
 with every step on the Dutch boys BMI data, as it does in gamboostLSS,
 and \code{"MAD"} overflowed on the polio counts; \code{"L2"} failed on none of them.}
+
+\item{mu_link}{Link of \code{mu}: "log" (default) keeps a predicted \code{mu}
+positive; "identity" is the link of \code{gamlss.dist::BCPE()}.}
 }
 \value{
 Family list.
 }
 \description{
-BCPELSS family (Box-Cox Power Exponential; mu identity, sigma log, nu
-identity, tau log). 4 parameters. Requires y > 0. Matches gamlss.dist BCPE().
+BCPELSS family (Box-Cox Power Exponential; mu log, sigma log, nu
+identity, tau log). 4 parameters. Requires y > 0. The density matches gamlss.dist BCPE().
 }

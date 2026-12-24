@@ -90,7 +90,10 @@ Workflow, pitfalls and worked analyses: `mboostrs.agent.agent_guide()`, or
   heuristic, not a curvature test. `False` retains the smooth draft.
 - `mean_step` ({"auto", "fixed", "line_search"}, default "fixed"): Step rule for ordinary mean screening, comparison, stopping and final
   fits. `"fixed"` is the default. `"auto"` uses the shared Rust line search for NBinomial and
-  fixed steps for other families. Line search minimizes fitting loss
+  fixed steps for other families. In a Poisson fit both take the fixed step
+  except where it would raise the training loss, as `step="auto"` of
+  `mboostrs.boost_control` does; there the line search sets it.
+  Line search minimizes fitting loss
   along the selected direction before shrinking by the existing `nu`;
   its effective update therefore changes. Family inference and distributional fitting retain
   their existing update rules. The learning-rate values and stopping
@@ -196,4 +199,4 @@ names the family; every prediction is then the mean of the response.
 [['x']]
 ```
 
-Source: [`python/mboostrs/discover.py` lines 577-863](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/discover.py#L577-L863)
+Source: [`python/mboostrs/discover.py` lines 577-866](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/discover.py#L577-L866)

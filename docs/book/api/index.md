@@ -35,7 +35,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`collect_warnings`](functions/collect_warnings.md) | Show each repeated warning once, with a count, when the block ends. |
 | [`column_screen`](functions/column_screen.md) | Scatterplot diagnostics of the response against each column. |
 | [`compare_models`](functions/compare_models.md) | Compare models across multiple metrics. |
-| [`compare_specifications`](functions/compare_specifications.md) | Score several right-hand sides on the same folds. |
+| [`compare_specifications`](functions/compare_specifications.md) | Score several candidate models on the same folds. |
 | [`compare_summaries`](functions/compare_summaries.md) | Put several fitted models side by side as one :class:`Summary`. |
 | [`compare_to_r`](functions/compare_to_r.md) | Compare a mboostrs fit against R mboost. |
 | [`conformal_interval`](functions/conformal_interval.md) | Distribution-free prediction intervals for a fitted standard model. |
@@ -137,6 +137,7 @@ Frequently used entries: [`gamboost`](functions/gamboost.md), [`glmboost`](funct
 | [`save_model`](functions/save_model.md) | Write `model` to `path` as a schema-versioned JSON artifact. |
 | [`scale_absorption`](functions/scale_absorption.md) | Test whether a fitted LSS scale effect survives a more flexible mean. |
 | [`scan_lss_families`](functions/scan_lss_families.md) | Scan candidate LSS families and rank by a metric. |
+| [`scan_residuals`](functions/scan_residuals.md) | Scan the residuals of a fitted model for structure it leaves out. |
 | [`score_audit`](functions/score_audit.md) | Audit an external probability score: calibration, recalibration, costs. |
 | [`screen_discontinuities`](functions/screen_discontinuities.md) | Screen for axis-aligned and diagonal step discontinuities. |
 | [`screen_interactions`](functions/screen_interactions.md) | Rank candidate pairs by the residual variation they explain out of sample. |

@@ -46,9 +46,8 @@ def test_unknown_topic_names_the_topics():
 # with a python block must not be listed here, and a topic listed here must not
 # gain one without being removed from this set.
 PROSE_TOPICS = {
-    "intelligent-use",
     "insights", "before-the-first-fit", "screen-and-draft", "fit-and-tune",
-    "interactions-and-terms", "specification-search", "distributional-branch",
+    "interactions-and-terms", "distributional-branch",
     "sensitivity-and-contrasts", "explain", "pitfalls", "interpretation",
     "reading-a-fit", "closing-the-analysis", "discover-limits", "task-map",
 }
@@ -188,12 +187,18 @@ def test_intelligent_use_playbook_is_registered_routed_and_in_the_skill():
         assert "intelligent-use" in ROUTES[route].topics, route
     skill = _flat(mboostrs.agent.agent_guide())
     assert '"intelligent-use"' in skill
-    for term in ("estimand", "candidate set", "never `autofit` alone",
+    # The guide steers to the hypothesize-fit-diagnose-revise loop, with
+    # autofit as a baseline and not the first call.
+    assert "default first call" not in skill
+    assert skill.index("data generating process") < skill.index("`mb.autofit` is")
+    for term in ("estimand", "hypothesize", "diagnose", "revise", "baseline",
+                 "candidate set", "never report `autofit` alone",
                  "nested CV", "cv_risk"):
         assert term in skill, f"SKILL.md spine does not mention {term!r}"
     topic = _flat(mboostrs.agent.agent_guide("intelligent-use"))
     for term in ("Declare the estimand", "Explore before fitting",
-                 "support *and* shape", "candidate set",
+                 "data generating process", "Diagnose", "Revise one thing",
+                 "candidate set",
                  "never `autofit` alone", "nested CV", "change-SE",
                  "deployment", "out-of-fold", "calibrat", "budget",
                  "Anti-patterns"):

@@ -182,15 +182,22 @@ def _plan_tune_mstop(args, kwargs):
 
 
 def _plan_compare(args, kwargs):
+    from mboostrs._candidates import resolve_family
     from mboostrs._control import boost_control
     from mboostrs.explore import _compare_plan, _lss_formulas, compare_specifications
 
     a, _extra = _bound(compare_specifications, args, kwargs)
+    a["family"] = resolve_family(a["family"])
     plan = _compare_plan(a["specifications"], a["data"], a["response"], a["family"],
                          a["folds"], a["mstop"], a["seed"], a["weights"],
                          a["na_action"], a["observation_ids"],
-                         max_mstop=a["max_mstop"], score=a["score"])
-    name, rhs = plan.pairs[0]
+                         max_mstop=a["max_mstop"], score=a["score"],
+                         estimator=a["estimator"])
+    boosted = [pair for pair, kind in zip(plan.pairs, plan.estimators, strict=True)
+               if kind == "boosting"]
+    if not boosted:
+        raise ValueError("estimate_cost times a boosted candidate, and this comparison has none")
+    name, rhs = boosted[0]
     if _is_distributional(a["family"]):
         formula = _lss_formulas(rhs, a["response"], a["family"])
     else:

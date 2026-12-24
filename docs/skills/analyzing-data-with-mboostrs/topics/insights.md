@@ -19,4 +19,7 @@ moves it is named. Treat each
 finding as a hypothesis to check. A measured term's `effect_size` is
 its held-out gain in the loss units (squared response units for a Gaussian
 fit), not its effect on the response; read the effect from a fitted model. Pass `family=`
-explicitly for a binary or count response.
+explicitly for a binary or count response. For counts over unequal exposures,
+pass `offset=`, the logarithm of the exposure or the name of the column that
+holds it. When no column has an effect alone, `insights` screens every pair and
+reports the ones that do as `"detected"`.

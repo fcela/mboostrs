@@ -28,4 +28,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/serialize.py` lines 548-598](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/serialize.py#L548-L598)
+Source: [`python/mboostrs/serialize.py` lines 552-602](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/serialize.py#L552-L602)

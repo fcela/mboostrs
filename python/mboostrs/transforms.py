@@ -372,6 +372,71 @@ def _has_column(data, name: str) -> bool:
     return name in getattr(data, "columns", ())
 
 
+#: ``bols(a:b)``, the product of two columns, written as R writes an interaction.
+_PRODUCT_RE = re.compile(rf"\bbols\s*\(\s*({N})\s*:\s*({N})\s*([,)])")
+
+
+def lower_products(formula: str, data) -> str:
+    """Write each ``bols(a:b)`` as ``bols(I(a * b))``.
+
+    Both columns must be numeric. An interaction with a categorical column has
+    one slope per level, which ``bols(x, by=g)`` fits.
+    """
+    def _sub(match: re.Match) -> str:
+        left, right = (unquote_name(match.group(k)) for k in (1, 2))
+        written = f"bols({match.group(1)}:{match.group(2)})"
+        for name, other in ((left, right), (right, left)):
+            if not _has_column(data, name):
+                raise ValueError(f"{written} reads column {name!r}, which is not in the data")
+            if _is_categorical(data, name):
+                raise ValueError(
+                    f"{written} multiplies two numeric columns, and {name!r} is "
+                    f"categorical. For a slope of {other!r} that differs between the levels of "
+                    f"{name!r}, write bols({quote_name(other)}) + bols({quote_name(name)}) + "
+                    f"bols({quote_name(other)}, by={quote_name(name)})")
+        return f"bols(I({match.group(1)} * {match.group(2)}){match.group(3)}"
+
+    return _sub_outside_names(_PRODUCT_RE, _sub, formula)
+
+
+def _identity_expression(written: str, data) -> tuple[list[str], str]:
+    """The columns ``I(written)`` reads and the Python expression it evaluates."""
+    # R spells exponentiation `^`, Python `**`. Accept both, but evaluate
+    # the Python form and report back the form the user wrote, so the same
+    # formula gives the same coefficient label in either frontend.
+    expression = written.replace("^", "**")
+    tokens = _ordered_names(expression)
+    names = [unquote_name(t) for t in tokens]
+    # A backticked name cannot be evaluated; the stored expression refers to
+    # it by an alias, the position of the column among the sources.
+    for position, token in enumerate(tokens):
+        if token.startswith("`"):
+            expression = expression.replace(token, f"__c{position}__")
+    columns = [n for n in names if _has_column(data, n)]
+    unknown = [n for n in names if n not in columns]
+    if unknown:
+        raise ValueError(
+            f"I({written}) references unknown name(s) {unknown}; only "
+            f"arithmetic on data columns is supported"
+        )
+    if not columns:
+        raise ValueError(f"I({written}) must reference at least one data column")
+    if not re.fullmatch(r"[\w.\s+\-*/%()0-9]+", expression):
+        raise ValueError(f"I({written}) contains unsupported syntax")
+    return columns, expression
+
+
+def identity_step(written: str, data) -> _Step:
+    """The recipe step of ``I(written)``, for a design that evaluates it itself."""
+    columns, expression = _identity_expression(written, data)
+    return _Step(f"I({written})", "I", tuple(columns), f"I({written})", (expression,))
+
+
+def evaluate_step(step: _Step, data) -> np.ndarray:
+    """The values of one derived column at the rows of `data`."""
+    return _evaluate(step, {name: _column(data, name) for name in step.sources})
+
+
 def extract_transforms(formula: str, data) -> tuple[str, TransformRecipe]:
     """Rewrite inline transforms into derived column names.
 
@@ -384,6 +449,7 @@ def extract_transforms(formula: str, data) -> tuple[str, TransformRecipe]:
         from mboostrs.formula import no_response_message
 
         raise ValueError(no_response_message(formula))
+    rhs = lower_products(rhs, data)
 
     steps: list[_Step] = []
     seen: dict[str, _Step] = {}
@@ -431,28 +497,7 @@ def extract_transforms(formula: str, data) -> tuple[str, TransformRecipe]:
 
     def _sub_identity(match: re.Match) -> str:
         written = match.group(1)
-        # R spells exponentiation `^`, Python `**`. Accept both, but evaluate
-        # the Python form and report back the form the user wrote, so the same
-        # formula gives the same coefficient label in either frontend.
-        expression = written.replace("^", "**")
-        tokens = _ordered_names(expression)
-        names = [unquote_name(t) for t in tokens]
-        # A backticked name cannot be evaluated; the stored expression refers to
-        # it by an alias, the position of the column among the sources.
-        for position, token in enumerate(tokens):
-            if token.startswith("`"):
-                expression = expression.replace(token, f"__c{position}__")
-        columns = [n for n in names if _has_column(data, n)]
-        unknown = [n for n in names if n not in columns]
-        if unknown:
-            raise ValueError(
-                f"I({written}) references unknown name(s) {unknown}; only "
-                f"arithmetic on data columns is supported"
-            )
-        if not columns:
-            raise ValueError(f"I({written}) must reference at least one data column")
-        if not re.fullmatch(r"[\w.\s+\-*/%()0-9]+", expression):
-            raise ValueError(f"I({written}) contains unsupported syntax")
+        columns, expression = _identity_expression(written, data)
         return _register("I", columns, f"I({written})", params=(expression,))
 
     # A transformed response: `log(rent) ~ ...` fits the model to

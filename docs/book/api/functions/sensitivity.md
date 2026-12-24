@@ -55,4 +55,4 @@ columns (`<col>_missing`, or `<col>_missing_` when the data already
 has a column of that name). They are built from `<col>` when the grid is
 predicted, so `data` supplies only the original columns.
 
-Source: [`python/mboostrs/explore.py` lines 3104-3148](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L3104-L3148)
+Source: [`python/mboostrs/explore.py` lines 3162-3206](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L3162-L3206)

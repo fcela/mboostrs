@@ -16,8 +16,8 @@ lists those the formula does not use. `reference_columns="formula"` limits it
 to the formula's columns; `exclude_columns=[...]` removes weight, offset or
 identifier columns.
 
-- **Gap within two SE.** The formula captures what a flexible model finds.
-  Report that the check was run.
+- **Gap within two SE.** The formula may still be incomplete: trees also
+  miss cycles, products and group slopes. See "intelligent-use".
 - **Gap above two SE.** Structure is missing. Add the best candidate, refit,
   and run it again until the gap is within two SE or the candidates stop
   paying.

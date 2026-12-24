@@ -210,6 +210,8 @@ _GROUP_LEARNERS = ("brandom", "bmrf")
 
 def _group_columns(rhs):
     """Columns a right-hand side treats as groups, as ``(learner, column)``."""
+    if callable(rhs):
+        return []
     columns = []
     rhs_list = list(rhs.values()) if isinstance(rhs, dict) else [rhs]
     for one_rhs in rhs_list:
@@ -220,17 +222,22 @@ def _group_columns(rhs):
     return columns
 
 
-def _warn_if_folds_split_groups(rhs, data, response, fold_list, usable):  # noqa: ARG001
+def _warn_if_folds_split_groups(rhs, data, response, fold_list, usable, warned=None,  # noqa: ARG001
+                                folds=None):
     """Warn when a group term is scored on folds that split its groups.
 
     A `brandom` term whose groups appear on both sides of a fold is fitted to
     the very rows it is scored on, so the fold's held-out score partly rewards
     memorized level effects. The score is still computed as asked; this names
     what it measures, and the folds that would measure prediction in new
-    groups instead.
+    groups instead. Folds ordered in time and `known_group_folds` ask for the
+    score of known groups, so they do not warn, and all terms share one warning.
     """
     from mboostrs._frame import read_column
 
+    if getattr(folds, "ordered", False) or getattr(folds, "known_groups", None) is not None:
+        return
+    found = []
     group_columns = _group_columns(rhs)
     if not group_columns:
         return
@@ -238,6 +245,10 @@ def _warn_if_folds_split_groups(rhs, data, response, fold_list, usable):  # noqa
     for learner, column in group_columns:
         if column is None or column not in _frame_column_set(data):
             continue
+        if warned is not None:
+            if (learner, column) in warned:
+                continue
+            warned.add((learner, column))
         try:
             codes = read_column(data, column).values
         except (TypeError, ValueError, KeyError):
@@ -252,16 +263,18 @@ def _warn_if_folds_split_groups(rhs, data, response, fold_list, usable):  # noqa
                 if np.intersect1d(trained, evaluated).size:
                     split_folds += 1
         if split_folds:
-            warnings.warn(
-                f"{learner}({column}) is scored on folds that split its groups: "
-                f"in {split_folds} of {n_folds} folds, rows of a group are held "
-                "out while other rows of the same group train the fold, so the "
-                "score partly rewards memorized group effects. Folds that keep "
-                "each group on one side, such as "
-                "mboostrs.folds.grouped_folds, measure prediction in new groups "
-                "instead." + guide_hint("pitfalls"),
-                stacklevel=3,
-            )
+            found.append((f"{learner}({column})", split_folds))
+    if found:
+        names = ", ".join(dict.fromkeys(name for name, _ in found))
+        warnings.warn(
+            f"{names}: scored on folds that split its groups. In "
+            f"{max(k for _, k in found)} of {n_folds} folds, rows of a group are held "
+            "out while other rows of the same group train the fold, so the score "
+            "partly rewards memorized group effects. That is the right score for "
+            "new rows of known groups. For new groups, use "
+            "mboostrs.folds.grouped_folds." + guide_hint("pitfalls"),
+            stacklevel=3,
+        )
 
 
 def _frame_column_set(data):
@@ -459,7 +472,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
             seed=0, weights=None, score="family", na_action="error",
             score_parameter=None, observation_ids=None, return_result=False,
             retain_arrays=True, unseen_levels="average", extrapolation="warn",
-            step="fixed", response_transform=None, max_mstop=None, mstop_grid=None,
+            step="auto", response_transform=None, max_mstop=None, mstop_grid=None,
             estimator="boosting",
             **fit_kwargs):
     """Out-of-fold risk of a right-hand side.
@@ -583,9 +596,11 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
         shared folds).
     estimator : {"boosting", "reml"}, default "boosting"
         ``"boosting"`` retains the usual fixed-step fit. ``"reml"`` fits a
-        direct Gaussian GAM independently on each training fold; it accepts
-        ``score="family"`` or ``"mse"`` and does not use boosting-step,
-        response-transform, or other boosting fit options.
+        `mb.gam` (or `mb.gamlss` for a distributional family) on each training
+        fold, for the families those functions accept. It does not use
+        boosting-step, response-transform, or other boosting fit options.
+        When `rhs` is a function ``f(train, new)`` returning one response-scale
+        prediction per row of ``new``, this argument is ignored.
 
     Returns
     -------
@@ -601,20 +616,37 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
     # `_warn_as` is internal: compare_specifications passes None and warns in
     # its own words. It sits in **fit_kwargs so the public signature stays as is.
     warn_as = fit_kwargs.pop("_warn_as", "cv_risk")
-    if estimator not in ("boosting", "reml"):
+    split_warned = fit_kwargs.pop("_split_warned", None)
+    from mboostrs._candidates import (
+        ESTIMATORS,
+        FunctionFit,
+        candidate_name,
+        check_function_candidate,
+        fit_reml,
+        resolve_family,
+        resolve_folds,
+    )
+
+    if estimator not in ESTIMATORS:
         raise ValueError("estimator must be 'boosting' or 'reml'")
-    if estimator == "reml":
-        if not isinstance(family or Gaussian(), Gaussian):
-            raise ValueError("estimator='reml' currently supports Gaussian only")
-        if score not in ("family", "mse"):
-            raise ValueError("estimator='reml' supports score='family' or 'mse'")
+    family = resolve_family(family)
+    is_function = callable(rhs)
+    if is_function:
+        estimator = "function"
+    if estimator != "boosting":
+        label = "a function candidate" if is_function else "estimator='reml'"
         if (mstop == "cv" or mstop_grid is not None or max_mstop is not None
-                or step != "fixed" or response_transform is not None):
-            raise ValueError("estimator='reml' does not use boosting step or response-tuning options")
+                or step == "line_search" or response_transform is not None):
+            raise ValueError(f"{label} does not use boosting step or response-tuning options")
         unsupported = set(fit_kwargs) - {"offset"}
         if unsupported:
-            raise ValueError(f"estimator='reml' does not support fit option(s): {', '.join(sorted(unsupported))}")
-    family = Gaussian() if family is None else family
+            raise ValueError(f"{label} does not support fit option(s): {', '.join(sorted(unsupported))}")
+    if is_function:
+        check_function_candidate(rhs, family, score, weights=weights, offset=fit_kwargs.get("offset"))
+    elif estimator == "reml" and not hasattr(family, "param_names"):
+        from mboostrs.direct_gam import _family_name
+
+        _family_name(family)
     from mboostrs._frame import take_rows
     from mboostrs.gamboost import _check_unseen_levels, gamboost
 
@@ -626,7 +658,8 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
         if not isinstance(family, Gaussian) or score != "mse" or mstop == "cv":
             raise ValueError("response-transform comparison needs Gaussian, score='mse' and fixed mstop")
     fit_formula = (f"{response_transform}({response}) ~ {rhs}"
-                   if response_transform else f"{quote_response(response)} ~ {rhs}")
+                   if response_transform else f"{quote_response(response)} ~ "
+                   f"{candidate_name(rhs) if is_function else rhs}")
     if getattr(family, "_multivariate", False) or getattr(family, "_known_variance", False):
         raise ValueError(
             f"{type(family).__name__} has a multi-column or (outcome, variance) response, "
@@ -697,6 +730,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
         if np.any(invalid) or np.any(~np.isfinite(y)):
             raise ValueError(f"{response_transform} response requires finite "
                              f"{'nonnegative' if bound == 0.0 else 'positive'} observations")
+    folds = resolve_folds(folds, len(y), weights)
     lss_formulas = None
     is_lss = hasattr(family, "param_names") and hasattr(family, "pdf")
     if isinstance(rhs, dict) and not is_lss:
@@ -760,8 +794,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
                 usable = np.ones(n, dtype=bool)
             # A known-group scheme spreads groups over folds by design, so the
             # memorization warning describes what the caller asked for.
-            if not (isinstance(folds, FoldScheme) and folds.known_groups is not None):
-                _warn_if_folds_split_groups(rhs, data, response, fold_list, usable)
+            _warn_if_folds_split_groups(rhs, data, response, fold_list, usable, split_warned, folds)
         for b, (fit_rows, held_rows, fold_weights) in enumerate(fold_list):
             # A training fold without every class is a scheme the caller must
             # change, not a fit that failed, so it is refused rather than recorded.
@@ -797,22 +830,24 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
                         train = take_rows(data, fit_index)
                         weights_fit = fold_weights[fit_index]
                 budget = cap if mstop == "cv" else int(mstop)
-                if lss_formulas is not None:
+                if is_function:
+                    model = FunctionFit(rhs, train, family)
+                elif estimator == "reml":
+                    model, convergence = fit_reml(
+                        rhs, quote_response(response), train, family,
+                        lss_formulas=lss_formulas, weights=weights_fit,
+                        offset=fold_options.pop("offset", None), na_action=na_action)
+                    if not convergence.get("converged", True):
+                        raise FoldError(
+                            "direct REML fit did not converge: "
+                            f"{convergence.get('stop_reason', 'unknown')}")
+                elif lss_formulas is not None:
                     from mboostrs.gamlss import gamboostLSS
 
                     model = gamboostLSS(lss_formulas, data=train, family=family,
                                         weights=weights_fit,
                                         control=boost_control(budget, nu),
                                         na_action=na_action, **fit_kwargs)
-                elif estimator == "reml":
-                    from mboostrs.direct_gam import gam
-                    model = gam(f"{quote_response(response)} ~ {rhs}", data=train, family=family,
-                                weights=weights_fit, offset=fold_options.pop("offset", None),
-                                na_action=na_action)
-                    if not model.convergence.get("converged", True):
-                        raise FoldError(
-                            "direct REML fit did not converge: "
-                            f"{model.convergence.get('stop_reason', 'unknown')}")
                 else:
                     model = gamboost(fit_formula, data=train, family=family,
                                      weights=weights_fit, na_action=na_action,
@@ -861,7 +896,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
                                               tuned.at_boundary, tuned.total_fits)
                     inner_mstop, inner_at_boundary = search.mstop, bool(search.at_boundary)
                 held_index = np.flatnonzero(held_rows)
-                if na_action == "omit":
+                if na_action == "omit" and not is_function:
                     # A held-out row with a missing predictor cannot be scored either,
                     # so the same rule applies on both sides. Dropping it only from
                     # the fit left `predict` refusing the fold.
@@ -877,7 +912,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
                     if held_index.size == 0:
                         raise FoldError(f"fold {b} has no evaluation rows after na_action='omit'")
                 held = take_rows(data, held_index)
-                n_unseen = _unseen_level_rows(model, train, held)
+                n_unseen = _unseen_level_rows(getattr(model, "model", model), train, held)
                 if lss_formulas is not None:
                     # The held-out loss and the response-scale parameters both
                     # come from the core family, from the link-scale predictors.
@@ -956,7 +991,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
                     "training_weight_total": float(np.sum(fold_weights[fit_rows])),
                     "evaluation_weight_total": float(np.sum(w_held)),
                     "n_unseen_level_rows": n_unseen,
-                    "mstop": None if estimator == "reml" else int(model.mstop),
+                    "mstop": int(model.mstop) if estimator == "boosting" else None,
                     "inner_mstop": inner_mstop,
                     "inner_at_boundary": inner_at_boundary,
                     "fit_count": fold_fit_count,
@@ -1038,7 +1073,8 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
         aggregation="equal_fold_mean", fold_scheme=fold_scheme,
         evaluation_task=evaluation_task, independent_unit=independent_unit,
         n_independent_units=n_independent_units, seed=int(seed),
-        tuning="inner_cv" if mstop == "cv" else f"fixed_mstop={int(mstop)}",
+        tuning=("none" if estimator != "boosting" else
+                "inner_cv" if mstop == "cv" else f"fixed_mstop={int(mstop)}"),
         data_fingerprint=_holdout_aware_fingerprint(rhs, data),
         fingerprint_scope="all_columns",
         n_observations=n, n_evaluations=int(sum(row["n_evaluation"] for row in fold_rows)),
@@ -1056,7 +1092,7 @@ def cv_risk(rhs, data, response, family=None, folds=5, mstop=500, nu=0.1,  # noq
 
 def _cv_risk_grid(rhs, data, response, family, folds, mstop_grid, *, nu, seed, weights,
                   score, score_parameter=None, na_action, unseen_levels, extrapolation,
-                  step="fixed", **fit_kwargs):
+                  step="auto", **fit_kwargs):
     """`cv_risk` at every step count of ``mstop_grid``, from one fit per fold.
 
     Each fold's model is fitted once, to the largest step count of the grid, on
@@ -1423,7 +1459,7 @@ FLAT_CURVE_TOLERANCE = 0.01
 
 @one_summary
 def tune_mstop(formula, data, family=None, *, folds=5, start=100, nu=None,
-               extensions=None, max_mstop=10_000, seed=0, step="fixed",
+               extensions=None, max_mstop=10_000, seed=0, step="auto",
                score="family", score_parameter=None, unseen_levels="average",
                fold_local=False, patience=None, fit_budget=None,
                extrapolation="warn", flat_tolerance=FLAT_CURVE_TOLERANCE, **fit_kwargs):
@@ -1479,7 +1515,7 @@ def tune_mstop(formula, data, family=None, *, folds=5, start=100, nu=None,
         the risk turns or ``max_mstop`` is reached.
     max_mstop : int
         The largest step count searched.
-    step : {"fixed", "line_search"}
+    step : {"auto", "fixed", "line_search"}
         The step rule (see :func:`~mboostrs.boost_control`). ``"line_search"``
         scales each step by a one-dimensional search, which keeps a Poisson,
         negative binomial or gamma fit of a large response from overflowing
@@ -1528,6 +1564,7 @@ def tune_mstop(formula, data, family=None, *, folds=5, start=100, nu=None,
         ``mstop`` and the curve, with ``at_boundary`` true when the risk was
         still falling at the end of the last grid.
     """
+    from mboostrs._candidates import resolve_folds
     from mboostrs.cvrisk import cv_weights
     from mboostrs.formula import require_response
     from mboostrs.gamboost import gamboost
@@ -1551,6 +1588,7 @@ def tune_mstop(formula, data, family=None, *, folds=5, start=100, nu=None,
             "patience applies to the default family score of a standard "
             "specification; response scores, fold_local and distributional "
             "specifications use the doubling rule")
+    folds = resolve_folds(folds, _row_count(data))
     # A response-score fold fitted on the Gaussian Gram route is refitted at
     # every later grid, so that route's worst case counts each grid.
     response_route = (score != "family" or fold_local) and not isinstance(formula, dict)
@@ -1583,15 +1621,13 @@ def tune_mstop(formula, data, family=None, *, folds=5, start=100, nu=None,
                 "a mapping specification names distribution parameters; it "
                 f"needs a distributional family, e.g. family=GaussianLSS(), "
                 f"not {type(family).__name__}")
-        if step != "fixed":
+        if step == "line_search":
             raise ValueError("a distributional specification is tuned with the fixed step")
         return _tune_mstop_lss(formula, data, family, folds=folds, start=start,
                                nu=nu, extensions=extensions,
                                max_mstop=max_mstop, seed=seed, **fit_kwargs)
     if isinstance(folds, (int, np.integer)):
-        response = partition_tilde(formula)[0].strip()
-        n = len(np.asarray(_response_values(data, response)))
-        matrix = cv_weights(n, type="kfold", B=int(folds), seed=seed)
+        matrix = cv_weights(_row_count(data), type="kfold", B=int(folds), seed=seed)
         scheme = None
     elif isinstance(folds, FoldScheme):
         matrix = np.asarray(folds, dtype=float)
@@ -1604,7 +1640,7 @@ def tune_mstop(formula, data, family=None, *, folds=5, start=100, nu=None,
         # weights drawn over the full frame name rows it does not have.
         # Subset every per-row fold field to the rows the fit will keep,
         # preserving fold membership and any judge set.
-        n_full = len(np.asarray(_response_values(data, partition_tilde(formula)[0].strip())))
+        n_full = _row_count(data)
         missing = _missing_rows(formula, data, np.arange(n_full))
         if missing.any():
             kept_rows = np.flatnonzero(~missing)
@@ -1988,6 +2024,8 @@ def _specification_name(rhs):
     a distributional mapping ``"mu: bbs(x); sigma: 1"``."""
     if isinstance(rhs, dict):
         return "; ".join(f"{param}: {part}" for param, part in rhs.items())
+    if callable(rhs):
+        return getattr(rhs, "__name__", type(rhs).__name__)
     return rhs
 
 
@@ -2044,6 +2082,12 @@ def _unseen_level_rows(model, train, held):
         rows = np.array([value not in seen for value in raw(held, spec.name).tolist()], dtype=bool)
         unseen = rows if unseen is None else unseen | rows
     return 0 if unseen is None else int(np.sum(unseen))
+
+
+def _row_count(data) -> int:
+    from mboostrs.direct_gam import _frame_rows
+
+    return int(_frame_rows(data))
 
 
 def _response_values(data, response):
@@ -2200,20 +2244,19 @@ def _term_report_plan(parts, data, *, shapes, df):
 
     A candidate is the full specification (``baseline``), the specification
     with one term removed (``without``), or with one term replaced by one
-    shape (``shape``). A removal that would leave a standard model empty, or
-    a distributional parameter with nothing but its intercept, is not a
-    candidate; a term with no other shape to compare, or whose column is
-    binary or constant, gets none. Shape candidates of one term share a
-    `group` id. Only the data's column names and values are read here.
+    shape (``shape``). Removing the only term leaves the intercept, and an
+    intercept is not itself removed. A term with no other shape to compare, or
+    whose column is binary or constant, gets no shape candidate. Shape
+    candidates of one term share a `group` id. Only the data's column names and
+    values are read here.
     """
-    distributional = None not in parts
     plan = [_TermCandidate("baseline", None, None, None, None,
                            _term_report_render(parts))]
     for name in parts:
         for term in parts[name]:
             kept = [t for t in parts[name] if t != term]
             if not kept:
-                if not distributional or term.strip() == "1":
+                if term.strip() == "1":
                     continue
                 kept = ["1"]
             without = dict(parts)
@@ -2279,7 +2322,7 @@ def _term_report_plan_for(formula, data, response, family, *, folds, mstop,
 def term_report(formula, data, response=None, family=None, folds=5, mstop=500,
                 nu=0.1, seed=0, shapes=True, df=4.0, weights=None,
                 score="family", na_action="error", fit_budget=None,
-                extrapolation="warn", step="fixed"):
+                extrapolation="warn", step="auto", offset=None):
     """Refit a specification without each term, and each term in other shapes.
 
     The comparison uses shared folds for all candidate specifications.
@@ -2328,6 +2371,9 @@ def term_report(formula, data, response=None, family=None, folds=5, mstop=500,
     ``step`` is the boosting step rule of every fit (``"fixed"`` or
     ``"line_search"``), as in `cv_risk`; score a specification with the rule
     it will be fitted with.
+
+    ``offset`` is a per-row offset on the link scale, such as log exposure,
+    used in every fit and every held-out prediction.
     """
     fit_budget = check_int_at_least("fit_budget", fit_budget, 1, allow_none=True)
     setup, plan, needed = _term_report_plan_for(
@@ -2341,6 +2387,8 @@ def term_report(formula, data, response=None, family=None, folds=5, mstop=500,
 
     scoring = {"weights": weights, "score": score, "na_action": na_action,
                "extrapolation": extrapolation, "step": step}
+    if offset is not None:
+        scoring["offset"] = offset
     fits_spent = 0
     outcomes = []
     for candidate in plan:
@@ -2738,21 +2786,27 @@ def heteroscedasticity(model, data=None, *, columns=None, transforms=None) -> di
     #: function at one half.
     log_chisq_variance = np.pi ** 2 / 2.0
 
-    family = getattr(model, "_family", None)
-    if family is not None and not _is_gaussian_contract(family):
+    from mboostrs.selection import GamRefit
+
+    refit = isinstance(model, GamRefit)
+    family = None if refit else getattr(model, "_family", None)
+    name = model.family if refit else type(family).__name__
+    if (name != "Gaussian" if refit
+            else family is not None and not _is_gaussian_contract(family)):
         raise ValueError(
             "heteroscedasticity() is defined for a model with Gaussian "
             f"(normal-errors) residuals, but this model was fitted with "
-            f"{type(family).__name__}, whose spread is expected to move with "
+            f"{name}, whose spread is expected to move with "
             "the mean even under a correct specification. The "
             "log(residual^2)-on-fitted-value test would therefore read a "
             "well-specified fit as heteroscedastic. Use the Gaussian or "
             "GaussReg family, or check the fit's own residuals instead"
         )
 
-    fitted = np.asarray(model.fitted(), dtype=np.float64).ravel()
     residual = np.asarray(model.residuals(type="response"),
                           dtype=np.float64).ravel()
+    fitted = (np.asarray(model._y, dtype=np.float64) - residual if refit
+              else np.asarray(model.fitted(), dtype=np.float64).ravel())
     log_square = np.log(np.maximum(residual ** 2, 1e-12))
     centred = fitted - fitted.mean()
     denominator = float(np.sum(centred ** 2))
@@ -2776,6 +2830,9 @@ def heteroscedasticity(model, data=None, *, columns=None, transforms=None) -> di
 
 def _response_name(model) -> str | None:
     """The response column named by a model's formula, or None when unknown."""
+    response = getattr(model, "_response", None)
+    if isinstance(response, str):
+        return unquote_name(response) or None
     formula = getattr(model, "_formula", None)
     if isinstance(formula, str) and "~" in formula:
         return partition_tilde(formula)[0].strip() or None
@@ -2800,7 +2857,8 @@ def _spread_by_column(model, data, log_square, log_chisq_variance, *, columns=No
     from mboostrs._frame import read_column
     from mboostrs.terms import classify_columns
 
-    source = data if data is not None else getattr(model, "_data", None)
+    source = data if data is not None else getattr(
+        model, "_data", getattr(model, "_training_data", None))
     if source is None:
         return {}, {}
     transforms = dict(transforms or {})
@@ -3620,6 +3678,8 @@ class _ComparePlan:
     planned_total: int
     #: The inner step cap of mstop="cv", or None for a fixed mstop.
     max_tuned: object = None
+    #: How each candidate is fitted, in the order of `pairs`.
+    estimators: tuple = ()
 
 
 def _level_balanced_folds(folds, data, formulas, n, seed, weights):
@@ -3677,7 +3737,7 @@ def _level_balanced_folds(folds, data, formulas, n, seed, weights):
 
 def _compare_plan(specifications, data, response, family, folds, mstop, seed,
                   weights, na_action, observation_ids, max_mstop=None,
-                  score="family"):
+                  score="family", estimator="boosting"):
     """Parse the candidates and count their fits, without fitting anything.
 
     Returns the ``(name, rhs)`` pairs, the frame and fold inputs on the common
@@ -3712,7 +3772,16 @@ def _compare_plan(specifications, data, response, family, folds, mstop, seed,
                  for rhs in map(right_hand_side, specifications)]
     if not pairs:
         raise ValueError("no specifications to compare")
+    names = [name for name, _rhs in pairs]
+    if len(set(names)) != len(names):
+        repeated = sorted({str(name) for name in names if names.count(name) > 1})
+        if any(callable(rhs) for _name, rhs in pairs):
+            raise ValueError(f"candidate names repeat: {repeated}; pass a mapping of name to candidate")
+    estimators = _candidate_estimators(pairs, estimator)
     n = len(np.asarray(_response_values(data, response)))
+    from mboostrs._candidates import resolve_folds
+
+    folds = resolve_folds(folds, n, weights)
     is_lss = hasattr(family, "param_names") and hasattr(family, "pdf")
     if not is_lss and any(isinstance(rhs, dict) for _name, rhs in pairs):
         raise ValueError(
@@ -3722,7 +3791,10 @@ def _compare_plan(specifications, data, response, family, folds, mstop, seed,
 
     def candidate_formulas(rhs):
         """The formulas one candidate fits: one per distribution parameter,
-        or the single formula of a standard-family candidate."""
+        or the single formula of a standard-family candidate. A function
+        candidate has none."""
+        if callable(rhs):
+            return []
         if is_lss:
             return list(_lss_formulas(rhs, response, family).values())
         return [f"{quote_response(response)} ~ {rhs}"]
@@ -3744,16 +3816,54 @@ def _compare_plan(specifications, data, response, family, folds, mstop, seed,
     max_tuned = _check_max_mstop(mstop, max_mstop)
     planned_counts = [
         _planned_fit_count(
-            n, folds, seed, weights, mstop, data=data,
+            n, folds, seed, weights, _candidate_mstop(kind, rhs, mstop), data=data,
             formulas=candidate_formulas(rhs), na_action=na_action,
             max_mstop=max_tuned, refit=(score != "family" or is_lss),
         )
-        for _name, rhs in pairs
+        for (_name, rhs), kind in zip(pairs, estimators, strict=True)
     ]
     return _ComparePlan(pairs=pairs, data=data, weights=weights,
                         observation_ids=observation_ids, folds=folds,
                         excluded=excluded, n=n, planned_counts=planned_counts,
-                        planned_total=sum(planned_counts), max_tuned=max_tuned)
+                        planned_total=sum(planned_counts), max_tuned=max_tuned,
+                        estimators=estimators)
+
+
+def _candidate_mstop(kind, rhs, mstop):
+    """The step count one candidate is fitted with.
+
+    REML and function candidates take none. An intercept-only candidate has no
+    step to tune, so ``"cv"`` becomes one step for it.
+    """
+    if kind != "boosting":
+        return 1
+    if mstop == "cv" and _is_intercept_only(rhs):
+        return 1
+    return mstop
+
+
+def _candidate_estimators(pairs, estimator):
+    """How each candidate is fitted: "boosting", "reml", or "function"."""
+    from mboostrs._candidates import ESTIMATORS
+
+    names = [name for name, _rhs in pairs]
+    chosen = dict(estimator) if hasattr(estimator, "items") else dict.fromkeys(names, estimator)
+    unknown = [name for name in chosen if name not in names]
+    if unknown:
+        raise ValueError(f"estimator names candidates that are not compared: {unknown}")
+    wrong = sorted({str(value) for value in chosen.values() if value not in ESTIMATORS})
+    if wrong:
+        raise ValueError(f"estimator must be 'boosting' or 'reml', got {wrong}")
+    # `gam` refuses a formula without terms; the boosted fit of an intercept is
+    # the same maximum-likelihood constant.
+    return ["function" if callable(rhs) else
+            "boosting" if _is_intercept_only(rhs) else chosen.get(name, "boosting")
+            for name, rhs in pairs]
+
+
+def _is_intercept_only(rhs) -> bool:
+    parts = list(rhs.values()) if isinstance(rhs, dict) else [rhs]
+    return all(str(part).strip() == "1" for part in parts)
 
 
 @one_summary
@@ -3764,18 +3874,29 @@ def compare_specifications(specifications, data, response, family=None,
                            include_evaluations=False, fit_budget=None,
                            output="records", unseen_levels="average",
                            history=None, max_mstop=None, extrapolation="warn",
-                           step="fixed"):
-    """Score several right-hand sides on the same folds.
+                           step="auto", estimator="boosting"):
+    """Score several candidate models on the same folds.
     Usage::
 
         import mboostrs as mb
         rows = mb.compare_specifications(
             {"base": "bbs(x, df=4)", "smooth": "bbs(x, df=6)"}, df, "y")
         rows[0]["specification"]  # the first entry is the reference
+        print(rows)               # a short table
 
-    ``step`` selects the ordinary boosting step rule (``"fixed"`` or
-    ``"line_search"``), forwarded to every candidate's core-backed evaluator.
-    It uses the same meaning as ``cv_risk(step=...)``; the default is unchanged.
+    A candidate is a formula or a function. A formula is fitted by boosting, or
+    by `mb.gam` / `mb.gamlss` with ``estimator="reml"``. A function
+    ``f(train, new)`` fits any model on ``train`` and returns one response-scale
+    prediction per row of ``new``, so CatBoost, statsmodels or your own code is
+    scored on the same rows::
+
+        rows = mb.compare_specifications(
+            {"boosted": "bbs(x)", "reml": "bbs(x)", "catboost": fit_catboost},
+            df, "y", family="poisson", estimator={"reml": "reml"})
+
+    ``step`` selects the boosting step rule (``"auto"``, ``"fixed"`` or
+    ``"line_search"``; see :func:`boost_control`), forwarded to every candidate's core-backed evaluator.
+    It uses the same meaning as ``cv_risk(step=...)``.
 
     The loop's closing step. `term_report` says what is worth changing and
     `suggest_specifications` orders the candidates, but neither has fitted the
@@ -3806,9 +3927,17 @@ def compare_specifications(specifications, data, response, family=None,
         right-hand side; a different left-hand side raises. In a plain
         sequence, a distributional candidate (a mapping of parameter to
         right-hand side) is named ``"mu: ...; sigma: ..."``.
+    family : family object or str, optional
+        ``mb.Gaussian()`` by default. ``"binomial"``, ``"poisson"``, ``"gamma"``
+        and the other one-parameter names are accepted.
+    folds : int, FoldScheme, matrix, or list of (train, test) index pairs
+        Index pairs are what ``list(KFold(5).split(X))`` returns.
+    estimator : {"boosting", "reml"} or mapping of candidate name to one of them
+        How formulas are fitted. Candidates missing from a mapping are boosted.
+        ``mstop``, ``nu`` and ``step`` apply to boosted candidates only.
     output : {"records", "auto", "polars", "pandas"}
-        ``"records"`` -- the default, and what this always returned -- is a
-        list of dicts, which stays editable: a row's ``rhs`` is the string to
+        ``"records"`` -- the default -- is a list of dicts that prints as a
+        short table and stays editable: a row's ``rhs`` is the string to
         change and pass back in.
     include_evaluations : bool, default False
         Include each reconstructible :class:`EvaluationResult` in records
@@ -3913,9 +4042,12 @@ def compare_specifications(specifications, data, response, family=None,
     """
     if include_evaluations and output != "records":
         raise ValueError("include_evaluations=True requires output='records'")
+    from mboostrs._candidates import ComparisonRows, candidate_name, resolve_family
+
+    family = resolve_family(family)
     plan = _compare_plan(specifications, data, response, family, folds, mstop,
                          seed, weights, na_action, observation_ids,
-                         max_mstop=max_mstop, score=score)
+                         max_mstop=max_mstop, score=score, estimator=estimator)
     pairs, data, weights = plan.pairs, plan.data, plan.weights
     observation_ids, folds = plan.observation_ids, plan.folds
     planned_counts, planned_total = plan.planned_counts, plan.planned_total
@@ -3935,15 +4067,22 @@ def compare_specifications(specifications, data, response, family=None,
     rows, reference, reference_evaluation, cumulative_fits = [], None, None, 0
     reference_rhs = None
     evaluations, scored_pairs, failures = [], [], []
+    split_warned: set = set()
     for candidate_index, (name, rhs) in enumerate(pairs):
+        kind = plan.estimators[candidate_index]
+        boosted = kind == "boosting"
         try:
             evaluation = evaluate_specification(
-                rhs, data, response, family=family, folds=folds, mstop=mstop,
+                rhs, data, response, family=family, folds=folds,
+                mstop=_candidate_mstop(kind, rhs, mstop),
+                estimator="reml" if kind == "reml" else "boosting",
                 nu=nu, seed=seed, weights=weights, score=score,
                 score_parameter=score_parameter, na_action=na_action,
                 observation_ids=observation_ids, unseen_levels=unseen_levels,
-                extrapolation=extrapolation, step=step,
-                max_mstop=plan.max_tuned, _warn_as=None,
+                extrapolation=extrapolation, step=step if boosted else "auto",
+                max_mstop=(plan.max_tuned if _candidate_mstop(kind, rhs, mstop) == "cv"
+                           else None), _warn_as=None,
+                _split_warned=split_warned,
             )
             # A fold that could not be scored leaves the candidate without a
             # score; it is a failed candidate, with the fold's cause.
@@ -3966,7 +4105,8 @@ def compare_specifications(specifications, data, response, family=None,
             rows.append(_failed_compare_row(
                 name, rhs, message, score=score, score_parameter=score_parameter,
                 planned=planned_counts[candidate_index], planned_total=planned_total,
-                fit_budget=fit_budget, folds=folds, mstop=mstop, nu=nu, step=step,
+                fit_budget=fit_budget, folds=folds, mstop=mstop if boosted else None,
+                nu=nu if boosted else None, step=step if boosted else None, estimator=kind,
                 weighted=weights is not None, excluded=excluded,
                 cumulative=cumulative_fits))
             continue
@@ -4017,10 +4157,11 @@ def compare_specifications(specifications, data, response, family=None,
             "planned total fits": planned_total,
             "fit budget": fit_budget,
             "folds": _folds_label(folds),
-            "mstop": mstop,
+            "estimator": kind,
+            "mstop": _candidate_mstop(kind, rhs, mstop) if boosted else None,
             **_inner_summary(evaluation.folds),
-            "nu": nu,
-            "step": step,
+            "nu": nu if boosted else None,
+            "step": step if boosted else None,
             "weighted": weights is not None,
             "error": None,
         }
@@ -4056,15 +4197,16 @@ def compare_specifications(specifications, data, response, family=None,
         row["search candidates"] = len(all_pairs)
         row["search fits"] = history_fits + row["cumulative fit count"]
     if output == "records":
-        return rows
+        return ComparisonRows(rows)
     from mboostrs._output import output_frame
 
-    return output_frame(rows, output)
+    return output_frame([{**row, "rhs": candidate_name(row["rhs"]) if callable(row["rhs"])
+                          else row["rhs"]} for row in rows], output)
 
 
 def _failed_compare_row(name, rhs, message, *, score, score_parameter, planned,
                         planned_total, fit_budget, folds, mstop, nu, step, weighted,
-                        excluded, cumulative):
+                        excluded, cumulative, estimator="boosting"):
     """The row of a candidate that could not be scored.
 
     It keeps the candidate's name and right-hand side, the settings the comparison
@@ -4097,6 +4239,7 @@ def _failed_compare_row(name, rhs, message, *, score, score_parameter, planned,
         "planned total fits": planned_total,
         "fit budget": fit_budget,
         "folds": _folds_label(folds),
+        "estimator": estimator,
         "mstop": mstop,
         "inner_mstop_min": None,
         "inner_mstop_median": None,

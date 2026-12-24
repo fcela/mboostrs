@@ -28,4 +28,4 @@ python -m mboostrs sig tune_mstop
 
 Raises `KeyError` when a name does not resolve.
 
-Source: [`python/mboostrs/api_card.py` lines 207-237](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/api_card.py#L207-L237)
+Source: [`python/mboostrs/api_card.py` lines 242-274](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/api_card.py#L242-L274)

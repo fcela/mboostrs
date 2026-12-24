@@ -2,7 +2,7 @@
 % Please edit documentation in R/mboostrs_gamlss.R
 \name{BCCGLSS}
 \alias{BCCGLSS}
-\title{BCCGLSS family (mu identity link = median, sigma log link = scale,
+\title{BCCGLSS family (mu log link = median, sigma log link = scale,
 nu identity link = Box-Cox power). Requires y > 0.}
 \usage{
 BCCGLSS(stabilization = c("L2", "none", "MAD"))
@@ -21,6 +21,6 @@ and \code{"MAD"} overflowed on the polio counts; \code{"L2"} failed on none of t
 Family list.
 }
 \description{
-BCCGLSS family (mu identity link = median, sigma log link = scale,
+BCCGLSS family (mu log link = median, sigma log link = scale,
 nu identity link = Box-Cox power). Requires y > 0.
 }

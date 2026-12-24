@@ -1400,6 +1400,7 @@ pub(super) fn bcpe_truncation_ratio(sigma: f64, nu: f64, tau: f64) -> f64 {
 
 /// Box-Cox t distribution. `y > 0`. Links: mu=identity, sigma=log, nu=identity,
 /// tau=log. Matches `gamlss.dist::BCT()`.
+#[derive(Clone, Copy)]
 pub struct BCTLSS;
 
 impl BCTLSS {
@@ -1605,6 +1606,7 @@ impl LssFamily for BCTLSS {
 
 /// Box-Cox Power Exponential distribution. `y > 0`. Links: mu=identity,
 /// sigma=log, nu=identity, tau=log. Matches `gamlss.dist::BCPE()`.
+#[derive(Clone, Copy)]
 pub struct BCPELSS;
 
 impl BCPELSS {
@@ -1816,6 +1818,82 @@ impl LssFamily for BCPELSS {
     }
     fn clone_box(&self) -> Box<dyn LssFamily> {
         Box::new(BCPELSS)
+    }
+}
+
+/// A Box-Cox family with a log link for `mu`: `mu = exp(eta_mu)`.
+///
+/// `F` is a family whose `mu` has an identity link and must be positive
+/// ([`BCTLSS`], [`BCPELSS`]). Under the identity link a linear or spline
+/// predictor can cross zero, where the density is undefined; under the log
+/// link every predictor gives a valid `mu`. The other parameters keep the
+/// links of `F`.
+#[derive(Clone, Copy)]
+pub struct LogMu<F>(pub F);
+
+impl<F> LogMu<F> {
+    /// The predictors `F` reads: `eta_mu` replaced by `mu`.
+    fn inner_etas(etas: &[Array1<f64>]) -> Vec<Array1<f64>> {
+        let mut inner = etas.to_vec();
+        inner[0].mapv_inplace(f64::exp);
+        inner
+    }
+}
+
+impl<F: LssFamily + Copy + 'static> LssFamily for LogMu<F> {
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+    fn n_params(&self) -> usize {
+        self.0.n_params()
+    }
+    fn param_names(&self) -> &'static [&'static str] {
+        self.0.param_names()
+    }
+    fn scale_map(&self) -> Option<&'static [ParamScale]> {
+        const MAP: &[ParamScale] = &[
+            ParamScale::Shift(1.0),
+            ParamScale::Invariant,
+            ParamScale::Invariant,
+            ParamScale::Invariant,
+        ];
+        Some(MAP)
+    }
+    fn check_y(&self, y: ArrayView1<f64>) -> Result<(), MboostrsError> {
+        self.0.check_y(y)
+    }
+    fn offset(&self, k: usize, y: &[f64], w: &[f64], prior: &[f64]) -> f64 {
+        let value = self.0.offset(k, y, w, prior);
+        if k == 0 {
+            value.ln()
+        } else {
+            value
+        }
+    }
+    fn ngradient(&self, k: usize, y: &[f64], etas: &[Array1<f64>], w: &[f64], out: &mut [f64]) {
+        let inner = Self::inner_etas(etas);
+        self.0.ngradient(k, y, &inner, w, out);
+        if k == 0 {
+            // Chain rule: d mu / d eta_mu = mu.
+            for (o, mu) in out.iter_mut().zip(&inner[0]) {
+                *o *= mu;
+            }
+        }
+    }
+    fn risk(&self, y: &[f64], etas: &[Array1<f64>], w: &[f64]) -> f64 {
+        self.0.risk(y, &Self::inner_etas(etas), w)
+    }
+    fn response(&self, k: usize, eta: &[f64], out: &mut [f64]) {
+        if k == 0 {
+            for (o, e) in out.iter_mut().zip(eta) {
+                *o = e.exp();
+            }
+        } else {
+            self.0.response(k, eta, out);
+        }
+    }
+    fn clone_box(&self) -> Box<dyn LssFamily> {
+        Box::new(*self)
     }
 }
 

@@ -18,7 +18,7 @@ gamlss.dist `PARETO2` uses the reciprocal shape: this family's
 `(mu, sigma)` is `PARETO2(mu, 1 / sigma)`, so `pdf` equals
 `dPARETO2(y, mu, 1 / sigma)`. Requires `y > 0`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2285-2345](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2285-L2345)
+Source: [`python/mboostrs/gamlss.py` lines 2301-2361](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2301-L2361)
 
 ## Members
 
@@ -47,7 +47,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `IndexError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2300-2304](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2300-L2304)
+Source: [`python/mboostrs/gamlss.py` lines 2316-2320](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2316-L2320)
 
 (pareto2lss-mean)=
 ## `Pareto2LSS.mean`
@@ -66,7 +66,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2306-2312](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2306-L2312)
+Source: [`python/mboostrs/gamlss.py` lines 2322-2328](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2322-L2328)
 
 (pareto2lss-cdf)=
 ## `Pareto2LSS.cdf`
@@ -89,7 +89,7 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2314-2327](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2314-L2327)
+Source: [`python/mboostrs/gamlss.py` lines 2330-2343](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2330-L2343)
 
 (pareto2lss-quantile)=
 ## `Pareto2LSS.quantile`
@@ -102,7 +102,7 @@ Pareto2LSS.quantile(p, params) -> ndarray
 
 Pareto-II quantile, `mu * ((1 - p)**(-1 / sigma) - 1)`.
 
-Source: [`python/mboostrs/gamlss.py` lines 2329-2331](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2329-L2331)
+Source: [`python/mboostrs/gamlss.py` lines 2345-2347](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2345-L2347)
 
 (pareto2lss-pdf)=
 ## `Pareto2LSS.pdf`
@@ -124,4 +124,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 2333-2345](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2333-L2345)
+Source: [`python/mboostrs/gamlss.py` lines 2349-2361](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L2349-L2361)

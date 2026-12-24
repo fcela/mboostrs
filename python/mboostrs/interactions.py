@@ -85,6 +85,9 @@ _MARGINAL_RE = re.compile(rf"^\s*(bbs|bols|brandom)\s*\(\s*({N})\s*(?:,\s*(.*))?
 #: A spline or linear margin on a transformed column, ``bbs(log(x), ...)``.
 _TRANSFORMED_MARGINAL_RE = re.compile(
     rf"^\s*(bbs|bols)\s*\(\s*(log|sqrt)\s*\(\s*({N})\s*\)\s*(?:,\s*(.*))?\)\s*$")
+#: The same on arithmetic over columns, ``bols(I(x**2))``.
+_IDENTITY_MARGINAL_RE = re.compile(
+    r"^\s*(bbs|bols)\s*\(\s*I\s*\(\s*([^()]+?)\s*\)\s*(?:,\s*(.*))?\)\s*$")
 _OP = "%X%"
 
 
@@ -168,7 +171,8 @@ _MARGINAL_HYPER_DEFAULTS = {
 #: outside the set would be parsed and then dropped, so the fit would differ
 #: from what the formula says and nothing would report it.
 _MARGINAL_ARGUMENTS = {
-    "bbs": ("knots", "degree", "differences", "df", "lambda", "boundary.knots", "lambda_value",
+    "bbs": ("knots", "degree", "differences", "df", "lambda", "boundary.knots", "boundary_knots",
+            "lambda_value",
             "knot_placement"),
     "bols": ("intercept", "df", "lambda", "lambda_value"),
     "brandom": ("df", "lambda", "lambda_value"),
@@ -176,15 +180,16 @@ _MARGINAL_ARGUMENTS = {
 
 
 _NAMED_ARG_RE = re.compile(
-    r"""([\w.]+)\s*=\s*(c\([^()]*\)|"[^"]*"|'[^']*'|[\w.+-]+)""")
+    r"""([\w.]+)\s*=\s*(c\([^()]*\)|\([^()]*\)|\[[^\]]*\]|"[^"]*"|'[^']*'|[\w.+-]+)""")
 
 
 def _boundary_knots_arg(args: str | None):
     """The `boundary.knots=c(lo, hi)` of a bbs call as a pair of floats, or None."""
-    value = _parse_args(args).get("boundary.knots")
+    parsed = _parse_args(args)
+    value = parsed.get("boundary.knots", parsed.get("boundary_knots"))
     if value is None:
         return None
-    inner = value.strip()[2:-1] if value.strip().startswith("c(") else value
+    inner = value.strip().removeprefix("c").strip("()[] ")
     lo, hi = (float(piece) for piece in re.findall(r"[^,\s]+", inner))
     if not lo < hi:
         raise ValueError(f"boundary.knots must be c(lo, hi) with lo < hi; got {value}")
@@ -208,6 +213,12 @@ def _parse_args(args: str | None, kind: str | None = None) -> dict:
         unknown = [key for key in parsed if key not in accepted]
         if unknown:
             hint = ""
+            if "cyclic" in unknown:
+                hint = (
+                    " (a cyclic smooth is fitted by boosting: use "
+                    "bbs(x, cyclic=True, boundary_knots=(lo, hi)) as a term of its own in "
+                    "mb.gamboost, with lo and hi one full period apart)"
+                )
             if "center" in unknown:
                 hint = (
                     " ('center' belongs to the tensor as a whole: write center=TRUE "
@@ -350,8 +361,12 @@ _MISSING_LEVEL = "__missing__"
 
 
 def _fit_marginal(kind: str, column: str, args: str | None, data,
-                  transform: str | None = None, *, na_action: str = "error") -> _Marginal:
+                  transform: str | None = None, *, na_action: str = "error",
+                  step=None) -> _Marginal:
     """Record what is needed to rebuild this marginal's design at new points.
+
+    `step` is the recipe step of a margin on ``I(...)``: the margin's values
+    are that expression's, computed from the raw columns in every call.
 
     `transform` (``"log"`` or ``"sqrt"``) fits the margin on the transformed
     column; the training minimum is recorded so new values are transformed
@@ -389,7 +404,13 @@ def _fit_marginal(kind: str, column: str, args: str | None, data,
 
     from mboostrs.transforms import _column
 
-    x = _column(data, column)
+    if step is not None:
+        from mboostrs.transforms import evaluate_step
+
+        x = evaluate_step(step, data)
+        hyper = {**hyper, "step": step}
+    else:
+        x = _column(data, column)
     scale = None
     if transform is not None:
         raw = np.asarray(x, dtype=float)
@@ -448,9 +469,11 @@ def _margin_values(marginal: _Marginal, data) -> np.ndarray:
     A missing value without a fill is refused here, before the Rust basis is
     built, with the column and the two remedies named.
     """
-    from mboostrs.transforms import _column
+    from mboostrs.transforms import _column, evaluate_step
 
-    values = np.asarray(_column(data, marginal.column), dtype=float)
+    step = marginal.params.get("step")
+    values = np.asarray(evaluate_step(step, data) if step is not None
+                        else _column(data, marginal.column), dtype=float)
     missing = ~np.isfinite(values)
     if not missing.any():
         return values
@@ -908,7 +931,10 @@ def factor_by_heredity_checked_by_caller():
 
 
 def warn_factor_by_without_main(terms, data, factors=(), earlier=()) -> list[str]:
-    """Warn for each factor ``by=`` term that has no main term over its covariates.
+    """Warn for each ``by=`` term that leaves a group without an effect.
+
+    The groups are the first level of a factor ``by=`` and the zero rows of a
+    0/1 ``by=``, in a term with no main term over its covariates.
 
     A factor ``by=`` is coded with treatment contrasts (:func:`expand_by_factors`
     for the boosted fits, the same tensor in the REML refits): each level after
@@ -916,7 +942,8 @@ def warn_factor_by_without_main(terms, data, factors=(), earlier=()) -> list[str
     level gets nothing. Without a main term over the same covariates, the first
     level's effect is therefore fixed at zero, and its curve is flat whatever
     the data say. Nothing in the fitted output marks that, so a reader takes the
-    flat curve for evidence of no effect (#81).
+    flat curve for evidence of no effect (#81). A numeric ``by=`` multiplies
+    the term, so with a 0/1 column the rows at zero get no effect either (#296).
 
     The check runs on the formula's terms before they are lowered, because once
     a ``by=`` term is a ``buser`` tensor, whether a main term was written next to
@@ -969,19 +996,35 @@ def warn_factor_by_without_main(terms, data, factors=(), earlier=()) -> list[str
 
     warned = []
     for term, by, covariates in parsed:
-        if by is None or not covariates or not is_factor(by):
+        if by is None or not covariates or not (is_factor(by) or _is_indicator(data, by)):
             continue
         if any(is_factor(column) for column in covariates):
             continue
         if any(other_by is None and other is not None and set(covariates) <= set(other)
                for _, other_by, other in context):
             continue
+        covariate = ", ".join(covariates)
+        suggestion = _BY_ARGUMENT.sub("", term)
+        if not is_factor(by):
+            if _every_row_covered(data, [
+                    other_by for _, other_by, other in context
+                    if other_by is not None and other is not None
+                    and set(covariates) <= set(other)]):
+                continue   # by=male next to by=female: no row is left out
+            warnings.warn(
+                f"{term} multiplies the term by {by}, and the model has no main term "
+                f"over {covariate}, so the effect of {covariate} is fixed at zero "
+                f"where {by} is 0. Add {suggestion} to fit an effect in those rows "
+                f"too, or keep the formula if they are meant to have none.",
+                UserWarning,
+                stacklevel=_caller_stacklevel(),
+            )
+            warned.append(term)
+            continue
         try:
             reference = _by_factor_marginal(by, data).params["levels"][0]
         except (KeyError, ValueError, TypeError):
             continue   # a single level, or no such column: lowering reports it
-        covariate = ", ".join(covariates)
-        suggestion = _BY_ARGUMENT.sub("", term)
         warnings.warn(
             f"{term} fits each level of {by} after the first as a difference "
             f"from the first level, {reference!r}, and the model has no main "
@@ -995,6 +1038,35 @@ def warn_factor_by_without_main(terms, data, factors=(), earlier=()) -> list[str
         )
         warned.append(term)
     return warned
+
+
+def _is_indicator(data, column: str) -> bool:
+    """Whether `column` is numeric and takes exactly the values 0 and 1."""
+    from mboostrs.transforms import _has_column
+
+    if not _has_column(data, column):
+        return False
+    try:
+        values = np.asarray(_raw_column(data, column), dtype=float)
+    except (TypeError, ValueError):
+        return False
+    return set(np.unique(values[np.isfinite(values)]).tolist()) == {0.0, 1.0}
+
+
+def _every_row_covered(data, columns) -> bool:
+    """Whether each row has a non-zero value in some numeric one of `columns`."""
+    from mboostrs.transforms import _has_column
+
+    covered = None
+    for column in columns:
+        if not _has_column(data, column):
+            continue
+        try:
+            nonzero = np.asarray(_raw_column(data, column), dtype=float) != 0.0
+        except (TypeError, ValueError):
+            continue
+        covered = nonzero if covered is None else covered | nonzero
+    return covered is not None and bool(covered.all())
 
 
 def _by_factor_marginal(column: str, data) -> _Marginal:
@@ -1247,11 +1319,21 @@ def _parse_marginal(text: str, data, *, na_action: str = "error") -> _Marginal:
         kind, transform, column, args = transformed.groups()
         column = unquote_name(column)
         return _fit_marginal(kind, column, args, data, transform=transform, na_action=na_action)
+    identity = _IDENTITY_MARGINAL_RE.match(text)
+    if identity:
+        from mboostrs.transforms import identity_step
+
+        kind, written, args = identity.groups()
+        step = identity_step(written, data)
+        if na_action in ("impute", "impute_model", "impute_model_split"):
+            # The fill recorded for a margin is a value of one raw column.
+            na_action = "error"
+        return _fit_marginal(kind, step.name, args, data, na_action=na_action, step=step)
     match = _MARGINAL_RE.match(text)
     if not match:
         raise ValueError(
             f"interaction operand {text.strip()!r} must be one of "
-            f"bbs(col), bols(col), brandom(col), or bbs/bols of log(col) or sqrt(col)"
+            f"bbs(col), bols(col), brandom(col), or bbs/bols of log(col), sqrt(col) or I(...)"
         )
     kind, column, args = match.group(1), unquote_name(match.group(2)), match.group(3)
     return _fit_marginal(kind, column, args, data, na_action=na_action)

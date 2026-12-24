@@ -11,7 +11,7 @@ boost_control(
   trace = FALSE,
   subsample = NA_real_,
   subsample_seed = 0L,
-  step = c("fixed", "line_search"),
+  step = c("auto", "fixed", "line_search"),
   step_iterations = 4L
 )
 }
@@ -41,7 +41,9 @@ seed makes the sequence of subsampled candidates, and therefore the
 fitted path, reproducible. Ignored when \code{subsample} is \code{NA_real_}
 (default: \code{0L}).}
 
-\item{step}{"fixed" (default) takes mboost's constant step. "line_search"
+\item{step}{"auto" (default) takes mboost's constant step, except in a
+Poisson fit where that step would raise the training loss: there the line
+search sets it. "fixed" always takes the constant step. "line_search"
 minimizes the training loss along the selected learner's direction before
 multiplying it by \code{nu}. This also applies to cyclic distributional fits;
 non-cyclic distributional selection rejects this option.}

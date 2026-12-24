@@ -207,6 +207,7 @@ from mboostrs.residual_checks import (
     revision_checks,
     time_residual_check,
 )
+from mboostrs.residual_scan import scan_residuals
 from mboostrs.result_json import dump_result_json, load_result_json
 from mboostrs.sample_selection import sample_selection
 from mboostrs.score_audit import score_audit
@@ -366,9 +367,14 @@ _PUBLIC_SUBMODULES = ("agent", "causal", "results")
 
 def _public_api():
     """Every public name and its object: the top level, then each name in
-    :data:`_PUBLIC_SUBMODULES`, keyed as ``"causal.aipw"``."""
-    names = {name: globals()[name] if name != "plot" else __getattr__("plot")
-             for name in __all__}
+    :data:`_PUBLIC_SUBMODULES`, keyed as ``"causal.aipw"``. ``plot`` is left
+    out when Altair, an optional dependency, is not installed."""
+    names = {name: globals()[name] for name in __all__ if name != "plot"}
+    if "plot" in __all__:
+        try:
+            names["plot"] = __getattr__("plot")
+        except (AttributeError, ImportError):
+            pass
     for module_name in _PUBLIC_SUBMODULES:
         module = globals()[module_name]
         names.update({f"{module_name}.{name}": getattr(module, name)
@@ -429,6 +435,7 @@ __all__ = [
     "classify_columns",
     "label_evidence",
     "expand_pairs",
+    "scan_residuals",
     "screen_interactions",
     "screen_discontinuities",
     "column_screen",

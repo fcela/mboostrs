@@ -6,7 +6,129 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed: cyclic smooths, scoring, survival tuning and saved models
+
+- `bbs(x, cyclic=True)` now joins at the two ends of its period and matches R's
+  `mboost`. The basis was extended past the upper boundary by a polynomial and
+  the penalty joined the wrong coefficients, so the curve had a jump. Refit any
+  model that used a cyclic smooth. `deriv=` is now applied to cyclic smooths,
+  and a value outside the boundary knots is moved by whole periods.
+- `boundary_knots=(lo, hi)` and `boundary_knots=[lo, hi]` are accepted in
+  formulas, next to `boundary.knots=c(lo, hi)` (#277).
+- `tune_mstop` accepts a `Surv(time, event)` response (#227).
+- An `autofit` model built from a Kumo specification can be pickled, and the
+  loaded model predicts without `onceover_kumo`.
+- `evaluate_distribution` computes CRPS accurately for heavy-tailed fits and
+  withholds it, with the reason, when its integral does not converge (#256).
+- `DirichletLSS.simulate` draws one composition for each parameter row (#274).
+- `BinomialLSS.pmf` takes one `size` per row, and `pdf` refuses a proportion
+  strictly between 0 and 1 instead of returning zero (#276).
+- `GamlssRefit.summary()` prints tensor terms (#269).
+- `gamlss` names `gamboostLSS` for a `cbind(...)` response (#273), and no longer
+  blames smooth terms when every term is linear (#275).
+- The `Bmrf` documentation states that region codes start at 0 (#278).
+- The agent guide's first page gives the split and folds for new rows, new groups
+  and future times, including `embargo=`.
+- `mb.gam` and `mb.gamlss`: a column that is constant in the training rows no
+  longer changes the other terms. Its rounding error entered the penalty at full
+  strength and could shrink a group effect or a smooth to almost nothing,
+  without a warning. Refit models that had such a column in any fold.
+- Standard errors and predictions of a direct fit with many group levels use
+  less memory and time: 150,000 rows and 600 groups went from 7.4 to 5.1 seconds.
+- `graph_search` reports a link as untested, with the reason in `note`, when
+  boosting never selected its term. It was reported as a zero gain. In Python
+  the comparison is now fitted by REML unless `mstop` is given.
+- `import mboostrs` and `from mboostrs import *` work when Altair is installed
+  but cannot be imported.
+- `tune_mstop` accepts scikit-learn index pairs as `folds`, and warns about
+  groups split across folds once, and not at all for folds ordered in time.
+- `python -m mboostrs sig` describes formula terms, such as `brandom`.
+- `predict` on an `mb.gam` or `gam_refit` model fitted with an offset requires
+  `offset=`, as `gamboost` does. It left the offset out without a warning, so a
+  rate model returned rates where counts were expected. `offset=0` gives the
+  rate per unit of exposure (#282). In R, `gam_refit` fitted the model as if the
+  offset were not there; it now uses it, and `predict` takes `offset =`. In
+  Python, the refit of a boosted logistic model used half of its offset.
+- `mb.gamlss` warns when its search for smoothing parameters does not converge,
+  and repeats a failed search from heavier smoothing. Without this a spread or
+  shape parameter could collapse to zero at a few rows (#267).
+- `mb.gamlss` fits `WeibullLSS`, `LogNormalLSS` and `LogLogLSS` to a plain
+  positive response (#202), and `WeibullLSS` starts on data with a shape well
+  below 1, in Python and R (#271).
+- `BCTLSS` and `BCPELSS` use a log link for `mu`, so a predicted `mu` is always
+  positive (#272). Their link-scale `mu` coefficients are now on the log scale.
+  `mu_link="identity"` gives the link of `gamlss.dist`; saved models keep the
+  link they were fitted with. In R, `BCCGLSS` predictions of `mu` with
+  `type = "response"` are now on the response scale; they were its logarithm.
+- `heteroscedasticity` accepts an `mb.gam` fit (#205).
+- `insights` accepts text columns with more than two levels, as `brandom` terms
+  (#168).
+- `mb.gam`, `mb.gamlss` and the refits fit `bols(I(x**2))` and `bbs(I(...))`
+  (#290), and every formula accepts `bols(a:b)` for the product of two numeric
+  columns (#289). `predict` and `contrast` need only the original columns.
+- `predict_uncertainty` and `predict_cov` include the variance between groups at
+  a row whose `brandom` group was not in the training data. The reported
+  uncertainty was smaller there than for a known group (#286).
+- `predict_uncertainty` of a `GammaLSS` refit used `sigma` as a scale where it
+  is a shape: with a true standard deviation of 1.0 it reported 8.0. For
+  `StudentTLSS` it stopped with a `KeyError`. Recompute saved intervals.
+- `predict_all` accepts `mb.gam`, `mb.gamlss`, refit and `autofit` models (#294).
+- `insights` reports a pair of columns whose effect is a pure interaction. It
+  returned nothing when no column had an effect alone (#190). It also returned
+  nothing when exactly one column mattered: `term_report` now scores the only
+  term of a formula against the intercept.
+- `insights` and `term_report` take `offset=` (#191). `mb.gam` and its `predict`
+  also take the name of the column that holds the offset, and `mb.gam` names an
+  offset passed as an exposure instead of its logarithm.
+- `autofit` warns when the target is an exact ratio, product, sum, difference or
+  rescaling of predictor columns (#226).
+- `predict` on a Gaussian `autofit` model warns when predictions lie outside the
+  range of the training response, with the number of rows and the farthest
+  value (#293). The predictions are unchanged.
+- `glmboost` warns when predictors are the same column up to a shift and a scale
+  and names them (#186).
+- Poisson fits of large counts no longer diverge when `control=` is left out
+  (#178). `gamboost`, `glmboost`, `staged`, `autofit` and `discover` now start
+  from the same step rule as `boost_control()`. Before, a call without
+  `control=` predicted means near zero for counts around 40.
+- `mb.gam` and `mb.gamlss` warn that `df=` and `lambda=` have no effect, and name
+  the terms: REML estimates the smoothness, and `knots=` bounds it (#298).
+- `bbs(x, by=z)` with a 0/1 column `z` and no main term over `x` warns that the
+  effect of `x` is fixed at zero where `z` is 0. Only a text or categorical `z`
+  gave this warning (#296).
+- The documentation of `GammaLSS` and `NBinomialLSS` gives the variance in terms
+  of `sigma` (#287).
+- Wheels are built for Python 3.14.
+
 ### Added
+
+- `GamRefit.clustered("date")` returns an `mb.gam` or `gam_refit` fit with
+  standard errors, intervals and tests that allow dependence within clusters.
+  `mb.gam` warns when a term takes one value per day, or per shop, and the
+  residuals of that day or shop move together.
+- `boost_control(step="auto")`, the new default in Python and R: the constant
+  step `nu`, except in a Poisson fit where it would raise the training loss.
+  There the line search sets the step, so counts in the tens or hundreds no
+  longer diverge. Every other fit is unchanged, and `step="fixed"` keeps R
+  `mboost`'s path in all cases.
+- `scan_residuals` (Python and R) tests the residuals of a fitted model, or of
+  any model, for what it leaves out: columns, pairs of columns, earlier values
+  of a column (up to 30 steps for columns that mark rare events), slopes that
+  differ between groups or depend on two factors at once, and lasting or
+  temporary shifts of single groups with their dates. Each candidate is scored
+  on held-out rows, and the result names what was not tested. In Python
+  the result gives a formula term for each finding, ready for
+  `compare_specifications`.
+
+- `compare_specifications` and `cv_risk` score any model on shared folds.
+  `estimator="reml"` fits a formula with `mb.gam` or `mb.gamlss` for every
+  family they support (it was Gaussian only in `cv_risk`, and absent from
+  `compare_specifications`), and a candidate may be a function
+  `f(train, new)` that returns predictions. Folds may be scikit-learn
+  `(train, test)` index pairs and `family` may be a name such as `"poisson"`.
+  The returned list prints as a short table, an intercept-only candidate is
+  scored under `mstop="cv"`, and the split-groups warning is given once per
+  comparison.
 
 - `autofit(family="auto")` now reports residual shape when its support-keyed
   family probe keeps Gaussian on strongly skewed or heteroscedastic
@@ -33,6 +155,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Negative binomial and gamma REML fits estimate the dispersion together with
+  the smoothing parameters. A fit with a random slope for each of 60 groups on
+  25,200 rows takes 1.7 s instead of 5.6 s, with the same estimates.
 - Predicting rows whose missing values the fit never saw in training now
   emits a `MissingnessWarning` naming each such column and its missing
   fraction. Under `na_action="impute"` (the `autofit`/`staged` default) a

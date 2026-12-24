@@ -20,9 +20,7 @@ the half-split reproducible, so scores and their order are stable across runs.
 Output: `ScreenedPair` rows, `left`, `right`, `removed` — an MSE per
 held-out observation, comparable to out-of-fold risk differences — sorted
 descending. A score at or below zero is evidence *against* the pair, not a
-weak ranking. Pass group columns in `groups=` so each level is its own cell
-(quantile-binning group codes merges unrelated groups and hides random
-slopes).
+weak ranking. Pass group columns in `groups=` so each level is its own cell.
 
 Decision: pairs with `removed` clearly above zero (and above the noise of
 its neighbours in the list) become interaction candidates for step 6; the
@@ -32,7 +30,8 @@ rest do not. The screen nominates; it never adopts.
 write `bbs(a, df=2.5) %X% bbs(b, df=2.5)` (the 6.25-df tensor the screen
 proposes) or `bbs(a, b)`, which is `bspatial(a, b)`: one smoothing level for
 both columns, 6 df by default. A third column in `bbs` is an error.
-`btree(a, b)` fits a tree on both columns; `bbs(a, by=b)` fits the smooth of
+The default tensor has 576 columns and boosts slowly; start with `knots=5` in
+both margins (81 columns). `btree(a, b)` fits a tree on both columns; `bbs(a, by=b)` fits the smooth of
 `a` multiplied by `b`.
 
 **The screen found nothing is weak evidence for binary responses.** The

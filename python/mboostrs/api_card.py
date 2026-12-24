@@ -13,6 +13,8 @@ import inspect
 import re
 import textwrap
 
+from mboostrs.formula import _LEARNER_PARAMETERS
+
 #: A card never grows past this many lines, so an agent can budget one read.
 MAX_LINES = 20
 
@@ -204,6 +206,39 @@ def _example(obj, name: str) -> str:
     return "\n".join(_DOCTEST.findall(doc))
 
 
+_TERM_EXAMPLES = {
+    "bols": "y ~ bols(x)",
+    "bbs": "y ~ bbs(x, df=4) + bbs(hour, cyclic=True, boundary_knots=(0, 24))",
+    "brandom": "y ~ brandom(site, df=20) + brandom(site, by=x, df=20)",
+    "bspatial": "y ~ bspatial(lon, lat)",
+    "btree": "y ~ btree(a, b)",
+    "bmono": "y ~ bmono(dose, constraint='increasing')",
+}
+
+
+def _term_card(learner: str, width: int) -> str:
+    """The card of a formula term: its arguments, with their defaults, and a formula."""
+    import mboostrs
+
+    cls = getattr(mboostrs, learner.capitalize(), None)
+    parameters = inspect.signature(cls).parameters if cls is not None else {}
+    shown = []
+    for key in _LEARNER_PARAMETERS[learner]:
+        name = key.replace(".", "_")
+        if "." in key and name in _LEARNER_PARAMETERS[learner]:
+            continue
+        default = parameters[name].default if name in parameters else inspect.Parameter.empty
+        shown.append(key if default is inspect.Parameter.empty else f"{key}={default!r}")
+    lines = textwrap.wrap(f"{learner}(column, {', '.join(shown)})", width=width,
+                          subsequent_indent="    ", break_long_words=False, break_on_hyphens=False)
+    lines.append("  A formula term, written inside the formula string.")
+    if cls is not None and _summary(cls):
+        lines.append(f"  {_summary(cls)}")
+    if learner in _TERM_EXAMPLES:
+        lines += ["  Example:", f'    mb.gamboost("{_TERM_EXAMPLES[learner]}", data)']
+    return "\n".join(lines[:MAX_LINES])
+
+
 def api_card(obj, *, width: int = _WIDTH) -> str:
     """A bounded card for one function, method or class.
 
@@ -220,6 +255,8 @@ def api_card(obj, *, width: int = _WIDTH) -> str:
 
     Raises ``KeyError`` when a name does not resolve.
     """
+    if isinstance(obj, str) and obj.strip() in _LEARNER_PARAMETERS:
+        return _term_card(obj.strip(), width)
     target, name = _resolve(obj)
     header = f"{name}{_signature(target)}"
     returns = _return_type(target, name)

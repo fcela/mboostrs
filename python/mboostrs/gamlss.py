@@ -1256,7 +1256,8 @@ class GaussianKnownVarLSS(_StabilizedNGradient):
 
 class GammaLSS(_StabilizedNGradient):
     """Gamma location-shape family: ``mu`` (log link, mean), ``sigma`` (log link,
-    shape). Matches R ``gamboostLSS::GammaLSS()``. Requires ``y > 0``.
+    shape), variance ``mu**2 / sigma``: a larger ``sigma`` means less spread.
+    Matches R ``gamboostLSS::GammaLSS()``. Requires ``y > 0``.
     """
 
     n_params = 2
@@ -1445,8 +1446,11 @@ class BetaLSS(_StabilizedNGradient):
 
 class NBinomialLSS(_StabilizedNGradient):
     """Negative-binomial family: ``mu`` (log link, mean), ``sigma`` (log link,
-    size/dispersion). Matches R ``gamboostLSS::NBinomialLSS()``. Requires
-    non-negative integer counts.
+    size), variance ``mu + mu**2 / sigma``: a larger ``sigma`` means less
+    overdispersion. Matches R ``gamboostLSS::NBinomialLSS()``.
+    :class:`NegativeBinomialLSS` is the same distribution with ``sigma``
+    naming the reciprocal, so a coefficient of ``sigma`` changes sign between
+    the two. Requires non-negative integer counts.
     """
 
     n_params = 2
@@ -1876,14 +1880,20 @@ class BinomialLSS(_StabilizedNGradient):
         return _param_array(params, "mu")
 
     def pmf(self, y, params, size=1) -> np.ndarray:
-        """Binomial mass for ``size`` trials and response-scale probability ``mu``."""
+        """Binomial mass of ``y`` successes in ``size`` trials.
+
+        ``size`` is one number or one per row. For a fit to proportions with
+        the trials as ``weights``, pass ``y = proportion * trials`` and
+        ``size = trials``.
+        """
         y = np.asarray(y, dtype=np.float64)
+        size = np.asarray(size, dtype=np.float64)
         mu = _param_array(params, "mu")
         if np.any((y < 0) | (y > size)) or np.any(y != np.floor(y)):
             raise ValueError("BinomialLSS requires integer y in [0, size]")
         if np.any((mu <= 0) | (mu >= 1)):
             raise ValueError("BinomialLSS requires 0 < mu < 1")
-        n = float(size)
+        n = size
         logpmf = (
             _LGAMMA(n + 1.0)
             - _LGAMMA(y + 1.0)
@@ -1922,14 +1932,20 @@ class BinomialLSS(_StabilizedNGradient):
         """Bernoulli mass for a response in ``{0, 1}``.
 
         ``mu`` is the success probability, so this is ``mu`` at 1 and
-        ``1 - mu`` at 0. The family models a single trial; a count of
-        successes out of several needs a `Binomial` standard family instead.
+        ``1 - mu`` at 0. A proportion strictly between 0 and 1 summarises
+        several trials, so its probability depends on the number of trials:
+        use ``pmf(successes, params, size=trials)``.
         """
         y = np.asarray(y, dtype=np.float64)
         mu = _param_array(params, "mu")
         if np.any((mu <= 0) | (mu >= 1)):
             raise ValueError("BinomialLSS mu must be in (0, 1)")
         y, mu = np.broadcast_arrays(y, mu)
+        if np.any((y > 0) & (y < 1)):
+            raise ValueError(
+                "BinomialLSS.pdf scores single trials coded 0 or 1, and y holds "
+                "proportions strictly between them. Score proportions with "
+                "pmf(proportion * trials, params, size=trials)")
         # Mass at the accepted codings, 1 for a success and 0 or -1 for a
         # failure; zero at any other value.
         return np.where(y == 1, mu, np.where((y == 0) | (y == -1), 1.0 - mu, 0.0))
@@ -2586,12 +2602,53 @@ class JSULSS(_StabilizedNGradient, _DensityDeviance):
         )
 
 
-class BCTLSS(_StabilizedNGradient, _DensityDeviance):
+class _BoxCoxMuLink(_StabilizedNGradient):
+    """The ``mu_link`` argument of the Box-Cox t and power-exponential families."""
+
+    #: Link of ``mu``: "log" (default) or "identity".
+    mu_link: str = "log"
+    _identity_rust_name = ""
+
+    def __init__(self, stabilization: str = "L2", mu_link: str = "log"):
+        super().__init__(stabilization)
+        if mu_link not in ("log", "identity"):
+            raise ValueError(f"mu_link must be 'log' or 'identity', got {mu_link!r}")
+        self.mu_link = mu_link
+
+    @property
+    def _rust_name(self) -> str:
+        suffix = "_logmu" if self.mu_link == "log" else ""
+        return f"{self._identity_rust_name}{suffix}"
+
+    def __setstate__(self, state):
+        # An object pickled before mu_link existed was fitted with the identity link.
+        self.__dict__.update({"mu_link": "identity", **state})
+
+    def __repr__(self):
+        args = [f"{key}={value!r}" for key, value, default in (
+            ("stabilization", self.stabilization, "L2"), ("mu_link", self.mu_link, "log"))
+            if value != default]
+        return f"{type(self).__name__}({', '.join(args)})"
+
+    def response(self, k: int, eta: np.ndarray) -> np.ndarray:
+        eta = np.asarray(eta, dtype=np.float64)
+        if k == 2 or (k == 0 and self.mu_link == "identity"):
+            return eta.copy()
+        if k in (0, 1, 3):
+            return np.exp(eta)
+        raise IndexError(f"{type(self).__name__} has 4 parameters, got k={k}")
+
+
+class BCTLSS(_BoxCoxMuLink, _DensityDeviance):
     """Box-Cox t family with ``mu``, ``sigma``, ``nu``, and ``tau``.
 
-    ``mu`` and ``nu`` use identity links; ``sigma`` and Student-t degrees of
-    freedom ``tau`` use log links. The response must be positive, as must the
-    response-scale ``mu``, ``sigma``, and ``tau``. The Box-Cox transform is
+    ``mu``, ``sigma`` and the Student-t degrees of freedom ``tau`` use log
+    links and ``nu`` an identity link. The response must be positive, as must
+    the response-scale ``mu``, ``sigma``, and ``tau``; the log link keeps a
+    predicted ``mu`` positive at every row. ``mu_link="identity"`` models
+    ``mu`` on the response scale, the setting of ``gamlss.dist::BCT``, and can
+    predict a ``mu`` at or below zero, where the density is undefined. The
+    Box-Cox transform is
     truncated at the positive-response boundary and the density is normalized
     by the corresponding Student-t probability, matching
     ``gamlss.dist::BCT``.
@@ -2602,15 +2659,7 @@ class BCTLSS(_StabilizedNGradient, _DensityDeviance):
 
     n_params = 4
     param_names = ("mu", "sigma", "nu", "tau")
-    _rust_name = "bctlss"
-
-    def response(self, k: int, eta: np.ndarray) -> np.ndarray:
-        eta = np.asarray(eta, dtype=np.float64)
-        if k in (0, 2):
-            return eta.copy()
-        if k in (1, 3):
-            return np.exp(eta)
-        raise IndexError(f"BCTLSS has 4 parameters, got k={k}")
+    _identity_rust_name = "bctlss"
 
     def mean(self, params) -> np.ndarray:
         raise NotImplementedError(
@@ -2686,7 +2735,7 @@ class BCTLSS(_StabilizedNGradient, _DensityDeviance):
         return self.quantile(rng.uniform(size=shape), params)
 
 
-class BCPELSS(_StabilizedNGradient, _DensityDeviance):
+class BCPELSS(_BoxCoxMuLink, _DensityDeviance):
     """Box-Cox power-exponential family with four fitted parameters.
 
     Links and response support match :class:`BCTLSS`. ``tau`` controls the
@@ -2698,15 +2747,7 @@ class BCPELSS(_StabilizedNGradient, _DensityDeviance):
 
     n_params = 4
     param_names = ("mu", "sigma", "nu", "tau")
-    _rust_name = "bcpelss"
-
-    def response(self, k: int, eta: np.ndarray) -> np.ndarray:
-        eta = np.asarray(eta, dtype=np.float64)
-        if k in (0, 2):
-            return eta.copy()
-        if k in (1, 3):
-            return np.exp(eta)
-        raise IndexError(f"BCPELSS has 4 parameters, got k={k}")
+    _identity_rust_name = "bcpelss"
 
     def mean(self, params) -> np.ndarray:
         raise NotImplementedError(
@@ -2827,12 +2868,31 @@ class DirichletLSS(_StabilizedNGradient):
         return np.exp(log_norm + log_y)
 
     def simulate(self, params, rng=None, size=None) -> np.ndarray:
-        """Draw Dirichlet samples with concentration ``alpha_k``."""
+        """Draw one composition for each row of ``params``.
+
+        With ``n`` parameter rows the result has shape ``(n, K)``, and
+        ``size=(m, n)`` draws ``m`` compositions for every row, with shape
+        ``(m, n, K)``. A single parameter row takes any ``size``.
+        """
         rng = np.random.default_rng() if rng is None else rng
-        alphas = np.array([_param_array(params, name) for name in self.param_names])
+        alphas = np.array(np.broadcast_arrays(
+            *(np.asarray(_param_array(params, name), dtype=np.float64)
+              for name in self.param_names)))
         if np.any(alphas <= 0):
             raise ValueError("DirichletLSS requires alpha > 0")
-        return rng.dirichlet(alpha=alphas.T[0] if alphas.ndim > 1 else alphas, size=size)
+        if alphas.ndim == 1:
+            return rng.dirichlet(alphas, size=size)
+        rows = alphas.T
+        n = len(rows)
+        if n == 1 and size is not None:
+            return rng.dirichlet(rows[0], size=size)
+        shape = (n,) if size is None else tuple(np.atleast_1d(size).tolist())
+        if shape[-1] != n:
+            raise ValueError(
+                f"size={size} does not match the {n} parameter rows; use size=(m, {n}) "
+                f"for m draws of every row")
+        draws = shape[:-1]
+        return np.stack([rng.dirichlet(row, size=draws or None) for row in rows], axis=-2)
 
     def deviance_increment(self, y, params) -> np.ndarray:
         dens = self.pdf(y, params)
@@ -6642,6 +6702,11 @@ def gamboostLSS(
     parameter names supplies distinct formulas. ``method="cyclic"`` updates one
     learner in every active parameter per cycle. ``method="noncyclic"`` chooses
     one parameter/learner pair per global boosting step.
+
+    Choose ``mstop`` by cross-validation: ``fit.cvrisk().optimal_mstop``, then
+    ``fit.update(mstop=...)``. Boosting for too long overfits the mean, so the
+    training residuals and the fitted spread both shrink, and new rows get
+    intervals that are too narrow. ``btree`` terms reach this point soonest.
 
     ``bins=`` sets a global quantile-bin count for every ``bols``/``bbs``/
     ``bspatial``/``brandom`` term that does not carry its own. An LSS fit

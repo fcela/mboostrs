@@ -16,7 +16,7 @@ graph_search(
     forbidden_edges=(),
     folds=5,
     seed: int = 0,
-    mstop: int = 200,
+    mstop: int | None = None,
     min_gain: float = 0.01,
     contrast: tuple[float, float] | None = None,
     orientation_budget: int = 4096,
@@ -31,7 +31,10 @@ and undirected edge lists. With `graph="kumo"`, each training fold has
 its own discovered graph. Temporal order and required or forbidden edges
 constrain the candidate specifications. The report retains every formula,
 paired predictive scores for each link and exposure contrasts across the
-allowed adjustment sets. Predictive scores test associations. Directions
+allowed adjustment sets. Models are fitted by REML (`gam`), so every
+term is in the fit; `mstop` fits them by boosting with that many steps
+instead. A link's `change` is `None`, with a `note`, when the model
+could not test it. Predictive scores test associations. Directions
 and adjustment sets depend on the graph and its causal assumptions.
 
 **Exceptions raised in the body**
@@ -40,4 +43,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/graph_search.py` lines 130-185](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/graph_search.py#L130-L185)
+Source: [`python/mboostrs/graph_search.py` lines 173-231](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/graph_search.py#L173-L231)

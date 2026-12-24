@@ -263,22 +263,125 @@ def _is_gaussian(family) -> bool:
     return isinstance(family, (Gaussian, GaussReg))
 
 
-def _fit_additive(data, response, columns, family=None, seed=0):
-    """Fit the screened mains -- ``bols`` on a column with at most two
-    distinct values, ``bbs`` on the rest -- and return (model, mstop,
-    formula)."""
+def _null_fit(y, family, offset):
+    """``(fitted mean, Pearson residual)`` of the intercept-only model.
+
+    With a log link the intercept is ``log(sum(y) / sum(exp(offset)))``, and
+    the residual is divided by the standard deviation the family gives it up to
+    a constant (:func:`_mean_scale`), so rows with more exposure do not
+    dominate a screen by their larger responses.
+    """
+    present = np.isfinite(y)
+    if offset is None:
+        mean = np.full(y.shape, float(np.mean(y[present])))
+        return mean, y - mean
+    rate = np.sum(y[present]) / np.sum(np.exp(offset[present]))
+    mean = rate * np.exp(offset)
+    return mean, (y - mean) / _mean_scale(mean, family)
+
+
+def _mean_scale(mean, family):
+    """The response's standard deviation at `mean`, up to a constant: the mean
+    itself for a Gamma response, its square root for a count."""
+    return mean if _family_name(family) == "GammaReg" else np.sqrt(mean)
+
+
+def _insights_offset(offset, data, response, y, family):
+    """``(offset, data)`` for a log-link family: the offset as an array, and the
+    frame without the columns that only restate it."""
+    if _family_name(family) not in ("Poisson", "NBinomial", "GammaReg"):
+        raise NotImplementedError(
+            f"insights takes offset= for the log-link families Poisson, NBinomial and "
+            f"GammaReg, not {_family_name(family)}. For a Gaussian response, subtract the "
+            "offset from the response before calling")
+    named = offset if isinstance(offset, str) else None
+    values = np.asarray(read_column(data, named).values if named else offset, dtype=float).ravel()
+    if values.shape != y.shape:
+        raise ValueError(f"offset has {values.size} entries for {y.size} rows")
+    if not np.all(np.isfinite(values)):
+        raise ValueError("offset has a missing or infinite value; every row needs its exposure")
+    from mboostrs._frame import column_names
+
+    restated = []
+    for name in column_names(data):
+        if name == response:
+            continue
+        if name == named:
+            restated.append(name)
+            continue
+        column = read_column(data, name)
+        if column.kind != "numeric":
+            continue
+        x = np.asarray(column.values, dtype=float)
+        logged = np.log(x) if np.all(x > 0) else x
+        if any(np.ptp(shifted - values) <= 1e-8 * max(1.0, np.ptp(values))
+               and np.ptp(values) > 0 for shifted in (x, logged)):
+            restated.append(name)
+    return values, _without_columns(data, restated)
+
+
+def _pure_interaction_findings(data, residual, response, family_used, top_pairs, seed):
+    """Detections for pairs that matter when no column matters alone.
+
+    A product of two centred columns leaves both marginal curves flat. The
+    pair screen scores held-out rows, and pure noise scores about
+    ``sqrt(32) / (n / 2)`` of the variance on 16 cells at one standard
+    deviation; a pair is reported above three times that and above 1%.
+    """
+    from mboostrs.terms import screen_interactions
+
+    keep = np.isfinite(residual)
+    variance = float(np.var(residual[keep]))
+    if variance <= 0 or keep.sum() < 50:
+        return []
+    if not keep.all():
+        from mboostrs._frame import take_rows
+
+        data, residual = take_rows(data, keep), residual[keep]
+    pairs = screen_interactions(data, residual, response=response, seed=seed,
+                                na_action="impute")
+    floor = max(0.01, 3 * np.sqrt(32.0) / (residual.size / 2))
+    findings = []
+    for pair in pairs[:top_pairs]:
+        share = float(pair.removed) / variance
+        if share <= floor:
+            break
+        findings.append(Finding(
+            finding=f"interaction between {pair.left} and {pair.right}, with no effect of "
+                    "any column alone",
+            effect_size=float(pair.removed), uncertainty=None, basis="detected",
+            evidence={"columns": [pair.left, pair.right], "removed": float(pair.removed),
+                      "share_of_variance": share, "candidates": len(pairs),
+                      "family": family_used},
+            next_action=(f"fit a joint term for {pair.left} x {pair.right} and score it on "
+                         "held-out data"),
+        ))
+    return findings
+
+
+def _fit_additive(data, response, columns, family=None, seed=0, offset=None):
+    """Fit the screened mains and return (model, mstop, formula).
+
+    A column with at most two distinct values enters as ``bols``, a text or
+    categorical column as ``brandom`` (one shrunken effect per level), and
+    every other column as ``bbs``."""
     from mboostrs._control import boost_control
     from mboostrs.explore import tune_mstop
     from mboostrs.gamboost import gamboost
 
-    terms = " + ".join(
-        f"{'bols' if read_column(data, c).n_levels <= 2 else 'bbs'}({c})"
-        for c in columns)
+    def learner(name):
+        column = read_column(data, name)
+        if column.n_levels <= 2:
+            return "bols"
+        return "bbs" if column.kind == "numeric" else "brandom"
+
+    terms = " + ".join(f"{learner(c)}({c})" for c in columns)
     formula = f"{quote_response(response)} ~ {terms}"
-    tuned = tune_mstop(formula, data, family=family, seed=seed)
+    extra = {} if offset is None else {"offset": offset}
+    tuned = tune_mstop(formula, data, family=family, seed=seed, **extra)
     mstop = int(tuned.mstop)
     model = gamboost(formula, data, family=family,
-                     control=boost_control(mstop=mstop))
+                     control=boost_control(mstop=mstop), **extra)
     return model, mstop, formula
 
 
@@ -478,8 +581,8 @@ def _design_findings(data, response, reading, seed):
     return findings
 
 
-def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,
-             family=None):
+def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,  # noqa: C901
+             family=None, offset=None):
     """Run screen -> fit -> diagnose -> propose; return ranked findings.
 
     Parameters
@@ -495,6 +598,14 @@ def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,
         :class:`mboostrs.families.Poisson`, anything else the Gaussian
         default. The family used is recorded in every finding's evidence
         under ``"family"``.
+    offset : array or column name, optional
+        A per-row offset on the link scale, such as log exposure, for the
+        Poisson, NBinomial and GammaReg families. Every screen, fit and
+        held-out score uses it, and a column that only restates it (the
+        exposure, or its logarithm) is not a candidate predictor. Without it,
+        counts over unequal exposures show effects and overdispersion that
+        belong to the exposure. The comparison of a coordinate tree with
+        ``bspatial`` does not run with an offset.
 
     Returns
     -------
@@ -516,6 +627,8 @@ def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,
     if family is None:
         family = _infer_family(y)
     family_used = _family_name(family)
+    if offset is not None:
+        offset, data = _insights_offset(offset, data, response, y, family)
 
     # 0. Design --------------------------------------------------------
     # A panel's entity column indexes rows; it is not a measurement, and a
@@ -536,9 +649,16 @@ def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,
         data = _without_columns(data, [reading.entity])
 
     # 1. Screen ---------------------------------------------------------
-    mains = _screen_mains(data, response, top_k=top_mains)
+    _, null_residual = _null_fit(y, family, offset)
+    screened = data
+    if offset is not None:
+        from mboostrs.transforms import _with_columns
+
+        screened = _with_columns(data, {response: null_residual})
+    mains = _screen_mains(screened, response, top_k=top_mains)
     if not mains:
-        return design
+        return design + _pure_interaction_findings(
+            data, null_residual, response, family_used, top_pairs, seed)
     columns = [m["column"] for m in mains]
 
     # 2. Fit, 3. Diagnose -------------------------------------------------
@@ -548,12 +668,14 @@ def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ExtrapolationWarning)
         model, mstop, formula = _fit_additive(data, response, columns,
-                                              family=family, seed=seed)
-        resid = y - np.asarray(model.predict(type="response"),
-                               dtype=float).ravel()
+                                              family=family, seed=seed, offset=offset)
+        fitted = np.asarray(model.predict(type="response"), dtype=float).ravel()
+        resid = y - fitted
+        if offset is not None:
+            resid = resid / _mean_scale(fitted, family)
 
         report = term_report(formula, data, response=response, family=family,
-                             mstop=mstop, seed=seed)
+                             mstop=mstop, seed=seed, offset=offset)
         screened_pairs = screen_interactions(data, resid, response=response,
                                              seed=seed)
         try:
@@ -597,8 +719,8 @@ def insights(data, response, *, top_mains=8, top_pairs=5, seed=0,
         ))
 
     # Measured: a coordinate tree that beats the smooth surface on the pair.
-    coordinate = _coordinate_surface_finding(data, response, columns, family,
-                                             mstop, seed)
+    coordinate = None if offset is not None else _coordinate_surface_finding(
+        data, response, columns, family, mstop, seed)
     if coordinate is not None:
         findings.append(coordinate)
 

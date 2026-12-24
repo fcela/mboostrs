@@ -3,12 +3,12 @@ library(mboostrs)
 set.seed(0); x <- runif(300); d <- data.frame(x = x, y = rpois(300, 3 * exp(x)))
 caught <- NULL
 withCallingHandlers(
-  gamboost(y ~ bbs(x), data = d, family = Poisson(), control = boost_control(mstop = 100, nu = 0.5)),
+  gamboost(y ~ bbs(x), data = d, family = Poisson(), control = boost_control(mstop = 100, nu = 0.5, step = "fixed")),
   warning = function(w) { caught <<- conditionMessage(w); invokeRestart("muffleWarning") })
 stopifnot(!is.null(caught), grepl("training risk rose", caught, fixed = TRUE))
 quiet <- TRUE
-withCallingHandlers(
-  gamboost(y ~ bbs(x), data = d, family = Poisson(), control = boost_control(mstop = 100, nu = 0.1)),
+for (nu in c(0.1, 0.5)) withCallingHandlers(
+  gamboost(y ~ bbs(x), data = d, family = Poisson(), control = boost_control(mstop = 100, nu = nu)),
   warning = function(w) { if (grepl("training risk rose", conditionMessage(w))) quiet <<- FALSE
                           invokeRestart("muffleWarning") })
 stopifnot(quiet)
@@ -34,7 +34,7 @@ for (kind in c("glm", "gam")) {
     warning = function(w) { caught <<- c(caught, conditionMessage(w)); invokeRestart("muffleWarning") })
   stopifnot(any(grepl("training risk rose", caught)),
             fixed$risk[length(fixed$risk)] > min(fixed$risk) * 1.001,
-            fixed$control$step == "fixed", fixed$mstop == 400)
+            fixed$control$step == "auto", fixed$mstop == 400)
   searched <- fit(formula, d, family = NBinomial(),
                    control = boost_control(400, .3, step = "line_search"))
   stopifnot(max(diff(searched$risk)) < 1e-7)

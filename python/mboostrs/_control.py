@@ -45,8 +45,12 @@ class BoostControl(NamedTuple):
         risk, which is what `mboost` stores and what the reported path means.
     trace : bool
         Print the risk at each iteration to stderr while fitting.
-    step : {"fixed", "line_search"}, default "fixed"
+    step : {"auto", "fixed", "line_search"}
         How the step length is chosen after the winning learner is selected.
+        `boost_control` sets `"auto"`: the constant step of `"fixed"`, except
+        in a Poisson fit where that step would raise the training loss; there
+        the line search sets it. A Poisson gradient is on the count scale, so
+        with large counts the constant step overshoots and the path diverges.
         `"fixed"` takes the classic constant step `nu * h` that `mboost` uses.
         `"line_search"` first finds the multiple `rho` of the winner's
         direction that minimizes the training loss, then takes `nu * rho * h`:
@@ -89,9 +93,9 @@ class BoostControl(NamedTuple):
         -------
         str
             For example ``"100 iterations at nu=0.1, risk='inbag'"``; the step
-            rule is appended when it is not ``"fixed"``.
+            rule is appended when it is not ``"auto"``.
         """
-        step = "" if self.step == "fixed" else f", step={self.step!r}"
+        step = "" if self.step == "auto" else f", step={self.step!r}"
         selection = getattr(self, "selection", "inbag")
         chosen = ("" if selection == "inbag" else
                   f", selection={selection!r} with {self.selection_folds} folds "
@@ -102,7 +106,7 @@ class BoostControl(NamedTuple):
 
 
 def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
-                  trace: bool = False, step: str = "fixed",
+                  trace: bool = False, step: str = "auto",
                   step_iterations: int = 4, selection: str = "inbag",
                   selection_folds: int = 5,
                   selection_seed: int | None = None) -> BoostControl:
@@ -113,8 +117,8 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
     means and how to choose it.
 
     `mstop` must be at least 1, `nu` in `(0, 1]`, and `risk` one of
-    `"inbag"`, `"oobag"`, `"none"`. `step` must be `"fixed"` or
-    `"line_search"`, and `step_iterations` at least 1. `selection` must be
+    `"inbag"`, `"oobag"`, `"none"`. `step` must be `"auto"`,
+    `"fixed"` or `"line_search"`, and `step_iterations` at least 1. `selection` must be
     `"inbag"`, `"oob"` or `"cv"`, `selection_folds` at least 2, and
     `selection_seed` `None` or a non-negative integer below ``2**64``.
 
@@ -194,7 +198,7 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
         Which risk the recorded path holds.
     trace : bool, default False
         Print the risk at each iteration to stderr.
-    step : {"fixed", "line_search"}, default "fixed"
+    step : {"auto", "fixed", "line_search"}, default "auto"
         Step-length rule; see :class:`BoostControl`.
     step_iterations : int, default 4
         Golden-section steps per iteration under ``step="line_search"``;
@@ -222,9 +226,9 @@ def boost_control(mstop: int = 100, nu: float = 0.1, risk: str = "inbag",
         ``risk`` are checked by the Rust constructor).
     """
     control = BoostControl(*_rust_boost_control(mstop, nu, risk, trace))
-    if step not in ("fixed", "line_search"):
+    if step not in ("auto", "fixed", "line_search"):
         raise ValueError(
-            f"step must be 'fixed' or 'line_search', got {step!r}")
+            f"step must be 'auto', 'fixed' or 'line_search', got {step!r}")
     if not isinstance(step_iterations, int) or isinstance(step_iterations, bool):
         raise ValueError(
             f"step_iterations must be an integer, got {step_iterations!r}")

@@ -799,98 +799,107 @@ pub fn try_gamlss_refit(
     // starts at the first of rho = 0, 2, 4, ... (up to the bound) whose
     // penalized likelihood has a finite maximum, and counts capped solves as
     // infeasible. The strict pass runs only when the default pass fails.
-    let pass =
-        |strict: bool| -> Result<(laml::LamlOptimum, bool, usize, LamlEval, bool), MboostrsError> {
-            joint
-                .strict
-                .store(strict, std::sync::atomic::Ordering::Relaxed);
-            let evaluate = |r: &Array1<f64>, t: &Array1<f64>| {
-                evaluations.set(evaluations.get() + 1);
-                joint.evaluate(r, t).map(|(e, f)| {
-                    floored_flag.set(f);
-                    e
+    let pass = |strict: bool,
+                first: f64|
+     -> Result<(laml::LamlOptimum, bool, usize, LamlEval, bool), MboostrsError> {
+        joint
+            .strict
+            .store(strict, std::sync::atomic::Ordering::Relaxed);
+        let evaluate = |r: &Array1<f64>, t: &Array1<f64>| {
+            evaluations.set(evaluations.get() + 1);
+            joint.evaluate(r, t).map(|(e, f)| {
+                floored_flag.set(f);
+                e
+            })
+        };
+        let solve = |start: &Array1<f64>| {
+            laml::optimize(
+                &evaluate,
+                start,
+                &Array2::eye(m),
+                &theta0,
+                bound,
+                control.max_newton,
+                control.newton_tol,
+            )
+        };
+        // The strict pass rejects every start the default pass rejects,
+        // so a start at rho = 0 that failed there is not solved again.
+        let mut found = if strict && first == 0.0 && zero_start_failed.get() {
+            None
+        } else {
+            solve(&Array1::from_elem(m, first))
+        };
+        if !strict && found.is_none() {
+            zero_start_failed.set(true);
+        }
+        let mut s = first + 2.0;
+        while strict && found.is_none() && s <= bound {
+            found = solve(&Array1::from_elem(m, s));
+            s += 2.0;
+        }
+        let mut opt = found.ok_or_else(|| {
+            let smooth: Vec<String> = joint
+                .models
+                .iter()
+                .zip(&param_names)
+                .filter(|(model, _)| !model.penalties.is_empty())
+                .map(|(model, name)| {
+                    let terms: Vec<&str> = model.blocks.iter().map(|b| b.name.as_str()).collect();
+                    format!("{name} ({})", terms.join(", "))
                 })
-            };
-            let solve = |start: &Array1<f64>| {
-                laml::optimize(
-                    &evaluate,
-                    start,
-                    &Array2::eye(m),
-                    &theta0,
-                    bound,
-                    control.max_newton,
-                    control.newton_tol,
-                )
-            };
-            // The strict pass rejects every start the default pass rejects,
-            // so a start at rho = 0 that failed there is not solved again.
-            let mut found = if strict && zero_start_failed.get() {
-                None
-            } else {
-                solve(&Array1::zeros(m))
-            };
-            if !strict && found.is_none() {
-                zero_start_failed.set(true);
+                .collect();
+            if smooth.is_empty() {
+                return MboostrsError::Solver(
+                    "the GAMLSS refit has no finite maximum. The model has no smooth terms, \
+                         so the likelihood of the linear terms is itself unbounded or flat: the \
+                         data do not identify every distribution parameter's coefficients. \
+                         Simplify the formulas of the shape parameters (for example nu and tau) \
+                         to '~ 1', or use a family with fewer parameters"
+                        .to_string(),
+                );
             }
-            let mut s = 2.0;
-            while strict && found.is_none() && s <= bound {
-                found = solve(&Array1::from_elem(m, s));
-                s += 2.0;
-            }
-            let mut opt = found.ok_or_else(|| {
-                let smooth: Vec<String> = joint
-                    .models
-                    .iter()
-                    .zip(&param_names)
-                    .filter(|(model, _)| !model.penalties.is_empty())
-                    .map(|(model, name)| {
-                        let terms: Vec<&str> =
-                            model.blocks.iter().map(|b| b.name.as_str()).collect();
-                        format!("{name} ({})", terms.join(", "))
-                    })
-                    .collect();
-                MboostrsError::Solver(format!(
-                    "the GAMLSS refit has no finite penalized maximum at any starting smoothing \
+            MboostrsError::Solver(format!(
+                "the GAMLSS refit has no finite penalized maximum at any starting smoothing \
                  parameter up to {bound}; the smooth terms are {}. A smooth term the data \
                  cannot identify makes the penalized likelihood unbounded at small smoothing: \
                  remove that term from its parameter's formula, or lower its df",
-                    smooth.join("; ")
-                ))
-            })?;
-            // Restart smoothing parameters that ended at their upper bound from
-            // the interior; keep the lower criterion (as in the single-predictor
-            // refit).
-            let at_bound: Vec<usize> = (0..m).filter(|&j| opt.rho[j] >= bound - 1e-6).collect();
-            let mut restarted = false;
-            let mut restart_iterations = 0;
-            if !at_bound.is_empty() {
-                restarted = true;
-                let mut restart = opt.rho.clone();
-                for &j in &at_bound {
-                    restart[j] = 0.0;
-                }
-                if let Some(alt) = laml::optimize(
-                    &evaluate,
-                    &restart,
-                    &Array2::eye(m),
-                    &opt.eval.beta,
-                    bound,
-                    control.max_newton,
-                    control.newton_tol,
-                ) {
-                    restart_iterations = alt.iterations;
-                    if alt.eval.value < opt.eval.value {
-                        opt = alt;
-                    }
+                smooth.join("; ")
+            ))
+        })?;
+        // Restart smoothing parameters that ended at their upper bound from
+        // the interior; keep the lower criterion (as in the single-predictor
+        // refit).
+        let at_bound: Vec<usize> = (0..m).filter(|&j| opt.rho[j] >= bound - 1e-6).collect();
+        let mut restarted = false;
+        let mut restart_iterations = 0;
+        if !at_bound.is_empty() {
+            restarted = true;
+            let mut restart = opt.rho.clone();
+            for &j in &at_bound {
+                restart[j] = 0.0;
+            }
+            if let Some(alt) = laml::optimize(
+                &evaluate,
+                &restart,
+                &Array2::eye(m),
+                &opt.eval.beta,
+                bound,
+                control.max_newton,
+                control.newton_tol,
+            ) {
+                restart_iterations = alt.iterations;
+                if alt.eval.value < opt.eval.value {
+                    opt = alt;
                 }
             }
-            // Re-evaluate at the optimum to record the floored flag for it.
-            let (final_eval, floored) =
-                joint.evaluate(&opt.rho, &opt.eval.beta).ok_or_else(|| {
-                    MboostrsError::Solver("the refit optimum cannot be re-evaluated".into())
-                })?;
-            Ok((opt, restarted, restart_iterations, final_eval, floored))
-        };
+        }
+        // Re-evaluate at the optimum to record the floored flag for it.
+        let (final_eval, floored) = joint.evaluate(&opt.rho, &opt.eval.beta).ok_or_else(|| {
+            MboostrsError::Solver("the refit optimum cannot be re-evaluated".into())
+        })?;
+        Ok((opt, restarted, restart_iterations, final_eval, floored))
+    };
     // The default pass is final only when it converged. A default pass that
     // stops short (for example `no_descent`) can instead end at a point whose
     // re-evaluation succeeds on one CPU and fails on another, because the
@@ -901,11 +910,11 @@ pub fn try_gamlss_refit(
     // The two passes differ only where the default pass kept a solve stopped
     // at its iteration limit; when it kept none, the strict pass would repeat
     // it evaluation for evaluation, so it is not run.
-    let default_pass = pass(false);
+    let default_pass = pass(false, 0.0);
     let passes_differ = joint.capped_kept.load(std::sync::atomic::Ordering::Relaxed);
-    let (opt, restarted, restart_iterations, final_eval, floored) = match default_pass {
+    let mut best = match default_pass {
         Ok(done) if done.0.converged || !passes_differ => done,
-        other => match (other, pass(true)) {
+        other => match (other, pass(true, 0.0)) {
             (Ok(default), Ok(strict)) => {
                 if strict.0.converged || strict.3.value < default.3.value {
                     strict
@@ -925,6 +934,26 @@ pub fn try_gamlss_refit(
             (Err(_), strict) => strict?,
         },
     };
+    // A search from light smoothing can follow the criterion toward a scale
+    // that shrinks to zero at a few rows, where the likelihood is unbounded
+    // and no optimum exists. A regular optimum can still exist at heavier
+    // smoothing, so a search that did not converge is repeated from there and
+    // the first converged result is kept, whatever its criterion: along the
+    // unbounded direction a lower criterion is not a better fit.
+    if !best.0.converged && m > 0 {
+        let used = joint.strict.load(std::sync::atomic::Ordering::Relaxed);
+        let retry = [4.0, 8.0]
+            .into_iter()
+            .filter(|&first| first < bound)
+            .find_map(|first| pass(true, first).ok().filter(|done| done.0.converged));
+        match retry {
+            Some(done) => best = done,
+            None => joint
+                .strict
+                .store(used, std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+    let (opt, restarted, restart_iterations, final_eval, floored) = best;
 
     // Hessian of V in rho by central differences of the gradient.
     // Each row of the difference quotient is an independent pair of

@@ -666,7 +666,8 @@ fn apply_subsampling(
 ///
 /// `step="fixed"` is the classic constant step; `"line_search"` finds the
 /// loss-optimal multiple of the winning learner's direction each boosting
-/// step and shrinks that by `nu` instead. `step_iterations` bounds the
+/// step and shrinks that by `nu` instead; `"auto"` is the constant step except
+/// where it would raise a Poisson fit's training risk. `step_iterations` bounds the
 /// golden-section refinement after the grid bracket. `selection` is
 /// `"inbag"`, `"oob"` or `"cv"` (see `mboostrs_core::SelectionRule`), with
 /// `selection_folds` folds and `selection_seed` fixing the partition and the
@@ -687,6 +688,7 @@ fn apply_step(
         .with_selection(selection_rule, selection_folds, selection_seed.unwrap_or(0))
         .map_err(|err| pyo3::exceptions::PyValueError::new_err(err.to_string()))?;
     let rule = match step {
+        "auto" => StepRule::Auto,
         "fixed" => StepRule::Fixed,
         "line_search" => {
             if step_iterations < 1 {
@@ -700,7 +702,7 @@ fn apply_step(
         }
         _ => {
             return Err(pyo3::exceptions::PyValueError::new_err(format!(
-                "step must be 'fixed' or 'line_search', got {step:?}"
+                "step must be 'auto', 'fixed' or 'line_search', got {step:?}"
             )))
         }
     };
@@ -6307,6 +6309,63 @@ fn screen_pairs(
     .map_err(mboostrs_error_to_pyerr)
 }
 
+/// Scan a residual for structure the model left out
+/// (`mboostrs_core::residual_scan::residual_scan`). `levels[j] > 0` marks a
+/// column of level codes; the result is a JSON object.
+#[pyfunction]
+#[pyo3(signature = (residual, x, levels, lagged, time_column, group, groups, time, max_lag, max_event_lag, threshold, max_findings, seed))]
+#[allow(clippy::too_many_arguments)]
+fn residual_scan(
+    py: Python<'_>,
+    residual: PyReadonlyArray1<'_, f64>,
+    x: PyReadonlyArray2<'_, f64>,
+    levels: Vec<usize>,
+    lagged: Vec<bool>,
+    time_column: Option<usize>,
+    group: Option<Vec<u32>>,
+    groups: usize,
+    time: Option<Vec<i64>>,
+    max_lag: usize,
+    max_event_lag: usize,
+    threshold: f64,
+    max_findings: usize,
+    seed: u64,
+) -> PyResult<String> {
+    use mboostrs_core::residual_scan::{residual_scan, ScanColumn, ScanOptions};
+    let residual = residual.as_array().to_vec();
+    let columns: Vec<ScanColumn> = x
+        .as_array()
+        .columns()
+        .into_iter()
+        .zip(levels.iter().zip(&lagged))
+        .enumerate()
+        .map(|(j, (values, (&levels, &lag)))| ScanColumn {
+            is_time: time_column == Some(j),
+            values: values.to_vec(),
+            levels,
+            lag,
+        })
+        .collect();
+    let options = ScanOptions {
+        max_lag,
+        max_event_lag,
+        threshold,
+        max_findings,
+        seed,
+    };
+    py.detach(|| {
+        residual_scan(
+            &residual,
+            &columns,
+            group.as_deref().map(|g| (g, groups)),
+            time.as_deref(),
+            &options,
+        )
+    })
+    .map(|v| v.to_string())
+    .map_err(mboostrs_error_to_pyerr)
+}
+
 /// Rank columns by the held-out residual MSE their 1-D bin means remove
 /// (`mboostrs_core::screen::screen_main_effects`, added for #298 phase 1,
 /// 2026-10-08) — the residual-aware counterpart of `column_diagnostics`.
@@ -8943,6 +9002,7 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(gam_refit::congruence_transform, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::kron, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::gam_refit_core_from_json, m)?)?;
+    m.add_function(wrap_pyfunction!(gam_refit::cluster_dependence, m)?)?;
     m.add_function(wrap_pyfunction!(gam_refit::gamlss_refit_core_from_json, m)?)?;
     transform_bindings::register(m)?;
     m.add_function(wrap_pyfunction!(native_build_info, m)?)?;
@@ -9080,6 +9140,7 @@ fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(disc_scan, m)?)?;
     m.add_function(wrap_pyfunction!(disc_step_z, m)?)?;
     m.add_function(wrap_pyfunction!(screen_main_effects, m)?)?;
+    m.add_function(wrap_pyfunction!(residual_scan, m)?)?;
     m.add_function(wrap_pyfunction!(cvrisk_gamboost_specs, m)?)?;
     m.add_function(wrap_pyfunction!(cvrisk_gamboost_specs_extending, m)?)?;
     m.add_function(wrap_pyfunction!(cvrisk_selected_gamboost_specs, m)?)?;

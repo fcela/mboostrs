@@ -189,8 +189,66 @@ fn r_declaration_restriction_cost(
     list!(mean = mean, se = se, verdict = verdict)
 }
 
+/// The scan of a residual for structure, shared with Python's `scan_residuals`.
+/// Level and group codes start at zero.
+#[extendr]
+#[allow(clippy::too_many_arguments)]
+fn r_residual_scan(
+    residual: &[f64],
+    x: RMatrix<f64>,
+    levels: &[i32],
+    lagged: &[i32],
+    time_column: i32,
+    group: &[i32],
+    groups: i32,
+    time: &[f64],
+    max_lag: i32,
+    max_event_lag: i32,
+    threshold: f64,
+    max_findings: i32,
+    seed: i32,
+) -> Robj {
+    use mboostrs_core::residual_scan::{residual_scan, ScanColumn, ScanOptions};
+    let columns: Vec<ScanColumn> = (0..x.ncols())
+        .map(|j| ScanColumn {
+            values: (0..x.nrows())
+                .map(|i| {
+                    let v = x[[i, j]];
+                    if v.is_finite() {
+                        v
+                    } else {
+                        f64::NAN
+                    }
+                })
+                .collect(),
+            levels: levels[j] as usize,
+            lag: lagged[j] != 0,
+            is_time: time_column == j as i32,
+        })
+        .collect();
+    let codes: Vec<u32> = group.iter().map(|&g| g as u32).collect();
+    let steps: Vec<i64> = time.iter().map(|&t| t as i64).collect();
+    let options = ScanOptions {
+        max_lag: max_lag as usize,
+        max_event_lag: max_event_lag as usize,
+        threshold,
+        max_findings: max_findings as usize,
+        seed: seed as u64,
+    };
+    let found = residual_scan(
+        residual,
+        &columns,
+        (!codes.is_empty()).then_some((codes.as_slice(), groups as usize)),
+        (!steps.is_empty()).then_some(steps.as_slice()),
+        &options,
+    )
+    .unwrap_or_else(|e| throw_r_error(e.to_string()));
+    into_r(found)
+}
+
 extendr_module! {
     mod discovery_bindings;
+    fn r_residual_scan;
     fn r_ale_design;
     fn r_ale_integrate;
     fn r_ale_shape;

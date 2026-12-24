@@ -492,6 +492,56 @@ impl GamRefitCore {
             .linear_contrast(&hi, &lo, corrected)
             .map_err(mboostrs_error_to_pyerr)
     }
+
+    /// The refit with standard errors that allow dependence within clusters.
+    /// The first arguments describe the fitting rows as for `prediction`;
+    /// `clusters` holds one code per row for each cluster column.
+    #[pyo3(signature = (raws, bys, zero_rows, y, weights, offset, family, clusters))]
+    #[allow(clippy::too_many_arguments)]
+    fn clustered(
+        &self,
+        raws: Vec<PyReadonlyArray2<'_, f64>>,
+        bys: Vec<Option<PyReadonlyArray1<'_, f64>>>,
+        zero_rows: Vec<bool>,
+        y: PyReadonlyArray1<'_, f64>,
+        weights: PyReadonlyArray1<'_, f64>,
+        offset: PyReadonlyArray1<'_, f64>,
+        family: &str,
+        clusters: Vec<Vec<u32>>,
+    ) -> PyResult<GamRefitCore> {
+        let terms = new_rows_terms(&raws, &bys, &zero_rows)?;
+        let family = family_from(family, self.inner.theta, None)?;
+        let inner = self
+            .inner
+            .clustered(
+                &terms,
+                y.as_array(),
+                weights.as_array(),
+                offset.as_array(),
+                &family,
+                &clusters,
+            )
+            .map_err(mboostrs_error_to_pyerr)?;
+        Ok(GamRefitCore { inner })
+    }
+}
+
+/// `(ratio, z)` of the dependence of residuals within clusters; see
+/// `mboostrs_core::gam::cluster_dependence`.
+#[pyfunction]
+pub fn cluster_dependence(
+    residual: Vec<f64>,
+    codes: Vec<u32>,
+    count: usize,
+) -> PyResult<(f64, f64)> {
+    if residual.len() != codes.len() || codes.iter().any(|&c| c as usize >= count) {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "each residual needs one cluster code below count",
+        ));
+    }
+    Ok(mboostrs_core::gam::cluster_dependence(
+        &residual, &codes, count,
+    ))
 }
 
 /// The terms at new rows, one per entry of the three parallel lists.

@@ -38,6 +38,11 @@ parameter names supplies distinct formulas. `method="cyclic"` updates one
 learner in every active parameter per cycle. `method="noncyclic"` chooses
 one parameter/learner pair per global boosting step.
 
+Choose `mstop` by cross-validation: `fit.cvrisk().optimal_mstop`, then
+`fit.update(mstop=...)`. Boosting for too long overfits the mean, so the
+training residuals and the fitted spread both shrink, and new rows get
+intervals that are too narrow. `btree` terms reach this point soonest.
+
 `bins=` sets a global quantile-bin count for every `bols`/`bbs`/
 `bspatial`/`brandom` term that does not carry its own. An LSS fit
 prepares the candidate set once per distribution parameter, so binning
@@ -75,4 +80,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `TypeError`
 - `ValueError`
 
-Source: [`python/mboostrs/gamlss.py` lines 6613-6849](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L6613-L6849)
+Source: [`python/mboostrs/gamlss.py` lines 6673-6914](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/gamlss.py#L6673-L6914)

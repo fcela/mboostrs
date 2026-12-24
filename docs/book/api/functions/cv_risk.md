@@ -24,7 +24,7 @@ cv_risk(
     retain_arrays=True,
     unseen_levels='average',
     extrapolation='warn',
-    step='fixed',
+    step='auto',
     response_transform=None,
     max_mstop=None,
     mstop_grid=None,
@@ -140,9 +140,11 @@ and row count, so two specifications are compared on the same partition.
   order, so paired comparisons across specifications can be made on the
   shared folds).
 - `estimator` ({"boosting", "reml"}, default "boosting"): `"boosting"` retains the usual fixed-step fit. `"reml"` fits a
-  direct Gaussian GAM independently on each training fold; it accepts
-  `score="family"` or `"mse"` and does not use boosting-step,
-  response-transform, or other boosting fit options.
+  `mb.gam` (or `mb.gamlss` for a distributional family) on each training
+  fold, for the families those functions accept. It does not use
+  boosting-step, response-transform, or other boosting fit options.
+  When `rhs` is a function `f(train, new)` returning one response-scale
+  prediction per row of `new`, this argument is ignored.
 
 **Returns**
 
@@ -163,4 +165,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `NotImplementedError`
 - `FoldError`
 
-Source: [`python/mboostrs/explore.py` lines 458-1054](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L458-L1054)
+Source: [`python/mboostrs/explore.py` lines 471-1090](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L471-L1090)

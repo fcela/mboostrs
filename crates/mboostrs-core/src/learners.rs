@@ -542,7 +542,7 @@ impl BasisInfo {
                 deriv,
             } => {
                 let basis = if *cyclic {
-                    cyclic_bspline_basis_from_knots(x, knots, *degree, *boundary_knots)
+                    cyclic_bspline_basis_with_deriv(x, knots, *degree, *boundary_knots, *deriv)
                 } else if *deriv > 0 {
                     bspline_basis_with_deriv(x, knots, *degree, *deriv)
                 } else {
@@ -12108,7 +12108,8 @@ pub fn raw_diff_matrix(p: usize, differences: usize) -> Option<Array2<f64>> {
 /// Matches R mboost's cyclic P-spline penalty construction:
 /// 1. D = diff(I_{p+d}, differences=d) — (p, p+d) difference matrix
 /// 2. Save first `d` columns, drop them → (p, p)
-/// 3. Add saved columns to last `d` columns (wraps the differencing)
+/// 3. Add saved columns to the last `d` of the kept columns, so that every
+///    difference runs around the circle
 /// 4. K = D'D — (p, p) penalty matrix
 pub fn cyclic_diff_penalty(p: usize, differences: usize) -> Array2<f64> {
     match raw_cyclic_diff_matrix(p, differences) {
@@ -12147,7 +12148,7 @@ pub fn raw_cyclic_diff_matrix(p: usize, differences: usize) -> Option<Array2<f64
     // Wrap: add first `differences` columns to last `differences` columns
     for row in 0..d_rows {
         for j in 0..differences {
-            d_mat[[row, p - differences + j]] += d_mat[[row, j]];
+            d_mat[[row, p + j]] += d_mat[[row, j]];
         }
     }
 
@@ -12199,39 +12200,64 @@ pub fn cyclic_xc(boundary_knots: (f64, f64), n_inner: usize, degree: usize) -> f
 
 /// Evaluate the cyclic B-spline basis on the given extended knot sequence.
 ///
-/// `knots` must be the output of `cyclic_bspline_knots`. For points beyond
-/// `xc`, the basis is evaluated at `x - period` and added, enforcing
-/// periodicity. Matches R mboost's `cbs()`.
+/// `knots` must be the output of `cyclic_bspline_knots`. The knots are extended
+/// by `degree` on the right as well, the ordinary basis is evaluated there, and
+/// each of its last `degree` columns is added to the column one period to its
+/// left. Every basis function is then periodic. Matches R mboost's `cbs()`
+/// inside the boundary knots; a point outside them is moved by whole periods.
 pub fn cyclic_bspline_basis_from_knots(
     x: &[f64],
     knots: &[f64],
     degree: usize,
     boundary_knots: (f64, f64),
 ) -> Array2<f64> {
+    cyclic_bspline_basis_with_deriv(x, knots, degree, boundary_knots, 0)
+}
+
+/// The `deriv`-th derivative of the basis of [`cyclic_bspline_basis_from_knots`].
+pub fn cyclic_bspline_basis_with_deriv(
+    x: &[f64],
+    knots: &[f64],
+    degree: usize,
+    boundary_knots: (f64, f64),
+    deriv: usize,
+) -> Array2<f64> {
     let (bk_lo, bk_hi) = boundary_knots;
     let period = bk_hi - bk_lo;
-
-    // Determine xc from the knot sequence: it's the knot at index (n_base - ord)
-    // in the original base knot set. The base knot set starts at index `degree`
-    // in the extended knot sequence. So xc = knots[degree + n_base - ord]
-    // where n_base = knots.len() - degree.
-    let n_base = knots.len() - degree; // n_inner + 2
-    let ord = degree + 1;
-    let xc = knots[degree + n_base - ord];
-
-    let mut basis = bspline_basis(x, knots, degree);
-
-    for (i, &xi) in x.iter().enumerate() {
-        if xi > xc {
-            let x_wrapped = xi - period;
-            let basis_wrapped = bspline_basis(&[x_wrapped], knots, degree);
-            for j in 0..basis.ncols() {
-                basis[[i, j]] += basis_wrapped[[0, j]];
+    let p = knots.len() - degree - 1;
+    let mut full = knots.to_vec();
+    // knots[degree] is bk_lo; the ones after it repeat one period later.
+    full.extend((1..=degree).map(|j| cyclic_knot(knots, degree, j) + period));
+    let inside: Vec<f64> = x
+        .iter()
+        .map(|&v| {
+            if (bk_lo..=bk_hi).contains(&v) || !v.is_finite() {
+                v
+            } else {
+                bk_lo + (v - bk_lo).rem_euclid(period)
             }
+        })
+        .collect();
+    let wide = if deriv > 0 {
+        bspline_basis_with_deriv(&inside, &full, degree, deriv)
+    } else {
+        bspline_basis(&inside, &full, degree)
+    };
+    let mut basis = Array2::zeros((x.len(), p));
+    for (row, mut out) in wide.rows().into_iter().zip(basis.rows_mut()) {
+        for (j, &value) in row.iter().enumerate() {
+            out[j % p] += value;
         }
     }
-
     basis
+}
+
+/// The `j`-th knot after the lower boundary, continued past the upper boundary
+/// when the period holds fewer than `j` knots.
+fn cyclic_knot(knots: &[f64], degree: usize, j: usize) -> f64 {
+    let per_period = knots.len() - degree - 1;
+    let period = knots[knots.len() - 1] - knots[degree];
+    knots[degree + j % per_period] + (j / per_period) as f64 * period
 }
 
 /// Evaluate the cyclic B-spline basis, building knots internally.
@@ -13083,8 +13109,13 @@ pub fn build_bbs_template_from_knots(
     deriv: usize,
 ) -> (Array2<f64>, Array2<f64>) {
     let (design, penalty_mat) = if cyclic {
-        let basis =
-            cyclic_bspline_basis_from_knots(x.as_slice().expect("x contiguous"), knots, degree, bk);
+        let basis = cyclic_bspline_basis_with_deriv(
+            x.as_slice().expect("x contiguous"),
+            knots,
+            degree,
+            bk,
+            deriv,
+        );
         let k = cyclic_diff_penalty(basis.ncols(), differences);
         (basis, k)
     } else {

@@ -698,6 +698,8 @@ mod tests {
             ("jsulss", 4, real.clone()),
             ("bctlss", 4, positive.clone()),
             ("bcpelss", 4, positive.clone()),
+            ("bctlss_logmu", 4, positive.clone()),
+            ("bcpelss_logmu", 4, positive.clone()),
             ("negativebinomiallss", 2, counts.clone()),
             ("pareto2lss", 2, positive.clone()),
             ("piglss", 2, counts.clone()),
@@ -1030,6 +1032,59 @@ mod tests {
         assert_ngradient_matches_finite_diff(&BCPELSS, &y, &mut etas, n);
         etas[2].fill(0.0);
         assert_ngradient_matches_finite_diff(&BCPELSS, &y, &mut etas, n);
+    }
+
+    /// Under the log link a predictor far below zero is still a valid `mu`,
+    /// and the gradient carries the factor `mu` of the chain rule.
+    #[test]
+    fn box_cox_log_mu_link_is_valid_for_negative_predictors() {
+        let y = [0.5, 1.2, 2.0, 3.5, 0.8, 4.1];
+        let n = y.len();
+        let mut etas = vec![
+            Array1::from_iter((0..n).map(|i| -0.5 + 0.2 * i as f64)),
+            Array1::from_elem(n, -0.3),
+            Array1::from_elem(n, 0.4),
+            Array1::from_elem(n, 0.9),
+        ];
+        assert_ngradient_matches_finite_diff(&LogMu(BCPELSS), &y, &mut etas, n);
+        for k in 0..3 {
+            assert_param_ngradient_matches_finite_diff(&LogMu(BCTLSS), &y, &mut etas, n, k);
+        }
+        let mut mu = vec![0.0; 2];
+        LogMu(BCTLSS).response(0, &[-3.0, 1.0], &mut mu);
+        assert_eq!(mu, vec![(-3.0f64).exp(), 1.0f64.exp()]);
+        let w = vec![1.0; n];
+        let mean = y.iter().sum::<f64>() / n as f64;
+        assert!((LogMu(BCTLSS).offset(0, &y, &w, &[]) - mean.ln()).abs() < 1e-14);
+    }
+
+    /// Times spread over many orders of magnitude (shape well below 1) give
+    /// finite starting values, and times below 1 a negative log-location.
+    #[test]
+    fn weibull_offsets_are_finite_for_small_shapes() {
+        let n = 200;
+        for shape in [0.3, 0.5, 0.8, 1.5, 4.0] {
+            for scale in [0.01, 1.0, 1.0e4] {
+                let y: Vec<f64> = (0..n)
+                    .map(|i| {
+                        let u = (i as f64 + 0.5) / n as f64;
+                        scale * (-(1.0 - u).ln()).powf(1.0 / shape)
+                    })
+                    .collect();
+                let family = SurvivalLSS::weibull().uncensored();
+                let w = vec![1.0; n];
+                let mu = family.offset(0, &y, &w, &[]);
+                let sigma = family.offset(1, &y, &w, &[mu]);
+                let etas = [Array1::from_elem(n, mu), Array1::from_elem(n, sigma)];
+                let risk = family.risk(&y, &etas, &w);
+                assert!(
+                    risk.is_finite(),
+                    "shape {shape} scale {scale}: {mu} {sigma}"
+                );
+                let mean = y.iter().sum::<f64>() / n as f64;
+                assert!((mu - mean.ln()).abs() < 1e-12);
+            }
+        }
     }
 
     #[test]
@@ -2740,6 +2795,8 @@ mod response_scale_tests {
             Box::new(JSULSS),
             Box::new(BCTLSS),
             Box::new(BCPELSS),
+            Box::new(LogMu(BCTLSS)),
+            Box::new(LogMu(BCPELSS)),
             Box::new(Pareto2LSS),
             Box::new(SurvivalLSS::log_normal().uncensored()),
             Box::new(SurvivalLSS::log_log().uncensored()),

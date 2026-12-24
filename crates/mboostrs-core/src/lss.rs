@@ -312,6 +312,8 @@ pub fn family_by_name(
         "jsulss" => Box::new(JSULSS),
         "bctlss" => Box::new(BCTLSS),
         "bcpelss" => Box::new(BCPELSS),
+        "bctlss_logmu" => Box::new(LogMu(BCTLSS)),
+        "bcpelss_logmu" => Box::new(LogMu(BCPELSS)),
         "negativebinomiallss" => Box::new(NegativeBinomialLSS),
         "pareto2lss" => Box::new(Pareto2LSS),
         "piglss" => Box::new(PIGLSS),
@@ -1426,7 +1428,7 @@ fn try_fit_lss_raw(
     let nus = resolve_nu_per_param(control, k)?;
     validate_lss_inputs(learners_per_param, y, ys, ws, family, offsets, n, k)?;
     let (lss_line_search, ls_max_iter) = match &control.step {
-        StepRule::Fixed => (false, 0usize),
+        StepRule::Fixed | StepRule::Auto => (false, 0usize),
         StepRule::LineSearch { max_iter } => (true, *max_iter),
     };
     let mut ls_saved: Vec<f64> = if lss_line_search {
@@ -1939,7 +1941,7 @@ impl LssDiagonalPath {
         let k = family.n_params();
         let nus = resolve_nu_per_param(control, k)?;
         let (lss_line_search, ls_max_iter) = match &control.step {
-            StepRule::Fixed => (false, 0usize),
+            StepRule::Fixed | StepRule::Auto => (false, 0usize),
             StepRule::LineSearch { max_iter } => (true, *max_iter),
         };
         let mut offs: Vec<f64> = Vec::with_capacity(k);
@@ -2397,7 +2399,7 @@ where
         }
     }
 
-    if noncyclic && !matches!(control.step, StepRule::Fixed) {
+    if noncyclic && matches!(control.step, StepRule::LineSearch { .. }) {
         return Err(MboostrsError::Control(
             "step='line_search' is implemented for the cyclic LSS methods only".into(),
         ));
@@ -2964,7 +2966,7 @@ fn try_fit_lss_noncyclic_capped_raw(
     let k = family.n_params();
     let mstop = control.mstop as usize;
     validate_lss_inputs(learners_per_param, y, ys, ws, family, offsets, n, k)?;
-    if !matches!(control.step, StepRule::Fixed) {
+    if matches!(control.step, StepRule::LineSearch { .. }) {
         return Err(MboostrsError::Control(
             "step='line_search' is implemented for the cyclic LSS methods; \
              the non-cyclic method already compares candidate updates by the \
@@ -5215,20 +5217,28 @@ impl LssFamily for SurvivalLSS {
         match k {
             0 => {
                 // mu (identity link, log-time location) minimizing the family's
-                // own NLL with sigma = 1. R uses interval [log 1e-10, log 1e10]
-                // for LogNormal/LogLog but [0, max time] for Weibull.
+                // own NLL with sigma = 1, over [log 1e-10, log 1e10].
                 //
                 // NOTE: gamboostLSS' WeibullLSS stores `log` of this location as
                 // the offset (an upstream bug — the mu link is identity, not log;
                 // see .remember/gamboostlss-survival-offset-bugs.md). We keep the
                 // correct, un-logged location.
-                let (lo, hi) = match self.dist {
-                    SurvDist::Weibull => {
-                        let max_t = (0..n).map(|i| y[i]).fold(0.0f64, f64::max);
-                        (0.0, max_t)
+                //
+                // For Weibull the minimizer is closed form: with sigma = 1 the
+                // NLL is sum w (t exp(-mu) + d mu) up to a constant, so
+                // exp(mu) = sum w t / sum w d. R searches [0, max time], which
+                // excludes the minimizer when it is negative (times below 1)
+                // and overflows when max time is large.
+                if let SurvDist::Weibull = self.dist {
+                    let (time, events) = (0..n).fold((0.0, 0.0), |(time, events), i| {
+                        let (t, d) = self.obs(y, n, i);
+                        (time + w[i] * t, events + w[i] * d)
+                    });
+                    if time > 0.0 && events > 0.0 {
+                        return (time / events).ln();
                     }
-                    _ => (LOG_LO, LOG_HI),
-                };
+                }
+                let (lo, hi) = (LOG_LO, LOG_HI);
                 let risk = |mu: f64| -> f64 {
                     (0..n)
                         .map(|i| {
@@ -5256,7 +5266,20 @@ impl LssFamily for SurvivalLSS {
                         })
                         .sum()
                 };
-                minimize_brent(&risk, LOG_LO, LOG_HI, R_OPTIMIZE_TOL, 500)
+                // Below exp(lo) the largest standardized residual exceeds 500
+                // and exp(e) in the Weibull risk overflows, which leaves the
+                // search without a finite value to descend from.
+                let lo = match self.dist {
+                    SurvDist::Weibull => {
+                        let top = (0..n)
+                            .filter(|&i| w[i] > 0.0)
+                            .map(|i| self.obs(y, n, i).0.ln() - mu)
+                            .fold(0.0f64, f64::max);
+                        (top / 500.0).ln().clamp(LOG_LO, 0.0)
+                    }
+                    _ => LOG_LO,
+                };
+                minimize_brent(&risk, lo, LOG_HI, R_OPTIMIZE_TOL, 500)
             }
             _ => unreachable!("survival LSS has 2 parameters"),
         }

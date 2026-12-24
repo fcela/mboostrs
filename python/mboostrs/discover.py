@@ -654,7 +654,10 @@ def discover(data, response: str, *, newdata=None, calibration=None, family=None
     mean_step : {"auto", "fixed", "line_search"}, default "fixed"
         Step rule for ordinary mean screening, comparison, stopping and final
         fits. ``"fixed"`` is the default. ``"auto"`` uses the shared Rust line search for NBinomial and
-        fixed steps for other families. Line search minimizes fitting loss
+        fixed steps for other families. In a Poisson fit both take the fixed step
+        except where it would raise the training loss, as ``step="auto"`` of
+        :func:`~mboostrs.boost_control` does; there the line search sets it.
+        Line search minimizes fitting loss
         along the selected direction before shrinking by the existing ``nu``;
         its effective update therefore changes. Family inference and distributional fitting retain
         their existing update rules. The learning-rate values and stopping
@@ -1060,6 +1063,10 @@ class _Analysis:
         family_key = "gaussian" if isinstance(family, Gaussian) else _family_rust_name(family)
         self._resolved_mean_step = (_rust.discovery_mean_step(family_key)
                                     if mean_step == "auto" else mean_step)
+        if family_key == "poisson" and self._resolved_mean_step == "fixed":
+            # boost_control's "auto": the fixed step, searched only where it
+            # would raise the Poisson loss and the path would diverge.
+            self._resolved_mean_step = "auto"
         #: Multiplier of the mean model's screening and tuning step counts.
         self._budget_factor = _mean_budget_factor(mean_budget, family)
         if self.mandatory_sigma and not (self.do_spread and isinstance(family, Gaussian)):

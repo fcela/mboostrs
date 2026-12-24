@@ -249,8 +249,59 @@ impl Data<'_> {
         Some(beta)
     }
 
+    /// The LAML and its gradient at `(rho, log dispersion)`, the last entry of
+    /// `at` being the logarithm of the negative binomial `theta` or gamma shape
+    /// `d`. With `beta` the penalized estimate, `A dbeta/dlog d = X' dl1/dlog d`
+    /// and
+    ///
+    /// ```text
+    /// dV/dlog d = -2 sum_i dl_i/dlog d
+    ///           + sum_i h_i (dW_i/dlog d + (dW_i/deta_i) (X dbeta/dlog d)_i)
+    /// ```
+    ///
+    /// The derivatives of the row terms in `log d` at fixed `eta` are central
+    /// differences.
+    pub fn evaluate_joint(&self, at: &Array1<f64>, beta0: &Array1<f64>) -> Option<LamlEval> {
+        let m = at.len() - 1;
+        let with = |log_d: f64| Data {
+            model: self.model,
+            y: self.y,
+            prior: self.prior,
+            offset: self.offset,
+            likelihood: self.likelihood.with_dispersion(log_d.exp()),
+        };
+        let data = with(at[m]);
+        let (mut eval, h) =
+            data.evaluate_leverage(&at.slice(ndarray::s![..m]).to_owned(), beta0)?;
+        let eta = data.eta(&eval.beta);
+        let step = 1e-4;
+        let terms = |log_d: f64| with(log_d).likelihood.terms(self.y, &eta, self.prior);
+        let (up, down) = (terms(at[m] + step), terms(at[m] - step));
+        let d3 = data.likelihood.terms(self.y, &eta, self.prior).d3;
+        let score = (&up.d1 - &down.d1) / (2.0 * step);
+        let deta = self
+            .model
+            .x
+            .dot(&eval.ainv.dot(&self.model.x.t().dot(&score)));
+        let weights: f64 = (0..h.len())
+            .map(|i| h[i] * ((up.w[i] - down.w[i]) / (2.0 * step) + d3[i] * deta[i]))
+            .sum();
+        let slope = -(up.loglik - down.loglik) / step + weights;
+        eval.grad = Array1::from_iter(eval.grad.iter().copied().chain([slope]));
+        slope.is_finite().then_some(eval)
+    }
+
     /// The LAML and its gradient at `rho`.
     pub fn evaluate(&self, rho: &Array1<f64>, beta0: &Array1<f64>) -> Option<LamlEval> {
+        self.evaluate_leverage(rho, beta0).map(|v| v.0)
+    }
+
+    /// [`Data::evaluate`] with `h_i = x_i' A^-1 x_i`.
+    fn evaluate_leverage(
+        &self,
+        rho: &Array1<f64>,
+        beta0: &Array1<f64>,
+    ) -> Option<(LamlEval, Array1<f64>)> {
         let beta = self.penalized_mle(rho, beta0)?;
         let t = self.likelihood.terms(self.y, &self.eta(&beta), self.prior);
         let xtwx = weighted_gram(self.model.x.view(), t.w.view());
@@ -284,13 +335,30 @@ impl Data<'_> {
             let weight_change: f64 = (0..h.len()).map(|i| t.d3[i] * deta[i] * h[i]).sum();
             grad[k] = explicit + trace + weight_change - lds_grad[k];
         }
-        Some(LamlEval {
+        let eval = LamlEval {
             value,
             grad,
             beta,
             ainv,
             xtwx,
-        })
+        };
+        Some((eval, h))
+    }
+
+    /// The logarithm of the dispersion value that maximizes the likelihood at
+    /// the fitted values of `beta`, searched around `log_d`.
+    pub fn log_dispersion_at(&self, beta: &Array1<f64>, log_d: f64) -> f64 {
+        let eta = self.eta(beta);
+        let loss = |v: f64| {
+            let l = self.likelihood.with_dispersion(v.exp());
+            let value = -l.terms(self.y, &eta, self.prior).loglik;
+            if value.is_finite() {
+                value
+            } else {
+                f64::INFINITY
+            }
+        };
+        crate::families::minimize_brent(&loss, log_d - 5.0, log_d + 5.0, 1e-3, 60)
     }
 }
 

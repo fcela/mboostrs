@@ -44,6 +44,22 @@ pub enum StepRule {
         /// values (2–8) suffice: the grid has already bracketed the minimum.
         max_iter: usize,
     },
+    /// The fixed step, except in a Poisson fit where that step would raise the
+    /// training risk: there the line search sets it. A Poisson gradient is on
+    /// the count scale, so with large counts a fixed `nu·h` overshoots and the
+    /// path diverges; wherever it does not, the path is that of `Fixed`.
+    Auto,
+}
+
+impl StepRule {
+    /// Whether some step of a fit of `family` may differ from `nu·h`.
+    pub(crate) fn may_search(&self, family: &str) -> bool {
+        match self {
+            StepRule::Fixed => false,
+            StepRule::LineSearch { .. } => true,
+            StepRule::Auto => family == "Poisson",
+        }
+    }
 }
 
 /// How each boosting step chooses its base learner.

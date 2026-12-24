@@ -134,9 +134,15 @@ graph_search <- function(data, target, graph, exposure = NULL,
       for (var in features) {
         without <- fitted(setdiff(cols, var))$held_out_crps
         with <- fitted(union(cols, var))$held_out_crps
-        links[[length(links) + 1L]] <<- list(variable = var, graph_link = var %in% marked,
-                                           without = without, with = with,
-                                           supported = with <= (1 - min_gain) * without)
+        # A learner that boosting never selected leaves the score unchanged,
+        # which says nothing about the variable.
+        tested <- var %in% selected(fitted(union(cols, var))$model)
+        links[[length(links) + 1L]] <<- list(
+          variable = var, graph_link = var %in% marked, without = without, with = with,
+          supported = tested && with <= (1 - min_gain) * without,
+          note = if (tested) NA_character_ else sprintf(
+            "not compared: %s was never selected in %d boosting steps; raise mstop",
+            var, as.integer(mstop)))
       }
       row <- list(columns = cols, formula = f$formula, held_out_crps = f$held_out_crps)
       if (!is.null(exposure) && compatible) {
@@ -333,4 +339,82 @@ predict.mboostrs_double_model <- function(object, newdata, ...) {
                   NBinomialLSS = 1 / pmax(dispersion - 1 / mu, 1e-6),
                   sqrt(dispersion))
   list(mu = mu, sigma = sigma)
+}
+
+#' @export
+scan_residuals <- function(model, data, response = NULL, groups = NULL, time = NULL,
+                           exclude = character(), max_lag = 7L, threshold = 3.5,
+                           max_findings = 12L, seed = 0L, max_event_lag = 30L) {
+  data <- as.data.frame(data)
+  if (is.numeric(model)) {
+    residual <- as.double(model)
+  } else {
+    residual <- as.double(stats::residuals(model))
+    if (is.null(response) && inherits(model$formula, "formula"))
+      response <- all.vars(model$formula[[2L]])
+  }
+  if (length(residual) != nrow(data))
+    stop("pass one residual per row of data: the rows the model was fitted on")
+  unknown <- setdiff(c(groups, time, exclude), names(data))
+  if (length(unknown)) stop("data has no column ", paste(unknown, collapse = ", "))
+  steps <- double()
+  if (!is.null(time)) {
+    raw <- as.double(data[[time]])
+    distinct <- sort(unique(raw))
+    if (anyNA(raw) || length(distinct) < 2L) stop("time needs two distinct values and none missing")
+    gaps <- table(diff(distinct))
+    steps <- round((raw - distinct[1L]) / as.double(names(gaps)[which.max(gaps)]))
+  }
+  codes <- if (is.null(groups)) integer() else as.integer(factor(data[[groups]])) - 1L
+  if (anyNA(codes)) stop("groups must not be missing")
+  if (length(codes) && length(steps) && max_lag > 0L && anyDuplicated(cbind(codes, steps)))
+    stop("groups has more than one row at the same time, so earlier values are not defined")
+  names_in <- setdiff(names(data), c(response, groups, time, exclude))
+  labelled <- vapply(data[names_in], function(x) is.factor(x) || is.character(x), FALSE)
+  usable <- labelled | vapply(data[names_in], function(x) is.numeric(x) || is.logical(x), FALSE)
+  names_in <- names_in[usable]
+  labelled <- labelled[usable]
+  x <- vapply(names_in, function(name) {
+    v <- data[[name]]
+    if (labelled[[name]]) as.double(addNA(factor(v), ifany = TRUE)) - 1 else as.double(v)
+  }, double(nrow(data)))
+  x <- matrix(x, nrow = nrow(data))
+  levels <- vapply(seq_along(names_in), function(j)
+    if (labelled[[j]]) as.integer(max(x[, j])) + 1L else 0L, 1L)
+  varies <- vapply(seq_along(names_in), function(j) length(unique(x[!is.na(x[, j]), j])) > 1L, FALSE)
+  if (!is.null(time)) {
+    x <- cbind(x, steps)
+    names_in <- c(names_in, time)
+    levels <- c(levels, 0L)
+    labelled <- c(labelled, TRUE)
+    varies <- c(varies, TRUE)
+  }
+  names_in <- names_in[varies]
+  raw <- .Call("wrap__r_residual_scan", residual, x[, varies, drop = FALSE], levels[varies],
+               as.integer(!labelled[varies]),
+               if (is.null(time)) -1L else length(names_in) - 1L, codes,
+               if (length(codes)) max(codes) + 1L else 0L, as.double(steps), as.integer(max_lag),
+               as.integer(max_event_lag), as.double(threshold), as.integer(max_findings), as.integer(seed), PACKAGE = "mboostrs")
+  named <- function(row) {
+    at <- unlist(row$columns)
+    if (is.null(at)) groups else paste(names_in[at + 1L], collapse = " : ")
+  }
+  field <- function(name, type) vapply(raw$findings, function(row) {
+    value <- row[[name]]
+    methods::as(if (is.null(value)) NA else value, type)
+  }, methods::as(NA, type))
+  findings <- data.frame(kind = field("kind", "character"),
+                         columns = vapply(raw$findings, named, ""),
+                         form = field("form", "character"), lag = field("lag", "integer"),
+                         gain = field("gain", "numeric"), se = field("se", "numeric"),
+                         share = field("share", "numeric"), z = field("z", "numeric"))
+  findings$detail <- lapply(raw$findings, `[[`, "detail")
+  spread <- data.frame(column = vapply(raw$spread, named, ""),
+                       ratio = vapply(raw$spread, function(row) as.double(row$ratio), 0),
+                       z = vapply(raw$spread, function(row) as.double(row$z), 0))
+  list(findings = findings, spread = spread, carry_over = raw$carry_over,
+       tested = raw$tested, share = raw$share,
+       limits = list(max_lag = as.integer(max_lag),
+                     max_event_lag = as.integer(max_event_lag),
+                     event_columns = names_in[unlist(raw$event_columns) + 1L]))
 }

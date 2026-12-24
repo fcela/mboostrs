@@ -57,8 +57,7 @@ found, `GAMBoostModel.plot_btree_partition()` draws them as a heatmap and
 `btree_partition_table()` lists each leaf with its bounds and contribution;
 `btree_splits()` gives the raw cutpoints.
 
-The alternative is `mb.autofit(data, response)`, which chooses the family
-and the stages by cross-validation and returns a fitted model rather than a
-draft. Pass only reviewed inputs and the chosen response. Inspect the fitted
+To challenge the draft, compare it with `mb.autofit(data, response)`, an
+automatic baseline that chooses the family and the stages by cross-validation. Pass only reviewed inputs and the chosen response. Inspect the fitted
 stages and their terms. Use an explicit formula when the analyst has fixed
 the family or shape.

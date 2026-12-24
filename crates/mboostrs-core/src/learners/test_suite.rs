@@ -2725,6 +2725,36 @@ mod tests {
         }
     }
 
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-12
+    }
+
+    #[test]
+    fn cyclic_basis_is_periodic_and_sums_to_one() {
+        for (n_inner, degree) in [(20, 3), (6, 2), (2, 3)] {
+            let x = [0.0, 0.7, 11.0, 21.9, 23.99, 24.0, 24.7, -0.01];
+            let basis = cyclic_bspline_basis(&x, (0.0, 24.0), n_inner, degree);
+            for row in basis.rows() {
+                assert!(close(row.sum(), 1.0));
+            }
+            for (a, b) in [(0, 5), (1, 6), (4, 7)] {
+                for j in 0..basis.ncols() {
+                    assert!(close(basis[[a, j]], basis[[b, j]]));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cyclic_penalty_is_circulant() {
+        let k = cyclic_diff_penalty(7, 2);
+        for i in 0..7 {
+            for j in 0..7 {
+                assert!(close(k[[i, j]], k[[(i + 1) % 7, (j + 1) % 7]]));
+            }
+        }
+    }
+
     #[test]
     fn cyclic_xc_returns_expected_value() {
         let boundary = (0.0, 1.0);
@@ -2742,30 +2772,19 @@ mod tests {
 
     #[test]
     fn cyclic_bspline_basis_wraps_near_right_boundary() {
-        let boundary = (0.0, 1.0);
-        let degree = 3;
-        let n_inner = 5;
-        let knots = cyclic_bspline_knots(boundary, n_inner, degree);
-        let period = 1.0;
-
-        // Pick a point well past xc where wrapping is guaranteed
-        let x = vec![0.9];
-
-        let basis = cyclic_bspline_basis(&x, boundary, n_inner, degree);
-        // The raw bspline_basis produces p = knots.len() - degree - 1 = n_inner + 1
-        let ncols_expected = n_inner + 1;
-        assert_eq!(basis.shape(), &[1, ncols_expected]);
-
-        // For a point beyond xc, the cyclic basis = raw_basis(x) + raw_basis(x - period)
-        let raw = bspline_basis(&[0.9], &knots, degree);
-        let raw_wrapped = bspline_basis(&[0.9 - period], &knots, degree);
-        for j in 0..basis.ncols() {
-            let expected = raw[[0, j]] + raw_wrapped[[0, j]];
-            assert!(
-                (basis[[0, j]] - expected).abs() < 1e-14,
-                "wrapped col {j}: {} vs sum {expected}",
-                basis[[0, j]]
-            );
+        // R: mboost:::cbs(0.9, knots = (1:5) / 6, boundary.knots = c(0, 1), degree = 3)
+        let expected = [
+            0.538666666666667,
+            0.414666666666667,
+            0.010666666666667,
+            0.000000000000000,
+            0.000000000000000,
+            0.036000000000000,
+        ];
+        let basis = cyclic_bspline_basis(&[0.9], (0.0, 1.0), 5, 3);
+        assert_eq!(basis.shape(), &[1, 6]);
+        for (value, r) in basis.row(0).iter().zip(expected) {
+            assert!(close(*value, r), "{value} vs R {r}");
         }
     }
 

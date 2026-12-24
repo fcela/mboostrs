@@ -14,4 +14,4 @@ Observations ranked by absolute residual, largest first.
 Records are ranked before the requested frame is built, so row order is
 consistent across pandas and Polars output.
 
-Source: [`python/mboostrs/diagnostics.py` lines 853-863](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L853-L863)
+Source: [`python/mboostrs/diagnostics.py` lines 899-909](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L899-L909)

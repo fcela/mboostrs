@@ -572,6 +572,44 @@ def check_aleatoric_misspecification(
 # ── GamRefit uncertainty & joint covariance ─────────────────────────────────
 
 
+def _unseen_group_effects(blocks, smoothing, scale, newdata):
+    """The ``brandom`` terms' prior variance at rows whose group the fit never saw.
+
+    A ``brandom`` term is a Gaussian random effect with variance
+    ``scale / lambda``. The fit's covariance describes the groups it saw. A
+    group it did not see has an effect drawn from that prior, so a prediction
+    for one of its rows has the prior variance on top of the coefficient
+    uncertainty, whichever value ``unseen_levels`` gives the effect's mean.
+
+    Returns ``[(term index, labels, unseen, sd)]`` for the terms with an unseen
+    row: ``labels`` numbers each row's group, ``unseen`` flags the rows and
+    ``sd`` is the effect's standard deviation there (zero elsewhere), scaled
+    by a numeric ``by=`` column.
+    """
+    from mboostrs.selection import _column, _term_columns
+
+    out = []
+    for index, (term, design, by) in enumerate(blocks):
+        penalty = smoothing.get(term)
+        # A factor `by=` is a tensor with one smoothing parameter per margin,
+        # and a zero row there can also be the reference level.
+        if (not term.lstrip().startswith("brandom") or "%X%" in term
+                or type(design).__name__ == "_TensorDesign"
+                or not isinstance(penalty, float) or penalty <= 0.0):
+            continue
+        rows = np.asarray(design.transform(newdata, unseen="zero"), dtype=np.float64)
+        unseen = ~np.any(rows != 0.0, axis=1)
+        if not unseen.any():
+            continue
+        sd = np.where(unseen, np.sqrt(scale / penalty), 0.0)
+        if by is not None:
+            sd = sd * np.abs(np.asarray(_column(newdata, by), dtype=np.float64))
+        raw = np.asarray(_column(newdata, _term_columns(term)[0]))
+        _, labels = np.unique(raw.astype(str), return_inverse=True)
+        out.append((index, labels, unseen, sd))
+    return out
+
+
 def gam_refit_predict_cov(
     refit: Any,
     newdata: Any,
@@ -599,6 +637,10 @@ def gam_refit_predict_cov(
     cov = x_star @ v @ x_star.T
     # Symmetrize against tiny floating-point asymmetry
     cov = 0.5 * (cov + cov.T)
+    # Rows of one unseen group share its effect; rows of two do not.
+    for _, labels, _, sd in _unseen_group_effects(
+            refit._blocks, refit.smoothing, float(refit.sigma) ** 2, refit._imputed(newdata)):
+        cov = cov + np.outer(sd, sd) * (labels[:, None] == labels[None, :])
     if include_aleatoric:
         if refit.link != "identity":
             raise NotImplementedError(
@@ -695,8 +737,12 @@ def gam_refit_predict_uncertainty(
     raws, bys, zeros = refit._design_rows(imp, unseen_levels)
     eta, se = refit._core.prediction(raws, bys, zeros, corrected=bool(corrected))
     mean = np.asarray(eta, dtype=np.float64) + refit._held_contribution(newdata_pol, unseen_levels)
-    epistemic = np.maximum(np.asarray(se, dtype=np.float64), 0.0)
-    epi_var = epistemic**2
+    epi_var = np.maximum(np.asarray(se, dtype=np.float64), 0.0) ** 2
+    group_var = {index: sd**2 for index, _, _, sd in _unseen_group_effects(
+        refit._blocks, refit.smoothing, float(refit.sigma) ** 2, imp)}
+    for extra in group_var.values():
+        epi_var = epi_var + extra
+    epistemic = np.sqrt(epi_var)
     ale_var = _gam_refit_aleatoric_var(refit, newdata_pol, aleatoric=aleatoric, corrected=corrected)
     aleatoric_sd = np.sqrt(np.maximum(ale_var, 0.0))
     tot_var = epi_var + np.maximum(ale_var, 0.0)
@@ -742,7 +788,7 @@ def gam_refit_predict_uncertainty(
             _, se_b = refit._core.effect(
                 idx, raws[idx], bys[idx], zero_rows_have_no_effect=zeros[idx], corrected=bool(corrected)
             )
-            v_b = np.maximum(np.asarray(se_b, dtype=np.float64), 0.0) ** 2
+            v_b = np.maximum(np.asarray(se_b, dtype=np.float64), 0.0) ** 2 + group_var.get(idx, 0.0)
             sum_term_var += v_b
             extra_cols[f"epi_var::{term}"] = v_b
         extra_cols["epi_var::intercept_and_cov"] = epi_var - sum_term_var
@@ -781,6 +827,40 @@ def gam_refit_predict_uncertainty(
 
 
 # ── GamlssRefit uncertainty decomposition ───────────────────────────────────
+
+
+def _with_unseen_group_draws(refit, newdata, draws, unseen_levels, seed):
+    """Posterior draws with a drawn effect for each group the fit never saw.
+
+    Each draw gives an unseen group one effect from its random-effect prior,
+    added on the parameter's link scale and shared by the group's rows. The
+    scale of a distributional fit is one, so the prior variance is
+    ``1 / lambda``.
+    """
+    if unseen_levels == "error":
+        return draws
+    prepared = refit._prepared(newdata, unseen_levels)
+    rng = np.random.default_rng(seed + 29)
+    out = dict(draws)
+    for position, name in enumerate(refit.parameters):
+        effects = _unseen_group_effects(
+            refit._blocks[name], refit.smoothing[name], 1.0, prepared)
+        if not effects:
+            continue
+        values = np.asarray(out[name], dtype=np.float64)
+        at_zero, at_one = np.asarray(refit._core.response(position, np.array([0.0, 1.0])))
+        shift = np.zeros_like(values)
+        for _, labels, _, sd in effects:
+            shift += rng.standard_normal((values.shape[0], labels.max() + 1))[:, labels] * sd
+        if np.isclose(at_zero, 0.0) and np.isclose(at_one, 1.0):
+            out[name] = values + shift
+        elif np.isclose(at_zero, 1.0) and np.isclose(at_one, np.e):
+            out[name] = values * np.exp(shift)
+        else:
+            raise NotImplementedError(
+                f"predict_uncertainty cannot add an unseen group's effect to {name!r} of "
+                f"{refit.family}: its link is neither the identity nor the log")
+    return out
 
 
 def gamlss_refit_predict_uncertainty(
@@ -827,6 +907,7 @@ def gamlss_refit_predict_uncertainty(
         corrected=bool(corrected),
         unseen_levels=unseen_levels,
     )
+    draws = _with_unseen_group_draws(refit, newdata_pol, draws, unseen_levels, int(seed))
 
     # Conditional mean E[Y | theta_d] and conditional variance Var(Y | theta_d)
     # for each posterior parameter draw d = 1..D.
@@ -836,7 +917,7 @@ def gamlss_refit_predict_uncertainty(
     elif fam == "StudentTLSS":
         cond_mean = np.asarray(draws["mu"], dtype=np.float64)
         sigma = np.asarray(draws["sigma"], dtype=np.float64)
-        nu = np.asarray(draws["nu"], dtype=np.float64)
+        nu = np.asarray(draws["df"], dtype=np.float64)
         # Finite variance requires nu > 2; clamp softly for extreme draws
         nu_eff = np.maximum(nu, 2.05)
         cond_var = (sigma**2) * (nu_eff / (nu_eff - 2.0))
@@ -844,8 +925,8 @@ def gamlss_refit_predict_uncertainty(
         mu = np.asarray(draws["mu"], dtype=np.float64)
         sigma = np.asarray(draws["sigma"], dtype=np.float64)
         cond_mean = mu
-        # GAMLSS Gamma(mu, sigma) has Var(Y) = sigma^2 * mu^2
-        cond_var = (sigma * mu) ** 2
+        # `sigma` of GammaLSS is the shape, so Var(Y) = mu^2 / sigma.
+        cond_var = mu**2 / sigma
     else:  # LogNormalLSS
         mu = np.asarray(draws["mu"], dtype=np.float64)
         sigma = np.asarray(draws["sigma"], dtype=np.float64)
@@ -873,14 +954,12 @@ def gamlss_refit_predict_uncertainty(
         y_draws = cond_mean + np.sqrt(cond_var) * rng.standard_normal(cond_mean.shape)
     elif fam == "StudentTLSS":
         sigma = np.asarray(draws["sigma"], dtype=np.float64)
-        nu = np.maximum(np.asarray(draws["nu"], dtype=np.float64), 1.05)
+        nu = np.maximum(np.asarray(draws["df"], dtype=np.float64), 1.05)
         y_draws = cond_mean + sigma * rng.standard_t(nu)
     elif fam == "GammaLSS":
         mu = np.asarray(draws["mu"], dtype=np.float64)
         sigma = np.maximum(np.asarray(draws["sigma"], dtype=np.float64), 1e-6)
-        shape = 1.0 / (sigma**2)
-        scale = mu * (sigma**2)
-        y_draws = rng.gamma(shape, scale)
+        y_draws = rng.gamma(sigma, mu / sigma)
     else:  # LogNormalLSS
         mu = np.asarray(draws["mu"], dtype=np.float64)
         sigma = np.asarray(draws["sigma"], dtype=np.float64)
@@ -1444,6 +1523,13 @@ def staged_predict_uncertainty(  # noqa: C901
         raws, bys, zeros = refit._design_rows(df_clean, "average")
         _, se_new = refit._core.prediction(raws, bys, zeros, corrected=bool(corrected))
         epi_var = np.maximum(np.asarray(se_new, dtype=np.float64), 0.0) ** 2
+        # With groups= the held-out residuals come from groups their fold never
+        # saw, so the aleatoric variance below already holds the group variance.
+        group_var = {} if model.groups else {
+            index: sd**2 for index, _, _, sd in _unseen_group_effects(
+                refit._blocks, refit.smoothing, float(refit.sigma) ** 2, df_clean)}
+        for extra in group_var.values():
+            epi_var = epi_var + extra
         rdf = float(refit._core.residual_df) if refit._core.residual_df is not None else None
 
         if decompose_epistemic:
@@ -1458,6 +1544,7 @@ def staged_predict_uncertainty(  # noqa: C901
                     corrected=bool(corrected),
                 )
                 v_b = np.maximum(np.asarray(se_b, dtype=np.float64), 0.0) ** 2
+                v_b = v_b + group_var.get(idx, 0.0)
                 if sname not in stage_vars:
                     stage_vars[sname] = np.zeros_like(epi_var)
                 stage_vars[sname] = stage_vars[sname] + v_b

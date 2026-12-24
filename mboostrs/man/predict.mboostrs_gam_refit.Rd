@@ -9,6 +9,7 @@
   newdata = NULL,
   type = c("link", "response"),
   unseen_levels = c("error", "zero_effect"),
+  offset = NULL,
   ...
 )
 }
@@ -21,6 +22,10 @@
 hazard for CoxPH).}
 
 \item{unseen_levels}{As in \code{effects.mboostrs_gam_refit}.}
+
+\item{offset}{The new rows' offset, one value per row or one number, required
+with \code{newdata} when the model was fitted with a per-row offset
+(\code{log(exposure)}); \code{0} gives the rate per unit of exposure.}
 
 \item{...}{Not used.}
 }

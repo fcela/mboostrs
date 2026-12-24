@@ -760,7 +760,7 @@ def test_a_frozen_stage_model_refuses_refits_with_the_retention_error():
 
 def test_cv_risk_is_labelled_with_what_the_same_rows_chose():
     d = _outcome_frame()
-    m = mb.autofit(d, "y", folds=3, max_mstop=100, include_tree=False)
+    m = mb.autofit(d, "y", folds=3, max_mstop=100, include_tree=False, surrogate="none")
     later = [s.spec.name for s in m.stages[1:]]
     assert later == ["pairs", "surface"]
     assert m.selection_choices == ("the formulas of the pairs and surface stages",)

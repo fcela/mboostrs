@@ -36,7 +36,7 @@ def test_fixed_step_overflow_names_iteration_family_and_remedy():
     data = _large_counts()
     with pytest.raises(MboostrsRuntimeError) as info:
         mb.gamboost("y ~ bbs(x1) + bbs(x2)", data=data, family=mb.Poisson(),
-                    control=mb.boost_control(100, 0.3))
+                    control=mb.boost_control(100, 0.3, step="fixed"))
     message = str(info.value)
     assert "Poisson risk became non-finite after boosting iteration" in message
     assert "nu = 0.3" in message
@@ -71,4 +71,4 @@ def test_r_mboost_also_stops_on_the_fixed_step_for_large_counts():
              " control = mboost::boost_control(mstop = 100, nu = 0.3))")
     with pytest.raises(MboostrsRuntimeError, match="non-finite"):
         mb.gamboost("y ~ bbs(x1) + bbs(x2)", data=data, family=mb.Poisson(),
-                    control=mb.boost_control(100, 0.3))
+                    control=mb.boost_control(100, 0.3, step="fixed"))

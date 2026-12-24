@@ -41,9 +41,9 @@ def rare_events(seed=1, n=500):
 # ─── the control record ────────────────────────────────────────────────
 
 
-def test_the_default_step_is_the_classic_fixed_one():
+def test_the_default_step_is_auto():
     control = mb.boost_control(100, 0.1)
-    assert control.step == "fixed"
+    assert control.step == "auto"
     assert control.step_iterations == 4
     assert "step" not in control.describe()
     described = mb.boost_control(100, 0.1, step="line_search").describe()
@@ -51,7 +51,7 @@ def test_the_default_step_is_the_classic_fixed_one():
 
 
 def test_the_step_is_validated_where_it_is_written():
-    with pytest.raises(ValueError, match="step must be 'fixed' or 'line_search'"):
+    with pytest.raises(ValueError, match="step must be 'auto', 'fixed' or 'line_search'"):
         mb.boost_control(100, 0.1, step="bogus")
     with pytest.raises(ValueError, match="step_iterations must be at least 1"):
         mb.boost_control(100, 0.1, step="line_search", step_iterations=0)
@@ -85,11 +85,33 @@ def test_a_large_count_poisson_fit_diverges_fixed_and_fits_searched():
     with pytest.raises((ValueError, RuntimeError),
                        match="risk became non-finite"):
         mb.glmboost("y ~ bols(x1) + bols(x2)", data=data, family=mb.Poisson(),
-                    control=mb.boost_control(50, 0.1))
+                    control=mb.boost_control(50, 0.1, step="fixed"))
+    for step in ("auto", "line_search"):
+        fit = mb.glmboost("y ~ bols(x1) + bols(x2)", data=data, family=mb.Poisson(),
+                          control=mb.boost_control(50, 0.1, step=step))
+        assert np.isfinite(fit.risk_).all()
+        assert (np.diff(fit.risk_) <= 1e-9 * np.abs(fit.risk_[:-1])).all()
+
+
+def test_auto_takes_the_fixed_step_where_the_loss_falls():
+    rng = np.random.default_rng(9)
+    x = rng.uniform(-1, 1, 500)
+    small = {"y": rng.poisson(np.exp(0.2 + 0.5 * x)).astype(float), "x": x}
+    binary = {"y": (rng.random(500) < 1 / (1 + np.exp(-x))).astype(float), "x": x}
+    for data, family in ((small, mb.Poisson()), (binary, mb.Binomial())):
+        for formula in ("y ~ bols(x)", "y ~ bbs(x, df=4)"):
+            fits = [mb.gamboost(formula, data=data, family=family,
+                                control=mb.boost_control(100, 0.1, step=step))
+                    for step in ("auto", "fixed")]
+            np.testing.assert_array_equal(fits[0].risk_, fits[1].risk_)
+
+
+def test_auto_is_used_by_cross_validation_too():
+    data = large_counts()
     fit = mb.glmboost("y ~ bols(x1) + bols(x2)", data=data, family=mb.Poisson(),
-                      control=mb.boost_control(50, 0.1, step="line_search"))
-    assert np.isfinite(fit.risk_).all()
-    assert fit.risk_[-1] < fit.risk_[0]
+                      control=mb.boost_control(50, 0.1))
+    risk = np.asarray(fit.cvrisk(folds=4).aggregate)
+    assert np.isfinite(risk).all() and risk[-1] < risk[0]
 
 
 def test_a_squared_error_fit_is_untouched_by_the_rule():

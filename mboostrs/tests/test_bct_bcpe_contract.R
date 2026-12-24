@@ -107,7 +107,7 @@ for (family_name in c("BCT", "BCPE")) {
     gamlss.dist::qBCPE(u, mu, 0.18, nu, tau)
   }
   dat <- data.frame(y = y, x1 = x1, x2 = x2)
-  local_family <- if (family_name == "BCT") BCTLSS(stabilization = "none") else BCPELSS(stabilization = "none")
+  local_family <- if (family_name == "BCT") BCTLSS(stabilization = "none", mu_link = "identity") else BCPELSS(stabilization = "none", mu_link = "identity")
   ours <- mboostrs::glmboostLSS(
     y ~ x1 + x2, data = dat, families = local_family,
     control = mboostrs::boost_control(mstop = 20, nu = 0.05)
@@ -132,3 +132,18 @@ for (family_name in c("BCT", "BCPE")) {
 }
 
 cat("R BCT/BCPE distribution contract passed\n")
+
+# The default log link keeps mu positive on the response scale; BCCG's mu has
+# the same link.
+set.seed(5)
+link_data <- data.frame(x = seq(-2, 2, length.out = 150))
+link_data$y <- exp(0.5 - 0.6 * link_data$x + 0.2 * rnorm(150))
+for (family in list(BCTLSS(), BCPELSS(), BCCGLSS())) {
+  fit <- glmboostLSS(y ~ x, data = link_data, families = family,
+                     control = boost_control(mstop = 60))
+  far <- data.frame(x = c(-6, 6))
+  link <- predict(fit, newdata = far, parameter = "mu", type = "link")
+  response <- predict(fit, newdata = far, parameter = "mu", type = "response")
+  stopifnot(all(response > 0), isTRUE(all.equal(as.numeric(response), exp(as.numeric(link)))))
+}
+cat("Box-Cox mu links passed\n")

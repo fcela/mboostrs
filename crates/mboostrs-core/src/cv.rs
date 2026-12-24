@@ -1538,7 +1538,7 @@ fn try_cvrisk_binned_multifold<F: Family + Clone>(
     let n = inputs.n;
     if b < 2
         || inputs.offset_vec.is_some()
-        || !matches!(control.step, crate::control::StepRule::Fixed)
+        || matches!(control.step, crate::control::StepRule::LineSearch { .. })
         || control.component_fraction.is_some()
         || control.selection != crate::control::SelectionRule::Inbag
         || inputs.family_template.flat_response_span() != 1
@@ -1689,6 +1689,18 @@ fn try_cvrisk_binned_multifold<F: Family + Clone>(
         f_alls.push(f_all);
         f_oobs.push(f_oob);
     }
+
+    // Under a rule that shortens a step which would raise the training risk,
+    // the first such step hands the whole computation to the single-fold path.
+    let watch = control.step.may_search(inputs.family_template.name());
+    let training_risk = |f_idx: usize, f: &Array1<f64>| {
+        eval_families[f_idx].risk(y, f.view(), fold_ws[f_idx].view())
+    };
+    let mut before: Vec<f64> = if watch {
+        (0..b).map(|k| training_risk(k, &f_alls[k])).collect()
+    } else {
+        Vec::new()
+    };
 
     let mut fw_u = vec![0.0f64; n * b];
     let mut wu2 = vec![0.0f64; b];
@@ -1917,6 +1929,14 @@ fn try_cvrisk_binned_multifold<F: Family + Clone>(
                     }
                 }
                 _ => unreachable!(),
+            }
+            if watch {
+                let now = training_risk(f_idx, &f_alls[f_idx]);
+                let limit = before[f_idx] + 1e-10 * before[f_idx].abs();
+                if now.is_nan() || now > limit {
+                    return Ok(None);
+                }
+                before[f_idx] = now;
             }
             let r_m = eval_families[f_idx].held_out_risk(
                 y_oobs[f_idx].view(),

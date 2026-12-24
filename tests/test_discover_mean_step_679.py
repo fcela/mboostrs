@@ -31,7 +31,7 @@ def test_comparison_step_reaches_each_actual_evaluation(step):
 
 @pytest.mark.parametrize("family,requested,expected", [
     (mb.NBinomial(), "auto", "line_search"), (mb.NBinomial(), "fixed", "fixed"),
-    (mb.Poisson(), "auto", "fixed"), (mb.Gaussian(), "auto", "fixed")])
+    (mb.Poisson(), "auto", "auto"), (mb.Poisson(), "fixed", "auto"), (mb.Gaussian(), "auto", "fixed")])
 def test_discovery_uses_one_step_for_comparison_tuning_cost_and_final_fit(monkeypatch, family, requested, expected):
     module = importlib.import_module("mboostrs.discover")
     compare, tune, cost = module.compare_specifications, module.tune_mstop, module.estimate_cost

@@ -35,7 +35,7 @@ from mboostrs._boost_data import (
     np_all_finite,
 )
 from mboostrs._comparison_identity import fit_identity
-from mboostrs._control import BoostControl, as_control, step_kwargs
+from mboostrs._control import BoostControl, as_control, boost_control, step_kwargs
 from mboostrs._model_api import ModelAPIMixin, capture_fit_warnings
 from mboostrs._names import partition_tilde, quote_name
 from mboostrs._results import AicResult, provenance_from_model
@@ -5195,7 +5195,7 @@ def gamboost(  # noqa: C901
     require_standard_family(family, "gamboost")
     if control is None:
         # A family may set its own default step length (Quantile: 0.3).
-        control = (100, getattr(family, "default_nu", 0.1), "inbag", False)
+        control = boost_control(100, getattr(family, "default_nu", 0.1))
     if len(control) == 2:
         control = (control[0], control[1], "inbag", False)
 

@@ -27,11 +27,12 @@ compare_specifications(
     history=None,
     max_mstop=None,
     extrapolation='warn',
-    step='fixed'
+    step='auto',
+    estimator='boosting'
 )
 ```
 
-Score several right-hand sides on the same folds.
+Score several candidate models on the same folds.
 Usage:
 
 ```python
@@ -39,11 +40,24 @@ import mboostrs as mb
 rows = mb.compare_specifications(
     {"base": "bbs(x, df=4)", "smooth": "bbs(x, df=6)"}, df, "y")
 rows[0]["specification"]  # the first entry is the reference
+print(rows)               # a short table
 ```
 
-`step` selects the ordinary boosting step rule (`"fixed"` or
-`"line_search"`), forwarded to every candidate's core-backed evaluator.
-It uses the same meaning as `cv_risk(step=...)`; the default is unchanged.
+A candidate is a formula or a function. A formula is fitted by boosting, or
+by `mb.gam` / `mb.gamlss` with `estimator="reml"`. A function
+`f(train, new)` fits any model on `train` and returns one response-scale
+prediction per row of `new`, so CatBoost, statsmodels or your own code is
+scored on the same rows:
+
+```python
+rows = mb.compare_specifications(
+    {"boosted": "bbs(x)", "reml": "bbs(x)", "catboost": fit_catboost},
+    df, "y", family="poisson", estimator={"reml": "reml"})
+```
+
+`step` selects the boosting step rule (`"auto"`, `"fixed"` or
+`"line_search"`; see `boost_control`), forwarded to every candidate's core-backed evaluator.
+It uses the same meaning as `cv_risk(step=...)`.
 
 The loop's closing step. `term_report` says what is worth changing and
 `suggest_specifications` orders the candidates, but neither has fitted the
@@ -73,8 +87,13 @@ call does.
   right-hand side; a different left-hand side raises. In a plain
   sequence, a distributional candidate (a mapping of parameter to
   right-hand side) is named `"mu: ...; sigma: ..."`.
-- `output` ({"records", "auto", "polars", "pandas"}): `"records"` -- the default, and what this always returned -- is a
-  list of dicts, which stays editable: a row's `rhs` is the string to
+- `family` (family object or str, optional): `mb.Gaussian()` by default. `"binomial"`, `"poisson"`, `"gamma"`
+  and the other one-parameter names are accepted.
+- `folds` (int, FoldScheme, matrix, or list of (train, test) index pairs): Index pairs are what `list(KFold(5).split(X))` returns.
+- `estimator` ({"boosting", "reml"} or mapping of candidate name to one of them): How formulas are fitted. Candidates missing from a mapping are boosted.
+  `mstop`, `nu` and `step` apply to boosted candidates only.
+- `output` ({"records", "auto", "polars", "pandas"}): `"records"` -- the default -- is a list of dicts that prints as a
+  short table and stays editable: a row's `rhs` is the string to
   change and pass back in.
 - `include_evaluations` (bool, default False): Include each reconstructible `EvaluationResult` in records
   output. Frame output refuses this option because an opaque Python model
@@ -177,4 +196,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/explore.py` lines 3759-4062](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L3759-L4062)
+Source: [`python/mboostrs/explore.py` lines 3869-4204](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L3869-L4204)

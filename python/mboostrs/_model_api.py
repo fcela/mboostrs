@@ -100,7 +100,7 @@ def warn_if_risk_rose(model) -> None:
     control = getattr(model, "_control", None)
     if control is None or getattr(control, "risk", "inbag") != "inbag":
         return
-    if getattr(control, "step", "fixed") != "fixed":
+    if getattr(control, "step", "fixed") == "line_search":
         return
     try:
         name = _family_rust_name(model._family)

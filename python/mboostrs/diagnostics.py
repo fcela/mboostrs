@@ -66,14 +66,60 @@ def _observed_response(model, newdata=None):
 # Predict-all
 # ---------------------------------------------------------------------------
 
+def _predict_all_without_path(model, classname, newdata, *, scale, mstop,
+                              include_response, output, extrapolation):
+    """`predict_all` for a model with no boosting path of its own to cut:
+    a REML fit (``gam``, ``gamlss`` or a refit) or a staged model."""
+    if mstop is not None:
+        raise ValueError(
+            f"mstop= cuts a boosting path, and a {classname} has none to cut; leave it out")
+    if classname == "StagedBoostModel":
+        training, response, policy = model._data, model.target, {}
+    else:
+        training, response = model._training_data, model._response
+        policy = {"extrapolation": extrapolation}
+        if newdata is None and getattr(model, "_offset", None) is not None:
+            policy["offset"] = model._offset
+    frame = training if newdata is None else newdata
+    if frame is None:
+        raise ValueError(f"this {classname} kept no training data; pass newdata=")
+    predicted = model.predict(frame, type=scale, **policy)
+    if not isinstance(predicted, dict):
+        predicted = {"fitted": predicted}
+    columns = {name: np.asarray(value, dtype=np.float64).ravel()
+               for name, value in predicted.items()}
+    if include_response and response is not None:
+        try:
+            observed = np.asarray(frame[response], dtype=np.float64).ravel()
+        except (KeyError, TypeError, ValueError):
+            observed = None  # predictor-only rows, or a Surv() response
+        except Exception as err:
+            if type(err).__name__ != "ColumnNotFoundError":
+                raise
+            observed = None
+        if observed is not None:
+            columns = ({"y": observed, **columns} if len(columns) > 1
+                       else {**columns, "y": observed})
+    n = next(iter(columns.values())).size
+    rows = [{"index": i, **{name: float(value[i]) for name, value in columns.items()}}
+            for i in range(n)]
+    return _records_frame(rows, output)
+
+
 def predict_all(model, newdata=None, type="link", mstop=None,
                 include_response=True, output="auto", extrapolation="warn"):
     """Return a table of fitted values (and response for in-sample).
 
-    For LSS models, one column per parameter plus ``y``.
-    For standard models, ``fitted`` plus ``y``. ``extrapolation`` is as in
+    For LSS models and ``gamlss`` fits, one column per parameter plus ``y``.
+    For standard models, ``gam`` fits and ``autofit`` models, ``fitted`` plus
+    ``y``. ``mstop`` applies to boosted models only. ``extrapolation`` is as in
     the model's ``predict``; a linear model has no range to check and ignores it.
     """
+    classname = model.__class__.__name__
+    if classname in ("GamlssRefit", "GamRefit", "StagedBoostModel"):
+        return _predict_all_without_path(model, classname, newdata, scale=type, mstop=mstop,
+                                         include_response=include_response, output=output,
+                                         extrapolation=extrapolation)
     if _is_lss(model):
         return model.predict_all(
             newdata=newdata, type=type, mstop=mstop,

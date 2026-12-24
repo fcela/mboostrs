@@ -43,8 +43,12 @@ selected terms are the same.
   `bspatial(x, y)`, a smooth surface; `brad(...)`, a low-rank radial
   GP basis; `bmrf(region, K=K)`, a Markov random field penalty resolved
   from `env`; and `a %X% b`, a tensor product of two smooths. A
-  numeric `by=` column makes a varying coefficient. A transform such as
-  `log(x)` may be written inside a term.
+  numeric `by=` column makes a varying coefficient. `log(x)`,
+  `sqrt(x)` and arithmetic such as `I(x**2)` may be written inside
+  `bols` and `bbs`, and `bols(a:b)` is the product of two numeric
+  columns; new rows need only the original columns. `df=` and
+  `lambda=` have no effect here, because REML estimates the smoothness,
+  and a warning names the terms that carry them; `knots=` bounds it.
 - `data` (polars DataFrame, pandas DataFrame or dict of columns)
 - `family` ({"gaussian", "binomial", "poisson", "gamma", "nbinomial", "coxph"} or a family object): `mb.Gaussian()`, `mb.Binomial()`, `mb.Poisson()`,
   `mb.GammaReg()`, `mb.NBinomial()` (REML-estimated dispersion
@@ -52,8 +56,9 @@ selected terms are the same.
   The link is the canonical one: identity, logit, log, log, log, and log
   hazard ratio.
 - `weights` (array, optional): Prior weights, one per row.
-- `offset` (array, optional): A per-row offset on the link scale, such as log exposure. It is added
-  to the linear predictor and not estimated.
+- `offset` (array or str, optional): A per-row offset on the link scale, such as log exposure, or the name
+  of a numeric column that holds it. It is added to the linear predictor
+  and not estimated.
 - `na_action` ({"error", "omit", "impute"}): `"error"` refuses a formula column with a missing value. `"omit"`
   drops the rows that have one. `"impute"` fills a numeric column with
   its training median and adds an indicator term for the rows that were
@@ -85,4 +90,4 @@ The intervals are Bayesian pointwise intervals conditional on the
 smoothing parameters, as `GamRefit.effects` describes. The
 smoothing parameters are estimated from the same rows the intervals use.
 
-Source: [`python/mboostrs/direct_gam.py` lines 235-389](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/direct_gam.py#L235-L389)
+Source: [`python/mboostrs/direct_gam.py` lines 262-434](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/direct_gam.py#L262-L434)

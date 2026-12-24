@@ -180,11 +180,12 @@ fn apply_r_step(control: BoostControl, step: &str, iterations: i32) -> BoostCont
         throw_r_error("step_iterations must be a positive integer");
     }
     let rule = match step {
+        "auto" => mboostrs_core::control::StepRule::Auto,
         "fixed" => mboostrs_core::control::StepRule::Fixed,
         "line_search" => mboostrs_core::control::StepRule::LineSearch {
             max_iter: iterations as usize,
         },
-        _ => throw_r_error("step must be 'fixed' or 'line_search'"),
+        _ => throw_r_error("step must be 'auto', 'fixed' or 'line_search'"),
     };
     control.with_step(rule)
 }

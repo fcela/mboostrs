@@ -44,4 +44,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/explore.py` lines 1223-1293](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1223-L1293)
+Source: [`python/mboostrs/explore.py` lines 1259-1329](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1259-L1329)

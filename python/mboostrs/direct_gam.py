@@ -32,6 +32,7 @@ from mboostrs.selection import (
     _REFIT_TERM,
     GamlssRefit,
     GamRefit,
+    _cluster_note,
     _column,
     _frame_rows,
     _overdispersion_note,
@@ -136,10 +137,36 @@ def _formula_terms(formula: str, data):
                                         or "%X%" in t)]
     if refused:
         raise NotImplementedError(
-            f"gam fits bbs, bols and brandom over one column, bspatial, brad, bmrf and %X% tensor terms; "
+            f"gam fits bbs, bols and brandom over one column, bols and bbs over I(...), "
+            f"bspatial, brad, bmrf and %X% tensor terms; "
             f"cannot fit {refused}. Use mb.gamboost(...) with gam_refit(..., "
             "unsupported='hold') for those terms")
     return lhs.strip(), terms
+
+
+_DF_ARGUMENT = re.compile(r",\s*df\s*=")
+_LAMBDA_ARGUMENT = re.compile(r",\s*lambda\s*=")
+
+
+def _warn_smoothness_arguments(terms, function: str) -> None:
+    """Warn for ``df=`` and ``lambda=``, which a REML fit does not read.
+
+    They set the penalty of a boosted base learner. REML estimates the
+    penalty, so every value gives the same fit (#298). The ``lambda=`` of a
+    tensor margin is not named: it scales that margin's penalty relative to
+    the other's.
+    """
+    from mboostrs.interactions import _caller_stacklevel
+
+    ignored = [t for t in dict.fromkeys(terms)
+               if _DF_ARGUMENT.search(t) or ("%X%" not in t and _LAMBDA_ARGUMENT.search(t))]
+    if not ignored:
+        return
+    warnings.warn(
+        f"{function} estimates how smooth each term is by REML, so df= and lambda= have "
+        f"no effect in {', '.join(ignored)}. To change how much detail a bbs or tensor "
+        "term can follow, set knots=. gamboost() reads df= and lambda=.",
+        UserWarning, stacklevel=_caller_stacklevel())
 
 
 def _two_valued(data, name) -> bool:
@@ -260,8 +287,12 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
         ``bspatial(x, y)``, a smooth surface; ``brad(...)``, a low-rank radial
         GP basis; ``bmrf(region, K=K)``, a Markov random field penalty resolved
         from ``env``; and ``a %X% b``, a tensor product of two smooths. A
-        numeric ``by=`` column makes a varying coefficient. A transform such as
-        ``log(x)`` may be written inside a term.
+        numeric ``by=`` column makes a varying coefficient. ``log(x)``,
+        ``sqrt(x)`` and arithmetic such as ``I(x**2)`` may be written inside
+        ``bols`` and ``bbs``, and ``bols(a:b)`` is the product of two numeric
+        columns; new rows need only the original columns. ``df=`` and
+        ``lambda=`` have no effect here, because REML estimates the smoothness,
+        and a warning names the terms that carry them; ``knots=`` bounds it.
     data : polars DataFrame, pandas DataFrame or dict of columns
     family : {"gaussian", "binomial", "poisson", "gamma", "nbinomial", "coxph"} or a family object
         ``mb.Gaussian()``, ``mb.Binomial()``, ``mb.Poisson()``,
@@ -271,9 +302,10 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
         hazard ratio.
     weights : array, optional
         Prior weights, one per row.
-    offset : array, optional
-        A per-row offset on the link scale, such as log exposure. It is added
-        to the linear predictor and not estimated.
+    offset : array or str, optional
+        A per-row offset on the link scale, such as log exposure, or the name
+        of a numeric column that holds it. It is added to the linear predictor
+        and not estimated.
     na_action : {"error", "omit", "impute"}
         ``"error"`` refuses a formula column with a missing value. ``"omit"``
         drops the rows that have one. ``"impute"`` fills a numeric column with
@@ -307,6 +339,8 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
     family_name = _family_name(family)
     formula = _as_formula(formula)
     refuse_intercept_control(formula, data, "gam")
+    if isinstance(offset, str):
+        offset = np.asarray(_column(data, offset), dtype=float)
     data, weights, offset, (prepared,), recipe = _prepare_rows(
         [formula], data, weights, offset, na_action)
     lhs, terms = _formula_terms(prepared, data)
@@ -316,6 +350,7 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
             "example a bbs(x) smooth or a bols(x) linear term")
     warn_factor_by_without_main(terms, data)
     warn_smooth_absorbs_intervention(terms, data)
+    _warn_smoothness_arguments(terms, "gam")
     n = _frame_rows(data)
     surv = re.fullmatch(rf"\s*Surv\(\s*({IDENT})\s*,\s*({IDENT})\s*\)\s*", lhs)
     if not surv and re.match(r"\s*Surv\(", lhs):
@@ -349,6 +384,11 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
     off = np.zeros(n) if offset is None else np.asarray(offset, dtype=float).ravel()
     if off.size != n:
         raise ValueError(f"offset has {off.size} entries for {n} rows")
+    if family_name != "gaussian" and off.size and np.nanmax(np.abs(off)) > 700:
+        raise ValueError(
+            f"offset has a value of {off[np.nanargmax(np.abs(off))]:g}, and exp(offset) is "
+            "outside the range of a double. The offset is on the link scale: for a count "
+            "with an exposure column, pass the logarithm of the exposure")
     blocks, names, designs, penalties, bys = _refit_parts(
         terms, data, factor_ridge=bool(factor_ridge), env=env
     )
@@ -373,7 +413,7 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
         convergence=dict(core.convergence()), theta=core.theta, held=(),
         _blocks=tuple(blocks), _core=core, _held_model=None, _held_learners=(),
         _held_scale=1.0, _impute=recipe, _training_data=data, _weights=w,
-        _y=y, _offset=None if offset is None else off,
+        _y=y, _offset=None if offset is None else off, _response=lhs.strip(),
         _ranges=_training_ranges(terms, data))
     # A Poisson fit's term tests assume the variance equals the mean; counts
     # that vary more (most real counts) make them too small without a sign.
@@ -384,6 +424,11 @@ def gam(formula, data, *, family="gaussian", weights=None, offset=None,
     # in row order (two trending series, a time-ordered panel) breaks that, and
     # the summary alone does not show it.
     note = _serial_dependence_note(fit._row_order_autocorrelation())
+    if note:
+        warnings.warn(f"gam: {note}", UserWarning, stacklevel=3)
+    # A column that takes one value per day or per shop has that many values,
+    # not one per row, when rows of a day or shop share what the model leaves out.
+    note = _cluster_note(fit, data, lhs.strip())
     if note:
         warnings.warn(f"gam: {note}", UserWarning, stacklevel=3)
     return fit
@@ -408,7 +453,7 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
     formulas : dict
         ``{parameter: "y ~ terms"}``, with the parameter names of the family. A
         parameter left out has an intercept only. Every formula must name the
-        same response.
+        same response. Terms are those of :func:`gam`.
     data : polars DataFrame, pandas DataFrame or dict of columns
     family : LSS family object, default ``mb.GaussianLSS()``
     weights : array, optional
@@ -432,7 +477,7 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
         parameter is on its own link scale, identity for ``mu`` and log for
         ``sigma``.
     """
-    from mboostrs.gamlss import GaussianLSS
+    from mboostrs.gamlss import GaussianLSS, _uncensored_survival_family
 
     _check_method(method)
     _check_na_action(na_action)
@@ -460,10 +505,17 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
     if len(set(responses.values())) > 1:
         raise ValueError(f"every formula must name the same response; got {responses}")
     response = next(iter(responses.values()))
+    response_name = unquote_name(response)
     if response.replace(" ", "").startswith("Surv("):
         raise ValueError(
             f"gamlss() cannot fit a censored survival response such as {response}. Fit it by "
             f"boosting with mb.gamboostLSS(\"{response} ~ bbs(x)\", data, families=mb.{name}()).")
+    if getattr(family, "_multivariate", False):
+        raise ValueError(
+            f"gamlss() fits one response column, and {name} takes several, such as "
+            f"{response}. Fit it by boosting with mb.gamboostLSS(\"{response} ~ bbs(x)\", "
+            f"data, families=family).")
+    family = _uncensored_survival_family(family, list(given.values()), data)
     text = [given.get(k, f"{quote_response(response)} ~ 1") for k in params]
     data, weights, _, prepared, recipe = _prepare_rows(text, data, weights, None, na_action)
     n = _frame_rows(data)
@@ -477,6 +529,7 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
         _, chosen[p] = _formula_terms(formula, data)
         warn_factor_by_without_main(chosen[p], data)
         parts[p] = _refit_parts(chosen[p], data, factor_ridge=bool(factor_ridge), env=env)
+    _warn_smoothness_arguments([t for p in params for t in chosen[p]], "gamlss")
     core = call_fit(
         _rust.gamlss_refit_core, family._rust_name, list(params),
         [parts[p][1] for p in params], [parts[p][2] for p in params],
@@ -484,6 +537,7 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
         weights=weights, start_etas=None,
         variables=[[[] if _REFIT_BRAD.match(t) else list(_term_columns(t)) for t in parts[p][1]]
                    for p in params])
+    _warn_refit_convergence(dict(core.convergence()), function="gamlss")
     edf, smoothing, intercepts = {}, {}, {}
     coef = np.asarray(core.coef, dtype=float)
     variance = np.diag(np.asarray(core.cov, dtype=float))
@@ -504,6 +558,7 @@ def gamlss(formulas, data, *, family=None, weights=None, na_action="error",
         intercept_only=tuple(p for p in params if not chosen[p]),
         _blocks={p: tuple(parts[p][0]) for p in params}, _core=core,
         _replay=_Replay(recipe), _training_data=data, _family=family,
+        _response=response_name,
         _ranges={p: _training_ranges(chosen[p], data) for p in params})
     _warn_lss_dependence(refit, "gamlss")
     return refit

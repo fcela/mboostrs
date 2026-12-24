@@ -102,7 +102,7 @@ def test_boost_control_is_a_named_record_that_is_still_a_tuple():
     # The step rule grew the record by two defaulted fields and the
     # base-learner selection rule by three more; the first four are the
     # positions every existing `control[0]`-style reader uses.
-    assert control == (50, 0.05, "inbag", False, "fixed", 4, "inbag", 5, None)
+    assert control == (50, 0.05, "inbag", False, "auto", 4, "inbag", 5, None)
     assert (control.mstop, control.nu, control.risk, control.trace) == (
         50, 0.05, "inbag", False)
     assert mb.boost_control.__doc__

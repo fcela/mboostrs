@@ -58,16 +58,20 @@ unpenalized directions are unidentified and names the terms that share them.
 
 ## Families and method
 
-`family` is `"gaussian"`, `"binomial"`, `"poisson"` or `"gamma"`, or a family
-object `mb.Gaussian()`, `mb.Binomial()`, `mb.Poisson()`, `mb.GammaReg()`. The
-links are the canonical ones: identity, logit, log and log. Binomial takes
-`{0, 1}` responses. Negative binomial and Cox survival are not in `mb.gam`;
-fit them with `mb.gamboost` and `mb.gam_refit`. `method` accepts only
-`"REML"`; any other value raises.
+`family` is `"gaussian"`, `"binomial"`, `"poisson"`, `"gamma"`, `"nbinomial"`
+or `"coxph"`, or the matching family object, such as `mb.Binomial()`. The
+link is the identity for Gaussian, the logit for binomial and the log for the
+others. Binomial takes `{0, 1}` responses. Negative binomial estimates its
+dispersion, reported as `fit.theta`. Cox takes a `Surv(time, status)`
+response. `method` accepts only `"REML"`; any other value raises.
+
+`predict` raises for a `brandom` group that was not in the training data.
+Pass `unseen_levels="zero_effect"` to predict it at the average group.
 
 `weights=` gives prior weights per row. `offset=` gives a per-row link-scale
 offset such as log exposure; it is added to the linear predictor and not
-estimated.
+estimated. `predict` then needs `offset=` for its rows too: their log exposure
+for expected counts, or `offset=0` for the rate per unit of exposure.
 
 ## Missing values
 
@@ -89,6 +93,13 @@ the difference of the link-scale predictions. `estimate` is that mean.
 a covariate enters through are combined with their covariance. A covariate no
 term reads has a change of exactly zero with zero standard error. A factor
 contrast takes level labels: `fit.contrast("roof", "A", "D", data=rows)`.
+
+Standard errors treat rows as independent. A column with one value per day
+(weather, a price list) has as many observations as days, whatever the number
+of shops. `fit.clustered("date")` returns the same estimates with errors,
+intervals and tests that allow dependence within days;
+`fit.clustered(["date", "shop"])` allows both. `mb.gam` warns when a term
+needs it.
 
 The intervals are Bayesian pointwise intervals (Wahba 1983; Nychka 1988).
 They treat the smoothing parameters REML chose as known, as

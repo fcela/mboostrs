@@ -32,7 +32,11 @@ How long to boost, and how far each step goes.
 - `risk` ({"inbag", "oobag", "none"}): Which risk the path records. `"inbag"` is the fitted sample's own
   risk, which is what `mboost` stores and what the reported path means.
 - `trace` (bool): Print the risk at each iteration to stderr while fitting.
-- `step` ({"fixed", "line_search"}, default "fixed"): How the step length is chosen after the winning learner is selected.
+- `step` ({"auto", "fixed", "line_search"}): How the step length is chosen after the winning learner is selected.
+  `boost_control` sets `"auto"`: the constant step of `"fixed"`, except
+  in a Poisson fit where that step would raise the training loss; there
+  the line search sets it. A Poisson gradient is on the count scale, so
+  with large counts the constant step overshoots and the path diverges.
   `"fixed"` takes the classic constant step `nu * h` that `mboost` uses.
   `"line_search"` first finds the multiple `rho` of the winner's
   direction that minimizes the training loss, then takes `nu * rho * h`:
@@ -53,7 +57,7 @@ How long to boost, and how far each step goes.
   `"cv"` holds the seed drawn for it, so the fitted model records the
   seed that reproduces it.
 
-Source: [`python/mboostrs/_control.py` lines 30-101](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L30-L101)
+Source: [`python/mboostrs/_control.py` lines 30-105](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L30-L105)
 
 ## Members
 
@@ -76,6 +80,6 @@ One-line text description of the control.
 
 str
     For example `"100 iterations at nu=0.1, risk='inbag'"`; the step
-    rule is appended when it is not `"fixed"`.
+    rule is appended when it is not `"auto"`.
 
-Source: [`python/mboostrs/_control.py` lines 85-101](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L85-L101)
+Source: [`python/mboostrs/_control.py` lines 89-105](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/_control.py#L89-L105)
