@@ -410,7 +410,7 @@ def fit_heteroscedastic_aleatoric(
     log-variance model to zero steps (homoscedastic noise), ``var_model`` is
     ``None`` and callers use the scalar ``fallback_var``.
     """
-    from mboostrs import Gaussian, boost_control, gamboost
+    from mboostrs import GammaReg, boost_control, gamboost
     from mboostrs._names import quote_name
     from mboostrs.cvrisk import cv_weights
 
@@ -455,17 +455,19 @@ def fit_heteroscedastic_aleatoric(
     if not cand_terms:
         return None, 1.0, mean_ale
 
-    floor_v = max(0.05 * mean_ale, 1e-12)
-    log_v = np.log(np.maximum(raw_ale, floor_v))
-    target_name = "__mboostrs_log_ale_var__"
-    fit_df = df.with_columns(pl.Series(target_name, log_v))
+    # A squared normal residual is a gamma variable with mean equal to the
+    # variance, so the gamma likelihood with a log link estimates the variance
+    # directly. Regressing log(r^2) instead needs a floor for residuals near
+    # zero, and the floor flattens the estimated spread.
+    target_name = "__mboostrs_ale_var__"
+    fit_df = df.with_columns(pl.Series(target_name, np.maximum(r2 / mean_ale, 1e-6)))
     formula = f"{target_name} ~ " + " + ".join(cand_terms[:15])
     k = max(2, min(int(folds), n // 10))
-    mstop_cap = 200
+    mstop_cap = 300
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            m = gamboost(formula, fit_df, family=Gaussian(), control=boost_control(mstop_cap, 0.1))
+            m = gamboost(formula, fit_df, family=GammaReg(), control=boost_control(mstop_cap, 0.1))
             cv = m.cvrisk(folds=cv_weights(n, type="kfold", B=k, seed=int(seed)))
             best_m = int(cv.optimal_mstop)
             mean_risks = np.mean(np.asarray(cv.risk_matrix, dtype=np.float64), axis=0)
@@ -473,8 +475,9 @@ def fit_heteroscedastic_aleatoric(
             idx_best = int(np.argmin(np.abs(grid - best_m)))
             null_risk = float(mean_risks[0])
             best_risk = float(mean_risks[idx_best])
-            # Only adopt heteroscedastic surface when CV improves log-variance risk by > 1%
-            if best_m < 5 or best_risk >= null_risk * 0.99:
+            # Keep the constant variance unless the held-out negative log-likelihood
+            # falls by at least 0.01 per row.
+            if best_m < 5 or best_risk >= null_risk - 0.01:
                 return None, 1.0, mean_ale
             m = m[best_m]
             pred_v = np.exp(
@@ -1314,7 +1317,7 @@ def staged_predict_cov(
     method: str = "auto",
     corrected: bool = True,
     include_aleatoric: bool = False,
-    aleatoric: str = "homoscedastic",
+    aleatoric: str = "heteroscedastic",
 ) -> np.ndarray:
     """Joint ``(n_new, n_new)`` link/latent predictive covariance for :class:`~mboostrs.StagedBoostModel`."""
     fam_name = type(model.family).__name__
@@ -1368,7 +1371,7 @@ def staged_predict_uncertainty(  # noqa: C901
     *,
     level: float = 0.9,
     method: str = "auto",
-    aleatoric: str = "homoscedastic",
+    aleatoric: str = "heteroscedastic",
     corrected: bool = True,
     distribution: str = "t",
     conformal: bool = True,
@@ -1389,8 +1392,16 @@ def staged_predict_uncertainty(  # noqa: C901
     fam_name = type(model.family).__name__
     if fam_name != "Gaussian":
         raise NotImplementedError(
-            f"StagedBoostModel.predict_uncertainty currently supports Gaussian (or copula=True) "
-            f"models; got family={fam_name!r}."
+            f"prediction intervals of a staged model need the Gaussian family; this one is "
+            f"{fam_name}, which models the mean only. For intervals, "
+            + {
+                "Binomial": "fit gamboostLSS with BetaLSS() when the response is a proportion "
+                            "strictly inside (0, 1), or refit with autofit(..., family='gaussian').",
+                "Poisson": "fit autofit(..., family=NBinomialLSS()) for counts or gamboostLSS with "
+                           "ZeroAdjustedGammaLSS() for amounts with exact zeros.",
+                "NBinomial": "fit autofit(..., family=NBinomialLSS()).",
+                "GammaReg": "fit autofit(..., family=GammaLSS()).",
+            }.get(fam_name, "refit with autofit(..., family='gaussian').")
         )
 
     has_folds = bool(getattr(model, "retain_fold_models", False)) and all(

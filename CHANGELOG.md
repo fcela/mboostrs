@@ -6,6 +6,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed: family choice and prediction intervals in `autofit`
+
+- `prediction_interval` and `predict_uncertainty` of an `autofit` or `staged`
+  model follow the noise level by default (`aleatoric="heteroscedastic"`). With
+  a constant width, 90% intervals covered 100%, 93% and 77% of the rows with
+  low, medium and high noise in one example; they now cover 91%, 89% and 90%.
+  The width stays constant when the noise is constant. The variance model now
+  uses a gamma likelihood on the squared residuals (#215). For the previous
+  intervals pass `aleatoric="homoscedastic"`.
+- `autofit(family="auto")` offers a `Binomial` mean model for proportions in
+  [0, 1] and a `Poisson` one for non-negative amounts with exact zeros, and
+  keeps it when its held-out squared error is within 2% of Gaussian's or lower.
+  Predictions then stay inside the bounds of the response, and `summary()`
+  names the distributional family for the spread (#224, #225). These two
+  families model the mean only, so `prediction_interval` raises an error that
+  names the family to fit; `family="gaussian"` gives the previous model.
+- For successes out of a number of trials, pass the rate as `target` and the
+  trials as `weights` (#226). `family=Binomial()` accepts proportions.
+- `autofit` warns when the target looks like an ordered rating (#221), when
+  counts have more zeros than a negative binomial with the same means (#219),
+  and when residuals have heavy tails (#268), and names the family to use.
+- `summary()` lists the predictors a Kumo specification left out of every kept
+  stage (#216), and says that grouped folds measure the error on new groups
+  (#217).
+
 ### Fixed: tensor REML fits, count distributions and distributional formulas
 
 - A `gam` with tensor terms beside their main effects no longer depends on the

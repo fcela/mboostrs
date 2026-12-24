@@ -41,11 +41,19 @@ Discover and fit a CV-gated staged model or a distributional double model.
 Integrates grouped cross-validation (`groups=` with `brandom` random
 intercepts), rolling-origin temporal validation (`time=`), statistical
 family selection (`family="auto"` choosing among `Binomial`, `Gaussian`,
-`Poisson`, `NBinomial`, and `GammaReg` on held-out OOF log-likelihood),
+`Poisson`, `NBinomial`, and `GammaReg` on held-out rows),
 optional retained fold models (`retain_fold_models=True` for jackknife
 epistemic uncertainty on full staged fits including residual trees), and
 optional rank-Gaussian target warping (`copula=True`, deprecated in
 favor of the distributional search below).
+
+With `family="auto"`, a proportion in [0, 1] is offered a `Binomial`
+mean model and non-negative amounts with exact zeros a `Poisson` one, so
+predictions stay inside the bounds of the response; each is kept when its
+held-out squared error is no worse than Gaussian's. For successes out of a
+number of trials, pass the rate as `target` and the trials as `weights`.
+`autofit` warns when the target looks like an ordered rating or counts
+look zero-inflated, and names the family that models it.
 
 Supports both surrogate-guided specification discovery (e.g. `onceover_kumo`)
 and a pure-`mboostrs` CPU fallback:
@@ -170,4 +178,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `ImportError`
 
-Source: [`python/mboostrs/staged.py` lines 4290-4718](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L4290-L4718)
+Source: [`python/mboostrs/staged.py` lines 4478-4914](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L4478-L4914)

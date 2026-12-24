@@ -651,8 +651,10 @@ def _infer_family_and_target(
                 pos_val = vals[1]
                 pos_label = str(pos_val)
                 target_fn = _RecodeBinaryTarget(target, "number", pos_val)
-            else:
+            elif len(vals) <= 2:
                 pos_label = "1"
+            # More than two values in [0, 1] are proportions: the binomial
+            # likelihood takes them as they are, and there is no event label.
     return fam, pos_label, target_fn
 
 
@@ -1000,6 +1002,10 @@ class FamilySelectionEvidence:
     chosen_score: float = float("nan")
     baseline_score: float = float("nan")
     sentence: str = ""
+    #: What the chosen family cannot represent about this response, and the
+    #: family to fit instead. ``autofit`` warns with it. Empty when nothing
+    #: was detected.
+    limitation: str = ""
 
 
 @dataclass(frozen=True)
@@ -2184,7 +2190,7 @@ class StagedBoostModel:
         *,
         level: float = 0.9,
         method: str = "auto",
-        aleatoric: str = "homoscedastic",
+        aleatoric: str = "heteroscedastic",
         corrected: bool = True,
         distribution: str = "t",
         conformal: bool = True,
@@ -2207,6 +2213,13 @@ class StagedBoostModel:
           uncertainty when Stage-4 ``btree`` is active.
         - ``method="auto"`` picks ``"fold_ensemble"`` when fold models are
           retained and a tree stage is active, and ``"reml"`` otherwise.
+        - ``aleatoric="heteroscedastic"`` (default) lets the noise variance
+          depend on the predictors, including ones the mean does not use: a
+          smooth gamma model of the squared out-of-fold residuals, kept only
+          when it improves the held-out likelihood. Otherwise the variance is
+          constant. ``"homoscedastic"`` always uses a constant variance, and
+          its intervals are too wide where the noise is small and too narrow
+          where it is large.
         - ``conformal=True`` (default) applies locally weighted (studentized)
           OOF conformal calibration to ``pred_lower`` / ``pred_upper``.
         - ``decompose_epistemic=True`` appends per-stage epistemic variance
@@ -2233,11 +2246,11 @@ class StagedBoostModel:
 
         Delegates to :meth:`predict_uncertainty` with its conformal
         calibration, so the interval is the staged Gaussian model's
-        interval widened to its out-of-fold coverage. It is not a
-        shape-model interval: on strongly skewed or heteroscedastic
+        interval scaled to its out-of-fold coverage. Its width follows the
+        noise level, and it is symmetric around the mean: on strongly skewed
         residuals (see ``shape_note``) a distributional fit
         (``autofit(..., family="auto_lss")`` or ``gamboostLSS`` with
-        ``JSULSS()``) models the shape this interval assumes away.
+        ``JSULSS()``) models the shape.
         Columns are ``index``, ``lower``, ``mean``, ``upper``, ``level``,
         ``lower_prob`` and ``upper_prob``.
         """
@@ -2263,7 +2276,7 @@ class StagedBoostModel:
         method: str = "auto",
         corrected: bool = True,
         include_aleatoric: bool = False,
-        aleatoric: str = "homoscedastic",
+        aleatoric: str = "heteroscedastic",
     ) -> np.ndarray:
         """Joint ``(n_new, n_new)`` link/latent predictive covariance matrix."""
         from mboostrs.uncertainty import staged_predict_cov
@@ -2477,6 +2490,12 @@ class StagedBoostModel:
             f"Active stages: {len(self.active_stages)}/{len(self.stages)} | "
             f"Final CV risk{conditional}: {self.cv_risk:.4g}{extra}"
         )
+        if self.groups:
+            lines.append(
+                f"The folds hold out whole groups of {', '.join(self.groups)}, so the CV risk "
+                f"is the error on new groups; rows from groups in the training data "
+                f"are usually predicted better."
+            )
         if self.cv_risk_note:
             lines.append(self.cv_risk_note)
         if self.leakage_note:
@@ -2491,6 +2510,14 @@ class StagedBoostModel:
                 f"Specification rescue: the interaction radar added {rescued}, "
                 f"which the surrogate specification did not name in any stage."
             )
+        if self.surrogate_spec is not None and self._data is not None:
+            from mboostrs.formula import _formula_columns
+
+            used = set(_formula_columns(" + ".join(s.spec.rhs for s in self.active_stages), self._data))
+            unused = [c for c in self._data.columns if c != self.target and c not in used]
+            if unused:
+                shown = ", ".join(unused[:12]) + (f" and {len(unused) - 12} more" if len(unused) > 12 else "")
+                lines.append(f"Predictors in no kept stage: {shown}")
         if self.family_evidence is not None and self.family_evidence.sentence:
             lines.append(f"Family selection: {self.family_evidence.sentence}")
         return "\n".join(lines)
@@ -2883,7 +2910,7 @@ class _StagedEntryPoint:
             folds=folds,
             groups=norm_groups,
             time_col=time_col,
-            stratified=(type(fam).__name__ == "Binomial"),
+            stratified=type(fam).__name__ == "Binomial" and np.unique(y).size <= 2,
             seed=seed,
             weights=w,
         )
@@ -3257,6 +3284,73 @@ def _gamma_nll(y: np.ndarray, mu: np.ndarray, w: np.ndarray | None = None) -> fl
     return _wmean(rows, w)
 
 
+#: Share of exact zeros from which a continuous non-negative response is
+#: offered a log-link mean model in the family selection.
+_ZERO_MASS_SHARE = 0.05
+#: Likelihood ratio above which counts are reported as zero-inflated; the
+#: chance of passing it without inflation is below 0.001.
+_ZERO_INFLATION_RATIO = 10.0
+
+
+def _ordinal_limitation(obs: np.ndarray) -> str:
+    """Names the ordinal family when whole numbers look like a rating scale."""
+    levels = np.unique(obs)
+    if not (3 <= levels.size <= 10 and levels[-1] - levels[0] == levels.size - 1):
+        return ""
+    return (
+        f"the target takes the {levels.size} consecutive values {levels[0]:.0f} to "
+        f"{levels[-1]:.0f} and was modelled as a number, so predictions are means. If "
+        f"it is an ordered rating, gamboost(..., family=PropOdds()) on the ordered "
+        f"categories gives a probability for each level"
+    )
+
+
+def _excess_zero_limitation(
+    y: np.ndarray, mu: np.ndarray, w: np.ndarray | None, n_eff: float, seed: int
+) -> str:
+    """Names the zero-inflated family when the counts carry a separate zero component.
+
+    Given the held-out means ``mu``, compares two likelihoods of the counts: a
+    negative binomial, and the same with a constant share of extra zeros and the
+    mean kept at ``mu``. Both are maximised over a grid of sizes, whose upper end
+    is close to a Poisson. The comparison reads at most 5,000 rows.
+    """
+    from mboostrs.gamlss import NBinomialLSS
+
+    if not np.any(y == 0.0):
+        return ""
+    if len(y) > 5000:
+        rows = np.sort(np.random.default_rng(seed).choice(len(y), 5000, replace=False))
+        y, mu = y[rows], mu[rows]
+        w = None if w is None else w[rows]
+        n_eff = _effective_rows(w, 5000)
+    y = np.ascontiguousarray(y, dtype=np.float64)
+    zero = y == 0.0
+    family = NBinomialLSS()
+    best, best_share = {False: -math.inf, True: -math.inf}, 0.0
+    for size in np.geomspace(0.05, 200.0, 25):
+        for share in np.arange(0.0, 0.95, 0.05):
+            params = {"mu": np.ascontiguousarray(mu / (1.0 - share), dtype=np.float64),
+                      "sigma": np.full(len(y), size)}
+            mass = (1.0 - share) * np.asarray(family.pmf(y, params)) + share * zero
+            score = n_eff * _wmean(np.log(np.maximum(mass, 1e-300)), w)
+            inflated = bool(share > 0.0)
+            if score > best[inflated]:
+                best[inflated] = score
+                if inflated:
+                    best_share = float(share)
+    ratio = 2.0 * (best[True] - best[False])
+    if not ratio > _ZERO_INFLATION_RATIO:
+        return ""
+    return (
+        f"the counts have more zeros than a negative binomial with the same means "
+        f"({100.0 * _wmean(zero, w):.0f}% are zero; about {100.0 * best_share:.0f}% look like a "
+        f"separate zero component, likelihood ratio {ratio:.0f}), and no zero-inflated "
+        f"family was a candidate. For the probability of zero, use gamboostLSS with "
+        f"ZINBLSS() or ZIPoLSS()"
+    )
+
+
 def _select_family_auto(
     raw_df: pl.DataFrame,
     s_target: str,
@@ -3301,7 +3395,28 @@ def _select_family_auto(
         is_positive and not is_count and not np.all(obs <= 1.0) and cv_obs >= NARROW_POSITIVE_CV
     )
 
-    if not (is_count or is_wide_pos):
+    # A response that cannot leave a half-line or an interval, with a mean model
+    # whose link keeps the prediction inside it.
+    zero_share = _wmean(obs == 0.0, w_obs)
+    link_family: Any = None
+    if not is_count and np.all(obs >= 0.0) and np.unique(obs).size > 2:
+        if np.all(obs <= 1.0):
+            link_family = Binomial()
+            link_reason = "proportion in [0, 1]"
+            link_advice = (
+                "The fit models the mean only; for the spread and intervals of a "
+                "proportion strictly inside (0, 1), use gamboostLSS with BetaLSS()"
+            )
+        elif zero_share >= _ZERO_MASS_SHARE and cv_obs >= NARROW_POSITIVE_CV:
+            link_family = Poisson()
+            link_reason = f"non-negative amounts, {100.0 * zero_share:.0f}% exact zeros"
+            link_advice = (
+                "The Poisson likelihood is used for its log-linear mean only; for "
+                "the probability of zero and quantiles, use gamboostLSS with "
+                "ZeroAdjustedGammaLSS()"
+            )
+
+    if not (is_count or is_wide_pos or link_family is not None):
         return (
             Gaussian(),
             FamilySelectionEvidence(
@@ -3351,6 +3466,59 @@ def _select_family_auto(
     gauss_rmse = math.sqrt(_wmean(resid * resid, w_s))
     gauss_nll = _gaussian_nll(y_s, mu_gs, w_s)
 
+    if link_family is not None:
+        # The candidates' likelihoods are not on one scale, and only the mean of
+        # the bounded family is used, so held-out squared error decides.
+        link_name = type(link_family).__name__
+        names = ("Gaussian", link_name)
+        try:
+            m_link = staged(
+                raw_df,
+                s_target,
+                family=link_family,
+                folds=folds,
+                groups=groups or None,
+                time=time_col,
+                seed=seed,
+                extrapolation="clip",
+                unseen_levels=unseen_policy,
+                transform=transform,
+                weights=weights,
+            )
+            m_link = m_link.boost(
+                main_rhs,
+                name="main",
+                max_mstop=min(probe_max_mstop, 2000),
+                nu=_effective_family_nu(link_name, nu),
+                gate=None,
+            )
+            mu_l = m_link.oof_predictions(type="response")[fin]
+            if not np.all(np.isfinite(mu_l)):
+                raise ValueError(f"Non-finite {link_name} OOF predictions")
+        except _RECOVERABLE_STAGE_ERRORS:
+            return Gaussian(), FamilySelectionEvidence(
+                chosen="Gaussian", candidates=names, n_scored=n_scored,
+                sentence=f"{link_reason}: {link_name} probe failed; kept Gaussian. {link_advice}",
+            ), m_gauss
+        link_rmse = math.sqrt(_wmean((y_s - mu_l) ** 2, w_s))
+        outside = _wmean((mu_gs < 0.0) | ((mu_gs > 1.0) & (link_name == "Binomial")), w_s)
+        wins = link_rmse <= 1.02 * max(gauss_rmse, 1e-12)
+        ev = FamilySelectionEvidence(
+            chosen=link_name if wins else "Gaussian",
+            candidates=names,
+            n_scored=n_scored,
+            metric_name="oof_rmse",
+            chosen_score=round(link_rmse if wins else gauss_rmse, 4),
+            baseline_score=round(gauss_rmse if wins else link_rmse, 4),
+            sentence=(
+                f"{link_reason}: {'selected' if wins else 'kept Gaussian over'} {link_name} "
+                f"(OOF RMSE {link_rmse:.4g} vs Gaussian {gauss_rmse:.4g}; "
+                f"{100.0 * outside:.1f}% of Gaussian OOF predictions fall outside the "
+                f"response's bounds). {link_advice}"
+            ),
+        )
+        return (link_family, ev, m_link) if wins else (Gaussian(), ev, m_gauss)
+
     if is_count:
         # Quick underdispersion screen on Gaussian residuals (e.g. bounded ratings 3..9)
         safe_g = np.maximum(mu_gs, max(1e-3 * _wmean(y_s, w_s), 1e-8))
@@ -3366,6 +3534,7 @@ def _select_family_auto(
                     f"underdispersed whole numbers (Pearson dispersion {disp_g:.2f} < 0.60, "
                     f"SE {se:.2f} on {n_scored} OOF rows): kept Gaussian"
                 ),
+                limitation=_ordinal_limitation(obs),
             )
             return Gaussian(), ev, m_gauss
 
@@ -3420,6 +3589,7 @@ def _select_family_auto(
                     f"underdispersed counts (Poisson dispersion {disp:.2f} < 0.60, "
                     f"SE {se:.2f} on {n_scored} OOF rows): kept Gaussian"
                 ),
+                limitation=_ordinal_limitation(obs),
             )
             return Gaussian(), ev, m_gauss
 
@@ -3433,6 +3603,7 @@ def _select_family_auto(
         best_model = m_poi
         best_crps = poi_crps
         best_rmse = poi_rmse
+        best_mu = mu_p
         cands: list[str] = ["Gaussian", "Poisson"]
 
         if disp > 1.5 + 2.0 * se:
@@ -3472,6 +3643,7 @@ def _select_family_auto(
                         best_model = m_nb
                         best_crps = nb_crps
                         best_rmse = nb_rmse
+                        best_mu = mu_nb
             except _RECOVERABLE_STAGE_ERRORS as exc:
                 cands[-1] = f"NBinomial (failed: {type(exc).__name__})"
 
@@ -3489,6 +3661,7 @@ def _select_family_auto(
                     f"(OOF CRPS {best_crps:.4f} vs Gaussian {gauss_crps:.4f}; "
                     f"RMSE {best_rmse:.4g} vs {gauss_rmse:.4g})"
                 ),
+                limitation=_excess_zero_limitation(y_s, best_mu, w_s, n_eff, seed),
             )
             return best_fam, ev, best_model
         ev = FamilySelectionEvidence(
@@ -3702,7 +3875,8 @@ def _pure_mboostrs_autofit(  # noqa: C901
     san_raw = pre_transform(screen_df if screen_df is not None else raw_df)
     is_auto_fam = isinstance(family, str) and family.strip().lower() == "auto"
     fam_inf, _, target_fn_inf = _infer_family_and_target(san_raw, s_target, family)
-    is_binary_inf = type(fam_inf).__name__ == "Binomial"
+    is_binary_inf = (type(fam_inf).__name__ == "Binomial"
+                     and san_raw[s_target].drop_nulls().n_unique() <= 2)
     df_pre_t = target_fn_inf(san_raw) if target_fn_inf is not None else san_raw
     df_pre = _prepare_clean_frame(df_pre_t, s_target)
     n = df_pre.height
@@ -3766,7 +3940,7 @@ def _pure_mboostrs_autofit(  # noqa: C901
     _pure_tf = _ThenAsLevels(pre_transform, tuple(cast_to_str))
 
     eff_max = min(max_mstop, 1500 if n >= 20000 else (2500 if n >= 10000 else max_mstop))
-    if is_binary_inf:
+    if type(fam_inf).__name__ == "Binomial":
         eff_max = min(eff_max, 2000)
 
     # Integral statistical family selection when family="auto" on non-binary numeric targets
@@ -4160,13 +4334,24 @@ def _residual_shape_note(model: StagedBoostModel) -> str | None:
             f"(|corr(log residual^2, {scale_where})| = {scale_corr:.2f})"
         )
     if not findings:
-        return None
+        # Tails: the 1%-99% range against the interquartile range, 3.44 for a
+        # normal sample. The margin is passed by about 1 normal sample in 500.
+        q01, q25, q75, q99 = np.quantile(r, [0.01, 0.25, 0.75, 0.99])
+        tail = float((q99 - q01) / max(q75 - q25, 1e-300))
+        if tail <= 3.44 + 17.0 / math.sqrt(n):
+            return None
+        return (
+            f"the out-of-fold residuals have heavy tails (their 1%-99% range is {tail:.1f} "
+            f"times the interquartile range; a normal distribution gives 3.4), and no "
+            f"heavy-tailed family was a candidate, so a few extreme rows weigh heavily in "
+            f"the fit and in cv_risk. Use autofit(..., family=StudentTLSS())."
+        )
     return (
         "; ".join(findings)
         + ". The family probe keys on the response's support, so no shape "
-        "family was a candidate and the Gaussian interval assumes this shape "
-        "away. For a modelled shape and spread, use "
-        "autofit(..., family='auto_lss') or gamboostLSS with JSULSS()."
+        "family was a candidate. prediction_interval() widens and narrows with the "
+        "residual scale but is symmetric around the mean. For a modelled shape and "
+        "spread, use autofit(..., family='auto_lss') or gamboostLSS with JSULSS()."
     )
 
 
@@ -4245,6 +4430,9 @@ def _attach_shape_note(model: StagedBoostModel, family: Any) -> StagedBoostModel
         if note is not None:
             model.shape_note = note
             warnings.warn(f"autofit: {note}", RuntimeWarning, stacklevel=3)
+        evidence = model.family_evidence
+        if evidence is not None and evidence.limitation:
+            warnings.warn(f"autofit: {evidence.limitation}.", RuntimeWarning, stacklevel=3)
     return model
 
 
@@ -4323,11 +4511,19 @@ def autofit(  # noqa: C901
     Integrates grouped cross-validation (``groups=`` with ``brandom`` random
     intercepts), rolling-origin temporal validation (``time=``), statistical
     family selection (``family="auto"`` choosing among ``Binomial``, ``Gaussian``,
-    ``Poisson``, ``NBinomial``, and ``GammaReg`` on held-out OOF log-likelihood),
+    ``Poisson``, ``NBinomial``, and ``GammaReg`` on held-out rows),
     optional retained fold models (``retain_fold_models=True`` for jackknife
     epistemic uncertainty on full staged fits including residual trees), and
     optional rank-Gaussian target warping (``copula=True``, deprecated in
     favor of the distributional search below).
+
+    With ``family="auto"``, a proportion in [0, 1] is offered a ``Binomial``
+    mean model and non-negative amounts with exact zeros a ``Poisson`` one, so
+    predictions stay inside the bounds of the response; each is kept when its
+    held-out squared error is no worse than Gaussian's. For successes out of a
+    number of trials, pass the rate as ``target`` and the trials as ``weights``.
+    ``autofit`` warns when the target looks like an ordered rating or counts
+    look zero-inflated, and names the family that models it.
 
     Supports both surrogate-guided specification discovery (e.g. ``onceover_kumo``)
     and a pure-``mboostrs`` CPU fallback:

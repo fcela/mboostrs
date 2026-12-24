@@ -60,7 +60,9 @@ and the "reading-a-fit" topic, not from a coefficient list.
 Pass `groups=` when evaluation must split by group and `time=` for
 rolling-origin splits; check whether those columns also enter the
 predictors. `family="auto"` chooses among Binomial, Gaussian, Poisson,
-NBinomial and GammaReg on held-out likelihood; check the family it
+NBinomial and GammaReg on held-out rows, and warns when no candidate
+fits the shape (ratings, excess zeros, heavy tails). For successes out of
+trials, pass the rate as the target and the trials as `weights`. Check the family it
 chose against the response support. Distributional families
 (`family="gaussianlss"`, `"lognormallss"`, and relatives) return a
 double model for mean and spread; see "distributional-branch".
