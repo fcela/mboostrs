@@ -13,7 +13,7 @@ suggest what to put in your formula.
 
 ## 1. Declare the estimand
 
-State the response and its support, the quantity to predict (mean, quantile,
+Start from the reader's question ("answering-a-question"). State the response and its support, the quantity to predict (mean, quantile,
 probability, whole distribution), and the deployment unit: new rows, new
 groups, or future times. Reserve test rows by that unit. A causal question starts at "causal" instead.
 
@@ -117,7 +117,7 @@ assert not check.flagged  # the pattern is gone; look for the next one
 ## 6. Learn from other models
 
 Compare a candidate set on the same folds: your current version, the plain
-baseline, and one or more flexible models. Do this at any point in the loop.
+baseline, and one or more flexible models.
 `mb.compare_specifications` scores them all in one call. A candidate is a
 formula (boosted, or fitted by `mb.gam` with `estimator="reml"`) or any
 function of `(train, new)` that returns one prediction per row of `new`:
@@ -151,8 +151,8 @@ assert min(rows, key=lambda r: r["out-of-fold risk"])["specification"] == "smoot
 | `mb.autofit(data, "y", surrogate="kumo")` | a staged mboostrs model fitted to Kumo's proposal; `surrogate="none"` uses mboostrs screens instead |
 
 If another model scores better, find where: compare the two models' errors by
-column, subgroup and time. Name the mechanism that would explain the
-difference and test it as your next version. If the gap remains, report it.
+column, subgroup and time. Name a mechanism that explains the
+difference and test it next. If the gap remains, report it.
 When only prediction matters, the other model or an ensemble may be the answer.
 
 Every search flatters its own score. `cv_risk` is conditional on a
@@ -168,6 +168,7 @@ clears the two-SE rule, or when the time budget is spent. Then predict rows
 like those in deployment, including missing values and unseen groups. Check
 calibration by subgroup. Report the final formula, what each term says about
 the process, the log, the held-out score, and the patterns left unexplained.
+For a person's report, follow "writing-the-report".
 
 ## Anti-patterns
 

@@ -29,6 +29,19 @@ TOPICS = {
     "golden-path": ("golden-path.md",
                     "start here: reserve test rows, tune boosting, predict and evaluate; "
                     "each with the topic to open only when it is needed"),
+    "answering-a-question": ("answering-a-question.md",
+                             "plan an analysis around a person's question: the reader, the "
+                             "raw answer first, a chain of doubts, trying to break and "
+                             "grading each finding"),
+    "comparing-factors": ("comparing-factors.md",
+                          "compare factors on equal terms: real contrasts instead of per-unit "
+                          "coefficients, group labels, measurement error, treated outcomes"),
+    "figures": ("figures.md",
+                "diagrams that explain and charts that show the data, how to build and "
+                "place them, and how to check them"),
+    "writing-the-report": ("writing-the-report.md",
+                           "the report a person can follow and check: data, method by "
+                           "example, one finding at a time, choices, words, review"),
     "quick-reference": ("quick-reference.md",
                         "call/return conventions, formula syntax, binary prediction and save/reload"),
     "autofit": ("autofit.md",
@@ -84,8 +97,8 @@ TOPICS = {
                       "tell, and what a first reading misses "
                       "(predict(newdata=None, *, type='link'))"),
     "closing-the-analysis": ("closing-the-analysis.md",
-                             "what the final report must state, with refusals, failures "
-                             "and ties"),
+                             "the technical record for the next analyst, with refusals, "
+                             "failures and ties"),
     "missing-data": ("missing-data.md",
                      "na_action='omit' or 'impute' for every fitting function; "
                      "predicting rows with missing values"),

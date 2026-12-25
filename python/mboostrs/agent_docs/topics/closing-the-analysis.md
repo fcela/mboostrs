@@ -1,8 +1,11 @@
-# Closing the analysis: the final report
+# Closing the analysis: the record for the next analyst
 
 ## Closing the analysis
 
-The final report states: the prediction target and fold claim (what the
+This page covers the technical record. For the report that a person reads,
+follow "writing-the-report".
+
+The record states: the prediction target and fold claim (what the
 out-of-fold numbers measure — rows, new groups, or later times); the
 specification and family adopted, with the measured evidence for each choice
 that changed the model (a `compare_specifications` row, not a preference);

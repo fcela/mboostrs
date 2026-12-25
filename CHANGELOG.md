@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed: the agent guide covers the whole analysis and the report
+
+- Four new topics: "answering-a-question" (plan from the reader's question, show
+  the raw answer first, try to break and then grade each finding),
+  "comparing-factors" (put factors on equal terms before ranking them, and what
+  a group label stands for), "figures" (diagrams that explain, charts that show
+  the data) and "writing-the-report" (a report a person can follow and check).
+- The guide's entry page starts with them, and the task pages for exploring,
+  modelling, `discover`, REML and causal work list them.
+  "closing-the-analysis" is now the technical record for the next analyst.
+
 ### Fixed: family choice and prediction intervals in `autofit`
 
 - `prediction_interval` and `predict_uncertainty` of an `autofit` or `staged`

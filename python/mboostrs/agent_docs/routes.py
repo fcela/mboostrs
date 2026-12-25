@@ -57,7 +57,7 @@ ROUTES: dict[str, Route] = {
             "before any screen.",
             "Do not invent an outcome; propose questions instead.",
         ),
-        topics=("before-the-first-fit",),
+        topics=("before-the-first-fit", "answering-a-question", "figures", "writing-the-report"),
     ),
     "predict": Route(
         need="Model and predict an outcome",
@@ -71,7 +71,8 @@ ROUTES: dict[str, Route] = {
             "Use the tuned .model and check .at_boundary before trusting mstop.",
             "Predict with type='response' for means or probabilities.",
         ),
-        topics=("intelligent-use", "golden-path", "diagnostics", "fit-and-tune", "pitfalls"),
+        topics=("intelligent-use", "golden-path", "diagnostics", "fit-and-tune", "pitfalls",
+                "comparing-factors", "writing-the-report"),
     ),
     "autofit": Route(
         need="Automatic baseline for your model",
@@ -104,7 +105,7 @@ ROUTES: dict[str, Route] = {
             "Every term is in the fit; there is no boosting path to tune.",
             "Read .convergence and the warnings before the effects.",
         ),
-        topics=("direct-reml-gam", "uncertainty"),
+        topics=("direct-reml-gam", "uncertainty", "comparing-factors"),
     ),
     "distributional": Route(
         need="Location, scale and more",
@@ -149,7 +150,8 @@ ROUTES: dict[str, Route] = {
         decisions=(
             "Findings are proposals to verify on held-out data.",
         ),
-        topics=("discover", "discover-limits"),
+        topics=("answering-a-question", "discover", "discover-limits", "comparing-factors",
+                "writing-the-report"),
     ),
     "causal": Route(
         need="Average effect of a treatment",
@@ -160,7 +162,7 @@ ROUTES: dict[str, Route] = {
             "Run causal_trap_report first: a blocking finding means no estimate.",
             "Check overlap and sensitivity before reporting.",
         ),
-        topics=("causal", "causal-roles", "causal-average"),
+        topics=("causal", "causal-roles", "causal-average", "writing-the-report"),
     ),
     "heterogeneity": Route(
         need="How the effect varies",
