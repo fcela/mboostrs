@@ -82,7 +82,8 @@ link could have been missed.
 Keep the three to five findings that bear on the decision. For each, write
 the sentence you would say aloud to the reader, then the strongest objection a
 sceptical reader would raise, then your answer to it. If you have no answer,
-lower the grade. Put everything else in an appendix.
+lower the grade. Put the other findings in an appendix, or, if there is no
+room, name them in a line and say that they were left unexplained for space.
 
 ## Before writing, check
 

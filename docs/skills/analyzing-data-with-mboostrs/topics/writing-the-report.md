@@ -24,8 +24,14 @@ analysis with "answering-a-question", and use "figures" and
 8. **Appendix.** Equations, tables, software and versions, scripts.
 
 Let the length follow from this. A summary serves the reader with two
-minutes; the body serves the one who has to defend the conclusion. If a length
-limit forces a choice, drop findings before dropping their explanation.
+minutes; the body serves the one who has to defend the conclusion.
+
+When space is limited, explain in full the findings that fit, and tell the
+reader that there are more. Name each remaining finding in a line, with its
+grade, and say that space did not allow its explanation: "We also found
+differences by region and by income (both probable). There was no room to
+explain them here; ask for the longer version." Never shorten an explanation
+to fit another finding in, and never leave a finding out without saying so.
 
 ## One finding
 
