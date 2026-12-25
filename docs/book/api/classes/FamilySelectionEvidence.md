@@ -22,4 +22,4 @@ FamilySelectionEvidence(
 
 Audit record of automatic family selection inside `autofit`.
 
-Source: [`python/mboostrs/staged.py` lines 992-1008](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L992-L1008)
+Source: [`python/mboostrs/staged.py` lines 1093-1109](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L1093-L1109)

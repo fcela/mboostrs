@@ -30,4 +30,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `TypeError`
 - `ValueError`
 
-Source: [`python/mboostrs/diagnostics.py` lines 665-716](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L665-L716)
+Source: [`python/mboostrs/diagnostics.py` lines 674-725](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L674-L725)

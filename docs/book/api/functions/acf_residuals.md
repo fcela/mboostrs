@@ -60,4 +60,4 @@ appear in the data. For an unordered sample the result is meaningless
 rather than merely uninformative, so only apply it when the rows have a
 sequence.
 
-Source: [`python/mboostrs/diagnostics.py` lines 1076-1168](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L1076-L1168)
+Source: [`python/mboostrs/diagnostics.py` lines 1085-1177](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L1085-L1177)

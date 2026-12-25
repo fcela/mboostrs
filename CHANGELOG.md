@@ -24,9 +24,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   names the family to fit; `family="gaussian"` gives the previous model.
 - For successes out of a number of trials, pass the rate as `target` and the
   trials as `weights` (#226). `family=Binomial()` accepts proportions.
-- `autofit` warns when the target looks like an ordered rating (#221), when
-  counts have more zeros than a negative binomial with the same means (#219),
-  and when residuals have heavy tails (#268), and names the family to use.
+- `autofit` fits a proportional-odds model (`PropOdds`) to a target of 3 to 10
+  consecutive whole numbers, such as a 1 to 5 rating, when that lowers the
+  held-out CRPS of the best other family by at least 2% (#221). `predict` still
+  returns the mean rating; `predict(..., type="probability")` and
+  `oof_predictions(type="probability")` return the probability of each level.
+  `prediction_interval` needs `family="gaussian"` for such a target. `staged`
+  and `autofit` also accept `family=PropOdds(levels=[...])`, for labels too.
+- `autofit` warns when counts have more zeros than a negative binomial with the
+  same means (#219) and when residuals have heavy tails (#268), and names the
+  family to use.
 - `autofit(groups=...)` warns when a predictor strongly associated with the
   target is associated with it to a different degree in different groups, which
   held-out groups cannot validate for a new one (#238).

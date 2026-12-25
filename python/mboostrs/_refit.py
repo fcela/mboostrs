@@ -124,6 +124,7 @@ class RefitSpec:
                                     start_mstop=stage.start_mstop, max_mstop=stage.max_mstop,
                                     nu=stage.nu, gate=stage.gate, env=stage.env, optional=stage.optional)
             model.positive_label = self.metadata.get("positive_label")
+            model.levels = self.metadata.get("levels")
             model.search_constraints = self.metadata.get("constraints")
             model.surrogate_used = self.metadata.get("surrogate")
             return model

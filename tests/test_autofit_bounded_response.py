@@ -66,10 +66,15 @@ def test_an_explicit_binomial_family_takes_proportions():
     assert np.corrcoef(np.asarray(model.predict(df)), mean)[0, 1] > 0.97
 
 
-def test_an_ordered_rating_is_reported():
-    model, messages = _fit(_frame("rating")[0])
-    assert "PropOdds" in model.family_evidence.limitation
-    assert any("PropOdds" in m for m in messages)
+def test_an_ordered_rating_gets_a_proportional_odds_model():
+    df = _frame("rating")[0]
+    model, _ = _fit(df)
+    assert model.family_evidence.chosen == "PropOdds"
+    assert model.levels == (1, 2, 3, 4, 5)
+    prob = model.predict(df, type="probability")
+    assert prob.shape == (df.height, 5)
+    np.testing.assert_allclose(prob.sum(axis=1), 1.0)
+    np.testing.assert_allclose(model.predict(df), prob @ np.arange(1.0, 6.0))
 
 
 @pytest.mark.parametrize("shape, reported", [("zero_inflated", True), ("counts", False)])

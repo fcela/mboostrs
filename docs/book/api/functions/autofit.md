@@ -41,7 +41,7 @@ Discover and fit a CV-gated staged model or a distributional double model.
 Integrates grouped cross-validation (`groups=` with `brandom` random
 intercepts), rolling-origin temporal validation (`time=`), statistical
 family selection (`family="auto"` choosing among `Binomial`, `Gaussian`,
-`Poisson`, `NBinomial`, and `GammaReg` on held-out rows),
+`Poisson`, `NBinomial`, `GammaReg`, and `PropOdds` on held-out rows),
 optional retained fold models (`retain_fold_models=True` for jackknife
 epistemic uncertainty on full staged fits including residual trees), and
 optional rank-Gaussian target warping (`copula=True`, deprecated in
@@ -52,8 +52,16 @@ mean model and non-negative amounts with exact zeros a `Poisson` one, so
 predictions stay inside the bounds of the response; each is kept when its
 held-out squared error is no worse than Gaussian's. For successes out of a
 number of trials, pass the rate as `target` and the trials as `weights`.
-`autofit` warns when the target looks like an ordered rating or counts
-look zero-inflated, and names the family that models it.
+`autofit` warns when counts look zero-inflated, and names the family that
+models them.
+
+A target of 3 to 10 consecutive whole numbers, such as a 1 to 5 rating, is
+also offered `PropOdds`, which treats the values as ordered levels. It is
+chosen when it lowers the held-out CRPS of the best other family by at least
+2%. `predict` then still returns the mean rating, and
+`predict(..., type="probability")` the probability of each level. For
+ordered labels, pass `family=PropOdds(levels=[...])` with the lowest
+first, or `family="propodds"` for an Enum column.
 
 Supports both surrogate-guided specification discovery (e.g. `onceover_kumo`)
 and a pure-`mboostrs` CPU fallback:
@@ -178,4 +186,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `ImportError`
 
-Source: [`python/mboostrs/staged.py` lines 4575-5011](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L4575-L5011)
+Source: [`python/mboostrs/staged.py` lines 4927-5371](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L4927-L5371)

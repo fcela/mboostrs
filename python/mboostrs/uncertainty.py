@@ -1400,6 +1400,8 @@ def staged_predict_uncertainty(  # noqa: C901
                 "Poisson": "fit autofit(..., family=NBinomialLSS()) for counts or gamboostLSS with "
                            "ZeroAdjustedGammaLSS() for amounts with exact zeros.",
                 "NBinomial": "fit autofit(..., family=NBinomialLSS()).",
+                "PropOdds": "use predict(..., type='probability') for the probability of each "
+                            "ordered level, or refit with autofit(..., family='gaussian').",
                 "GammaReg": "fit autofit(..., family=GammaLSS()).",
             }.get(fam_name, "refit with autofit(..., family='gaussian').")
         )

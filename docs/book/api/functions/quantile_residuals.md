@@ -21,4 +21,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `NotImplementedError`
 
-Source: [`python/mboostrs/diagnostics.py` lines 258-282](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L258-L282)
+Source: [`python/mboostrs/diagnostics.py` lines 267-291](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L267-L291)

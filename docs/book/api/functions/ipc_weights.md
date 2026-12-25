@@ -32,4 +32,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/diagnostics.py` lines 1033-1073](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L1033-L1073)
+Source: [`python/mboostrs/diagnostics.py` lines 1042-1082](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L1042-L1082)

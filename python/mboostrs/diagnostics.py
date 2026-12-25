@@ -86,11 +86,20 @@ def _predict_all_without_path(model, classname, newdata, *, scale, mstop,
     predicted = model.predict(frame, type=scale, **policy)
     if not isinstance(predicted, dict):
         predicted = {"fitted": predicted}
+    levels = getattr(model, "levels", None)
+    if scale == "probability" and levels is not None:
+        # One column per ordered level.
+        predicted = {f"P({level})": predicted["fitted"][:, k] for k, level in enumerate(levels)}
     columns = {name: np.asarray(value, dtype=np.float64).ravel()
                for name, value in predicted.items()}
     if include_response and response is not None:
         try:
-            observed = np.asarray(frame[response], dtype=np.float64).ravel()
+            if levels is not None and response in frame.columns:
+                # The stored frame holds level numbers; a caller's holds the levels.
+                coded = training if newdata is None else model._prepare_newdata(newdata)
+                observed = model._on_level_scale(coded[response].cast(float).to_numpy())
+            else:
+                observed = np.asarray(frame[response], dtype=np.float64).ravel()
         except (KeyError, TypeError, ValueError):
             observed = None  # predictor-only rows, or a Surv() response
         except Exception as err:

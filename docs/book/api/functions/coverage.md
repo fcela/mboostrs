@@ -24,4 +24,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/diagnostics.py` lines 916-942](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L916-L942)
+Source: [`python/mboostrs/diagnostics.py` lines 925-951](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/diagnostics.py#L925-L951)
