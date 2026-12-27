@@ -6,6 +6,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Fixed
+
+- `reference_gap` stopped with an error when its screen picked a numeric
+  covariate and a factor with five or more levels. The candidate
+  `bbs(x, by=f, df=6)` had fewer degrees of freedom than the penalty leaves
+  free, which is 2 for each level after the first. The candidate now gets 3 for
+  each level after the first, and at least 6. With four levels the old candidate
+  could fit only straight lines, so its measured gain was too small. Factors
+  with two or three levels are unchanged.
+- `mb.gamlss` and `gamlss_refit` no longer repeat a search they have already
+  run. When the first search does not converge, it is retried from heavier
+  smoothing, and one retry could start where the first search had started. On a
+  model with three overlapping tensor terms this saves a third of the inner
+  iterations (1,518 instead of 2,259) and gives the same result.
+- The agent guide states the degrees of freedom that a factor `by=` term needs.
+
 ## [0.3.0] - 2026-12-26
 
 ### Changed: the agent guide covers the whole analysis and the report

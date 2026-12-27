@@ -65,7 +65,7 @@ median pinball recorded:
   show it.
 - **Interactions.** The pairs tested were the ones where weather plausibly
   acts jointly: stagnant air traps pollution under some humidity and
-  pressure conditions, and wind direction decides where the air comes from. A factor `by=` term needs df of at least 6.
+  pressure conditions, and wind direction decides where the air comes from. A factor `by=` term needs more df than 2 × (levels − 1); 3 per level after the first, and at least 6, lets each curve bend.
 - **A single deep tree term did not help.** `btree(DEWP, Iws, PRES, TEMP,
   cbwd, hour, month, maxdepth=4)` added to the formula raised the 2013
   pinball to 22.48, and its best step count fell to 750.

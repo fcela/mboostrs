@@ -295,16 +295,33 @@ def test_a_measurement_stored_as_whole_numbers_is_lagged():
 
 
 def test_numeric_pair_becomes_a_tensor_term():
-    assert _interaction_term("a", "b", set()) == "bbs(a) %X% bbs(b)"
+    assert _interaction_term("a", "b", {}) == "bbs(a) %X% bbs(b)"
 
 
 def test_numeric_by_factor_becomes_a_by_term():
-    assert _interaction_term("x", "f", {"f"}) == "bbs(x, by=f, df=6)"
-    assert _interaction_term("f", "x", {"f"}) == "bbs(x, by=f, df=6)"
+    assert _interaction_term("x", "f", {"f": 3}) == "bbs(x, by=f, df=6)"
+    assert _interaction_term("f", "x", {"f": 2}) == "bbs(x, by=f, df=6)"
+    assert _interaction_term("x", "f", {"f": 5}) == "bbs(x, by=f, df=12)"
+
+
+@pytest.mark.parametrize("levels", [4, 5, 7])
+def test_a_factor_with_many_levels_gets_a_by_term_that_can_be_fitted(levels):
+    """The candidate had 6 df whatever the factor. Its penalty leaves
+    2 * (levels - 1) dimensions free, so from five levels the fit raised."""
+    rng = np.random.default_rng(1)
+    n = 900
+    x = rng.uniform(0, 1, n)
+    g = rng.integers(0, levels, n)
+    frame = pl.DataFrame({"y": np.sin(6 * x + g) + rng.normal(0, 0.2, n), "x": x,
+                          "g": [f"L{i}" for i in g]})
+    res = reference_gap("y ~ bbs(x) + bols(g)", frame, family=Gaussian(), folds=3,
+                        max_mstop=300)
+    assert res.candidates["term"].to_list() == [f"bbs(x, by=g, df={3 * (levels - 1)})"]
+    assert res.material and res.closed_share > 0.7
 
 
 def test_two_factors_have_no_term():
-    assert _interaction_term("f", "h", {"f", "h"}) is None
+    assert _interaction_term("f", "h", {"f": 2, "h": 3}) is None
 
 
 # ---------------------------------------------------------------------------

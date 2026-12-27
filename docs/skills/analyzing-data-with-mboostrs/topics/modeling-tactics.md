@@ -51,9 +51,10 @@ whole blocks when you put an interval on the gap.
   or interaction term.
 - **Interactions.** `screen_interactions` ranks pairs on out-of-fold
   residuals. A numeric pair becomes `bbs(a) %X% bbs(b)`, df at least 6.25
-  (tensor df floor 4; see `pitfalls`). A covariate whose effect changes
-  with a factor becomes `bbs(x) + bbs(x, by=f, df=6)`: `by=` alone fits
+  (tensor df floor 4; see `pitfalls`). An effect that varies
+  by factor becomes `bbs(x) + bbs(x, by=f, df=6)`: `by=` alone fits
   only non-reference levels against the first, which stays flat in `x`.
+  Use `df` ≥ 3 × (levels − 1).
 - **Lags.** On time-ordered rows, the current value of a covariate misses
   its recent history: a front passing through, a storm building. Add the
   covariate at 1, 3 and 24 steps back and a 24-step rolling mean. Never add

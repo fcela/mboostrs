@@ -55,7 +55,8 @@ the family loss a term removes, not by squared error on the response scale.
 Interaction pairs of the formula's covariates are screened with
 `mboostrs.screen_interactions`. A numeric pair becomes
 `bbs(a) %X% bbs(b)`; a numeric and a factor become
-`bbs(x, by=f, df=6)`; two factors are not turned into a term. A column of
+`bbs(x, by=f)` with 3 df for each level of `f` after the first, and at
+least 6; two factors are not turned into a term. A column of
 `data` that the formula does not use is screened as a main effect and
 becomes `bbs(col, df=4)` (`bols(col)` for a factor). With `time=`,
 every floating-point column with more than two distinct values gets lagged and
@@ -146,4 +147,4 @@ res.candidates          # ranked candidate terms, with measured gains
 ```
 
 
-Source: [`python/mboostrs/reference_gap.py` lines 722-1078](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/reference_gap.py#L722-L1078)
+Source: [`python/mboostrs/reference_gap.py` lines 730-1087](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/reference_gap.py#L730-L1087)
