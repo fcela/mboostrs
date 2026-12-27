@@ -793,6 +793,10 @@ pub fn try_gamlss_refit(
     let floored_flag = std::cell::Cell::new(false);
     let evaluations = std::cell::Cell::new(0usize);
     let zero_start_failed = std::cell::Cell::new(false);
+    // The largest start a strict pass has tried. A strict pass moves up from
+    // its start to the first feasible one, so another strict pass that starts
+    // at or below this value repeats the same search.
+    let strict_start = std::cell::Cell::new(f64::NEG_INFINITY);
     let bound = control.rho_bound;
     // One pass over the smoothing parameters, ending with the criterion at
     // the optimum. The default pass starts at rho = 0 and keeps the point of
@@ -838,6 +842,9 @@ pub fn try_gamlss_refit(
         while strict && found.is_none() && s <= bound {
             found = solve(&Array1::from_elem(m, s));
             s += 2.0;
+        }
+        if strict {
+            strict_start.set(strict_start.get().max(s - 2.0));
         }
         let mut opt = found.ok_or_else(|| {
             let smooth: Vec<String> = joint
@@ -939,13 +946,19 @@ pub fn try_gamlss_refit(
     // and no optimum exists. A regular optimum can still exist at heavier
     // smoothing, so a search that did not converge is repeated from there and
     // the first converged result is kept, whatever its criterion: along the
-    // unbounded direction a lower criterion is not a better fit.
+    // unbounded direction a lower criterion is not a better fit. A start that
+    // a strict pass already covered is skipped.
     if !best.0.converged && m > 0 {
         let used = joint.strict.load(std::sync::atomic::Ordering::Relaxed);
         let retry = [4.0, 8.0]
             .into_iter()
             .filter(|&first| first < bound)
-            .find_map(|first| pass(true, first).ok().filter(|done| done.0.converged));
+            .find_map(|first| {
+                if first <= strict_start.get() {
+                    return None;
+                }
+                pass(true, first).ok().filter(|done| done.0.converged)
+            });
         match retry {
             Some(done) => best = done,
             None => joint

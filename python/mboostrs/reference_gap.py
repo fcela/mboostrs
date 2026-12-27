@@ -568,14 +568,21 @@ def _out_of_fold_residuals(frame, response, formula, family, scheme, mstop,
     return np.where(count > 0, total / np.maximum(count, 1), np.nan), kind
 
 
-def _interaction_term(left: str, right: str, factors: set[str]) -> str | None:
-    """The formula term for an interaction pair, or None when it is two factors."""
+def _interaction_term(left: str, right: str, factors: dict[str, int]) -> str | None:
+    """The formula term for an interaction pair, or None when it is two factors.
+
+    ``factors`` maps each factor to its number of levels. A factor ``by=`` term
+    has one curve per level after the first, and the penalty leaves two
+    dimensions of each curve (a level and a slope) unpenalized. The term gets
+    three degrees of freedom per curve, so each can bend, and at least 6.
+    """
     left_factor, right_factor = left in factors, right in factors
     if left_factor and right_factor:
         return None
     if left_factor or right_factor:
         numeric, factor = (right, left) if left_factor else (left, right)
-        return f"bbs({quote_name(numeric)}, by={quote_name(factor)}, df=6)"
+        return (f"bbs({quote_name(numeric)}, by={quote_name(factor)}, "
+                f"df={max(6, 3 * (factors[factor] - 1))})")
     return f"bbs({quote_name(left)}) %X% bbs({quote_name(right)})"
 
 
@@ -611,11 +618,12 @@ def _screen_candidates(frame, response, covariates, residual, factors, main_name
         sub.select(covariates), resid, response=None, seed=seed,
         groups=[c for c in covariates if c in factors])
     candidates: list[dict] = []
+    level_counts = {c: frame[c].n_unique() for c in covariates if c in factors}
     skipped = 0
     for pair in screened:
         if pair.removed <= 0:
             continue
-        term = _interaction_term(pair.left, pair.right, factors)
+        term = _interaction_term(pair.left, pair.right, level_counts)
         if term is None:
             skipped += 1
             continue
@@ -750,7 +758,8 @@ def reference_gap(formula_or_model, data, *, family=None, folds=5, fold_scheme=N
     Interaction pairs of the formula's covariates are screened with
     :func:`mboostrs.screen_interactions`. A numeric pair becomes
     ``bbs(a) %X% bbs(b)``; a numeric and a factor become
-    ``bbs(x, by=f, df=6)``; two factors are not turned into a term. A column of
+    ``bbs(x, by=f)`` with 3 df for each level of ``f`` after the first, and at
+    least 6; two factors are not turned into a term. A column of
     ``data`` that the formula does not use is screened as a main effect and
     becomes ``bbs(col, df=4)`` (``bols(col)`` for a factor). With ``time=``,
     every floating-point column with more than two distinct values gets lagged and
