@@ -324,8 +324,11 @@ def scan_residuals(model, data, *, response=None, groups=None, time=None, exclud
     Candidates that lose their gain when a finding is removed are listed with
     it: they stood in for it.
 
-    The scan also reports columns that the size of the residuals depends on
-    and the correlation of what is left with the previous step of its group.
+    The scan also reports columns that the size of the residuals depends on,
+    measured by their absolute value. The strongest is divided out before the
+    next is searched for, so a column that only follows another is not listed.
+    The last result is the correlation of what is left with the previous step of
+    its group.
 
     Parameters
     ----------
@@ -491,7 +494,7 @@ class _Words:
 
     def spread(self, row):
         name, detail = self.columns.names[row["columns"][0]], row["detail"]
-        where = (f" from {_number(detail['from'])} up, by a factor of {np.exp(detail['effect'] / 2):.2f}"
+        where = (f" from {_number(detail['from'])} up, by a factor of {detail['factor']:.2f}"
                  if row["form"] == "step" else f"; the largest is {row['ratio']:.2f} times the smallest")
         return f"the size of the residuals changes with {name}{where}"
 

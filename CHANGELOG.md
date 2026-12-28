@@ -6,6 +6,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `mb.autofit` with a distributional family accepts `budget_seconds` and
+  `progress`. When the budget runs out, the comparison with the joint refit is
+  skipped and the double model is returned; `budget_note` says so.
+- The result of a distributional `mb.autofit` has `surrogate_used` and
+  `surrogate_note`, as the other results do.
+
+### Fixed
+
+- `mb.scan_residuals` finds more of the columns that the spread depends on. It
+  tested the logarithm of the squared residual, which is a noisy measure of
+  size. It now tests the absolute residual, and divides each column out before
+  it searches for the next. In simulation with 5,000 rows and normal noise, a
+  column that changes the spread by 10% per standard deviation is found in 68%
+  of data sets instead of 14%.
+- `mb.tune_mstop`, `mb.compare_specifications` and `mb.term_report` accept a
+  mapping of formulas that names the response once, such as
+  `{"mu": "y ~ bbs(x)", "sigma": "~ bbs(z)"}`. `mb.gamboostLSS` and `mb.gamlss`
+  already did.
+
 ## [0.3.1] - 2026-12-27
 
 ### Fixed

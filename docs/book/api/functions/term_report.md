@@ -79,4 +79,4 @@ it will be fitted with.
 `offset` is a per-row offset on the link scale, such as log exposure,
 used in every fit and every held-out prediction.
 
-Source: [`python/mboostrs/explore.py` lines 2321-2455](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2321-L2455)
+Source: [`python/mboostrs/explore.py` lines 2340-2474](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2340-L2474)

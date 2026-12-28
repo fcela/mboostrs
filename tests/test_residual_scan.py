@@ -120,3 +120,36 @@ def test_a_slope_that_needs_two_factors(panel):
     row, = mb.scan_residuals(fit, d, groups="shop", time="date")
     assert row.kind == "slope by two factors" and row.columns == ("heat", "zone", "kind")
     assert "and kind y" in row.meaning
+
+
+def _spread_frame(seed, n=3000, effects=()):
+    rng = np.random.default_rng(seed)
+    columns = {f"x{j}": rng.normal(size=n) for j in range(8)}
+    columns["copy"] = columns["x0"] + rng.normal(scale=0.3, size=n)
+    log_scale = sum((b * columns[c] for c, b in effects), np.zeros(n))
+    columns["y"] = rng.normal(size=n) * np.exp(log_scale)
+    return pl.DataFrame(columns)
+
+
+def _spread_columns(data):
+    fit = mb.gamboost("y ~ bols(x7)", data, family=mb.Gaussian(),
+                      control=mb.boost_control(mstop=1))
+    return mb.scan_residuals(fit, data).spread
+
+
+def test_every_driver_of_the_spread_is_listed_once():
+    found = _spread_columns(_spread_frame(1, effects=(("x0", 0.3), ("x1", 0.18), ("x2", 0.15))))
+    assert [row["column"] for row in found] == ["x0", "x1", "x2"]
+    assert found[0]["ratio"] > found[2]["ratio"] > 1.2
+
+
+def test_equal_spread_gives_no_driver():
+    assert sum(len(_spread_columns(_spread_frame(seed))) for seed in range(20)) <= 1
+
+
+def test_a_step_in_the_spread_reports_its_edge_and_factor():
+    data = _spread_frame(3).with_columns(
+        y=pl.col("y") * pl.when(pl.col("x3") >= 0.5).then(1.8).otherwise(1.0))
+    row = _spread_columns(data)[0]
+    assert row["column"] == "x3"
+    assert 1.5 < row["ratio"] < 2.1

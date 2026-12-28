@@ -168,9 +168,13 @@ runs every stage. `progress` is a callable receiving one dict per
 event -- `{"stage", "status", "elapsed_seconds", "budget_seconds"}`,
 with `n` and `p` on the setup event and `seconds`/`cv_risk` on a
 finished stage -- so a long fit can log which stage is consuming the
-time instead of running silent. Neither argument is supported with a
-distributional (LSS) family, whose search has no optional stages to
-skip; passing either there raises.
+time instead of running silent. With a distributional (LSS) family the
+optional step is the comparison with a joint refit, which fits the whole
+double model again in every outer fold. Under a budget, the double model for a
+named family is fitted first; the budget is checked before each fold, and when
+it is spent the double model is returned and `model.joint_refit["note"]`
+says how many folds had run. `joint_refit="none"` skips the comparison
+altogether. The family comparison of `family="auto_lss"` always runs.
 
 Each stage picks its number of steps by predicting its held-out folds at a
 grid of steps, all in one pass. Setting the environment variable
@@ -186,4 +190,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `ImportError`
 
-Source: [`python/mboostrs/staged.py` lines 4927-5371](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L4927-L5371)
+Source: [`python/mboostrs/staged.py` lines 4927-5370](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/staged.py#L4927-L5370)
