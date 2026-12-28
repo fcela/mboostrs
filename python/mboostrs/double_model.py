@@ -330,7 +330,7 @@ class DoubleModel:
     @property
     def surrogate_used(self) -> str:
         """``"kumo"`` when Kumo proposed the terms of the mean model, else ``"none"``."""
-        return self.mean_model.surrogate_used
+        return self.mean_model.surrogate_used or "none"
 
     @property
     def surrogate_note(self) -> str | None:

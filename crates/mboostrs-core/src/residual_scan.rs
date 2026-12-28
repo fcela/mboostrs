@@ -1904,7 +1904,7 @@ fn spread_drivers(
     let mut found = Vec::new();
     while found.len() < options.max_findings {
         let mean = size.iter().sum::<f64>() / n;
-        if !(mean > 0.0) {
+        if mean.is_nan() || mean <= 0.0 {
             break;
         }
         size.iter_mut().for_each(|v| *v /= mean);
