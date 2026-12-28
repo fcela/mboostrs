@@ -153,3 +153,27 @@ def test_a_step_in_the_spread_reports_its_edge_and_factor():
     row = _spread_columns(data)[0]
     assert row["column"] == "x3"
     assert 1.5 < row["ratio"] < 2.1
+
+
+@pytest.mark.parametrize("fit", [
+    lambda d: mb.gam("y ~ bols(x7)", d, family=mb.GammaReg()),
+    lambda d: mb.gamboost("y ~ bols(x7)", d, family=mb.GammaReg(), control=mb.boost_control(mstop=20)),
+], ids=["gam", "gamboost"])
+def test_the_spread_of_a_gamma_outcome_is_measured_on_its_deviance_residuals(fit):
+    rng = np.random.default_rng(5)
+    x = rng.normal(size=(5000, 8))
+    shape = 1 / (0.8 * np.exp(0.15 * x[:, 2])) ** 2
+    data = pl.DataFrame({f"x{j}": x[:, j] for j in range(8)}).with_columns(
+        y=pl.Series(np.exp(0.3 * x[:, 7]) * rng.gamma(shape) / shape))
+    assert [row["column"] for row in mb.scan_residuals(fit(data), data).spread] == ["x2"]
+
+
+def test_a_reml_distributional_fit_has_predict_parameters():
+    data = _spread_frame(2, n=600, effects=(("x0", 0.4),))
+    fit = mb.gamlss({"mu": "y ~ bols(x1)", "sigma": "~ bols(x0)"}, data, family=mb.GaussianLSS())
+    found, want = fit.predict_parameters(data), fit.predict(data, type="response")
+    assert found.keys() == want.keys() == {"mu", "sigma"}
+    for name in want:
+        np.testing.assert_array_equal(found[name], want[name])
+    link = fit.predict_parameters(data, type="link")
+    np.testing.assert_allclose(np.exp(link["sigma"]), found["sigma"])

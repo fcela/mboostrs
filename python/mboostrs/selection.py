@@ -3274,6 +3274,18 @@ class GamlssRefit:
                 self._core.response(q, np.ascontiguousarray(eta)))
         return out if parameter is None else out[parameter]
 
+    def predict_parameters(self, newdata, type="response", extrapolation="warn",
+                           unseen_levels="error") -> dict:
+        """Response-scale predictions as ``{parameter: array}``.
+
+        The same method as on a `gamboostLSS` fit: the default is the natural
+        scale of each parameter, and ``type="link"`` gives the linear
+        predictors. ``extrapolation`` and ``unseen_levels`` are as in
+        :meth:`predict`.
+        """
+        return self.predict(newdata, type=type, extrapolation=extrapolation,
+                            unseen_levels=unseen_levels)
+
     def contrast(self, variable, from_value, to_value, *, data, parameter=None, level=0.9):
         """The average change in each parameter's linear predictor when covariates move.
 

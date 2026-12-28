@@ -51,6 +51,12 @@ values are looked up in it. "No structure found" covers only the candidates
 tested. The lines that begin "Not tested" name what was left out, such as
 longer delays: raise `max_lag` where a mechanism could act later.
 
+Pairs are tested on a grid of six by six bins. An effect confined to a small
+corner, such as young drivers in powerful cars when they are 4% of the rows, is
+usually too weak on held-out rows to be reported. Where the subject suggests
+such a group, make a column for it and compare the specifications with and
+without it.
+
 `compare_specifications` costs one fit per candidate and fold. For many
 candidates, compare boosted fits first and refit the few finalists by REML.
 

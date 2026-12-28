@@ -6339,7 +6339,7 @@ fn screen_pairs(
 /// (`mboostrs_core::residual_scan::residual_scan`). `levels[j] > 0` marks a
 /// column of level codes; the result is a JSON object.
 #[pyfunction]
-#[pyo3(signature = (residual, x, levels, lagged, time_column, group, groups, time, max_lag, max_event_lag, threshold, max_findings, seed))]
+#[pyo3(signature = (residual, x, levels, lagged, time_column, group, groups, time, max_lag, max_event_lag, threshold, max_findings, seed, relative=false))]
 #[allow(clippy::too_many_arguments)]
 fn residual_scan(
     py: Python<'_>,
@@ -6356,6 +6356,7 @@ fn residual_scan(
     threshold: f64,
     max_findings: usize,
     seed: u64,
+    relative: bool,
 ) -> PyResult<String> {
     use mboostrs_core::residual_scan::{residual_scan, ScanColumn, ScanOptions};
     let residual = residual.as_array().to_vec();
@@ -6378,6 +6379,7 @@ fn residual_scan(
         threshold,
         max_findings,
         seed,
+        relative,
     };
     py.detach(|| {
         residual_scan(

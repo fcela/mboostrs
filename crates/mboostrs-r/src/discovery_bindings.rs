@@ -207,6 +207,7 @@ fn r_residual_scan(
     threshold: f64,
     max_findings: i32,
     seed: i32,
+    relative: bool,
 ) -> Robj {
     use mboostrs_core::residual_scan::{residual_scan, ScanColumn, ScanOptions};
     let columns: Vec<ScanColumn> = (0..x.ncols())
@@ -234,6 +235,7 @@ fn r_residual_scan(
         threshold,
         max_findings: max_findings as usize,
         seed: seed as u64,
+        relative,
     };
     let found = residual_scan(
         residual,

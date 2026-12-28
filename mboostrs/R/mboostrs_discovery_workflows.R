@@ -394,7 +394,7 @@ scan_residuals <- function(model, data, response = NULL, groups = NULL, time = N
                as.integer(!labelled[varies]),
                if (is.null(time)) -1L else length(names_in) - 1L, codes,
                if (length(codes)) max(codes) + 1L else 0L, as.double(steps), as.integer(max_lag),
-               as.integer(max_event_lag), as.double(threshold), as.integer(max_findings), as.integer(seed), PACKAGE = "mboostrs")
+               as.integer(max_event_lag), as.double(threshold), as.integer(max_findings), as.integer(seed), FALSE, PACKAGE = "mboostrs")
   named <- function(row) {
     at <- unlist(row$columns)
     if (is.null(at)) groups else paste(names_in[at + 1L], collapse = " : ")

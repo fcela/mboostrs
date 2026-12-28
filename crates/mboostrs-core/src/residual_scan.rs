@@ -80,6 +80,10 @@ pub struct ScanOptions {
     pub max_findings: usize,
     /// Seed of the held-out blocks of rows and groups.
     pub seed: u64,
+    /// Whether the residual is `y / mu - 1` of a positive outcome. The size of
+    /// such a residual is skewed, so the spread is then measured on gamma
+    /// deviance residuals.
+    pub relative: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1892,6 +1896,25 @@ fn exact_step(x: &[f64], r: &[f64]) -> Option<(f64, f64, f64)> {
 /// `|r|` over its mean, so a fitted value of 0.2 is a spread 20% above average.
 /// Each column found is divided out of the residual before the next search, so
 /// a column that only follows an earlier one is not listed again.
+/// Gamma deviance residuals of an outcome whose relative residual was `first`
+/// before the findings and `last` after them, centred at zero.
+fn relative_deviance(first: &[f64], last: &[f64]) -> Vec<f64> {
+    let mut ratio: Vec<f64> = first
+        .iter()
+        .zip(last)
+        .map(|(a, b)| ((1.0 + a) / (1.0 + a - b).max(0.05)).max(1e-12))
+        .collect();
+    let mean = ratio.iter().sum::<f64>() / ratio.len() as f64;
+    ratio.iter_mut().for_each(|v| *v /= mean);
+    let mut out: Vec<f64> = ratio
+        .iter()
+        .map(|&q| (2.0 * (q - 1.0 - q.ln())).max(0.0).sqrt().copysign(q - 1.0))
+        .collect();
+    let mean = out.iter().sum::<f64>() / out.len() as f64;
+    out.iter_mut().for_each(|v| *v -= mean);
+    out
+}
+
 fn spread_drivers(
     scan: &Scan,
     columns: &[ScanColumn],
@@ -2140,7 +2163,11 @@ pub fn residual_scan(
     }
 
     let end = r.iter().map(|v| v * v).sum::<f64>() / n as f64;
-    let spread = spread_drivers(&scan, columns, &r, options);
+    let spread = if options.relative {
+        spread_drivers(&scan, columns, &relative_deviance(residual, &r), options)
+    } else {
+        spread_drivers(&scan, columns, &r, options)
+    };
     let carry_over = scan.panel.as_ref().map(|panel| {
         let (mut xy, mut xx, mut yy, mut m) = (0.0, 0.0, 0.0, 0.0f64);
         for i in 0..n {
@@ -2213,6 +2240,7 @@ mod tests {
             threshold: 3.5,
             max_findings: 6,
             seed: 0,
+            relative: false,
         };
         residual_scan(
             &residual,
@@ -2333,6 +2361,7 @@ mod tests {
                 threshold: 3.5,
                 max_findings: 6,
                 seed: 0,
+                relative: false,
             },
         )
         .unwrap();
@@ -2374,5 +2403,48 @@ mod tests {
         for seed in 0..10 {
             assert!(kinds(&scan(|_, _, _| 0.0, seed)).is_empty(), "seed {seed}");
         }
+    }
+
+    #[test]
+    fn the_spread_of_a_skewed_outcome_is_found() {
+        let n = 5000;
+        let mut rng = ChaCha8Rng::seed_from_u64(11);
+        let x: Vec<Vec<f64>> = (0..4)
+            .map(|_| (0..n).map(|_| normal(&mut rng)).collect())
+            .collect();
+        // exp(s z - s^2 / 2) has mean 1 and a spread that grows with s.
+        let residual: Vec<f64> = (0..n)
+            .map(|i| {
+                let s = 0.8 * (0.15 * x[2][i]).exp();
+                (s * normal(&mut rng) - s * s / 2.0).exp() - 1.0
+            })
+            .collect();
+        let columns: Vec<ScanColumn> = x
+            .into_iter()
+            .map(|values| ScanColumn {
+                values,
+                levels: 0,
+                lag: false,
+                is_time: false,
+            })
+            .collect();
+        let drivers = |relative: bool| -> Vec<u64> {
+            let options = ScanOptions {
+                max_lag: 0,
+                max_event_lag: 0,
+                threshold: 3.5,
+                max_findings: 6,
+                seed: 0,
+                relative,
+            };
+            let found = residual_scan(&residual, &columns, None, None, &options).unwrap();
+            let spread = found["spread"].as_array().unwrap();
+            spread
+                .iter()
+                .map(|row| row["columns"][0].as_u64().unwrap())
+                .collect()
+        };
+        assert_eq!(drivers(true), vec![2]);
+        assert!(drivers(false).is_empty());
     }
 }
