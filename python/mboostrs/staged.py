@@ -5087,9 +5087,13 @@ def autofit(  # noqa: C901
     event -- ``{"stage", "status", "elapsed_seconds", "budget_seconds"}``,
     with ``n`` and ``p`` on the setup event and ``seconds``/``cv_risk`` on a
     finished stage -- so a long fit can log which stage is consuming the
-    time instead of running silent. Neither argument is supported with a
-    distributional (LSS) family, whose search has no optional stages to
-    skip; passing either there raises.
+    time instead of running silent. With a distributional (LSS) family the
+    optional step is the comparison with a joint refit, which fits the whole
+    double model again in every outer fold. Under a budget, the double model for a
+    named family is fitted first; the budget is checked before each fold, and when
+    it is spent the double model is returned and ``model.joint_refit["note"]``
+    says how many folds had run. ``joint_refit="none"`` skips the comparison
+    altogether. The family comparison of ``family="auto_lss"`` always runs.
 
     Each stage picks its number of steps by predicting its held-out folds at a
     grid of steps, all in one pass. Setting the environment variable
@@ -5120,21 +5124,16 @@ def autofit(  # noqa: C901
     budget = _StageBudget(budget_seconds, progress)
     budget.event("setup", "started", n=raw_df.height, p=raw_df.width - 1)
     if lss_name is not None:
-        if budget.active:
-            raise ValueError(
-                "budget_seconds and progress are not supported with a "
-                "distributional (LSS) family: that search has no optional "
-                "stages to skip within a budget. Pass neither, or fit a "
-                "scalar family.")
         from mboostrs._double_search import search_double_model
 
-        return search_double_model(
+        return budget.finish(search_double_model(
             raw_df, target, family=family, name=lss_name, weights=weights, folds=folds, groups=groups,
             time=time, seed=seed, surrogate=surrogate, copula=copula, method=method, constraints=constraints,
             options=dict(radial_kernel=radial_kernel, include_radial=include_radial,
                          include_tree=include_tree, tree_maxdepth=tree_maxdepth,
                          max_pairs=max_pairs, max_mstop=max_mstop, nu=nu, gate=gate,
-                         retain_fold_models=retain_fold_models))
+                         retain_fold_models=retain_fold_models),
+            budget=budget))
 
     # Screening before the folds (term typing, interaction radar, surrogate
     # specification) sees the target warped on all rows; the fitted stages warp

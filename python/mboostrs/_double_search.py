@@ -184,6 +184,7 @@ class _Search:
     options: dict
     method: str
     constraints: dict
+    budget: Any
 
     def fit(self, name, data, weights, folds):
         return fit_double_model(
@@ -196,12 +197,21 @@ class _Search:
         return _fit_joint(base, data, weights, self.method, folds=folds, seed=self.seed,
                           nu=self.options["nu"], max_mstop=self.options["max_mstop"])
 
-    def compare(self, name, y, splits, scheme, *, use_crps):
+    def compare(self, name, y, splits, scheme, *, use_crps, required):
         from mboostrs.distribution_evaluation import _crps
 
         baseline, challenger, total, family_score = 0.0, 0.0, 0.0, 0.0
         comparisons, failure, tails = [], None, []
         for k, (train, held) in enumerate(splits):
+            if self.budget.expired():
+                if failure is None and self.method != "none":
+                    failure = (f"budget_seconds={self.budget.budget_seconds:g} spent after "
+                               f"{k} of {len(splits)} comparison folds")
+                    self._skip_joint()
+                if not required:
+                    break
+            self.budget.event("joint_refit" if not required else "family_comparison", "started",
+                              family=name, fold=k + 1, folds=len(splits))
             w_train = None if self.weights is None else self.weights[train]
             w_held = np.ones(held.size) if self.weights is None else self.weights[held]
             judged = w_held > 0
@@ -239,11 +249,24 @@ class _Search:
             comparisons.append(dict(fold=k + 1, rows=held.size, weight=mass,
                                     double_nll=fold_base / mass, joint_nll=fold_joint / mass,
                                     method=joint.spec.kind, fallback=joint.fallback))
+        if total == 0 and not required and failure is not None:
+            return dict(score=float("inf"), double_nll=None, tails=tails, joint_nll=None,
+                        folds=[], note=failure)
         if total == 0:
             raise ValueError("No positively weighted held-out rows for distributional comparison.")
         return dict(score=family_score / total, double_nll=baseline / total, tails=tails,
                     joint_nll=challenger / total if comparisons and failure is None else None,
                     folds=comparisons, note=failure)
+
+    def _skip_joint(self):
+        if "joint_refit" not in self.budget.skipped:
+            self.budget.skipped.append("joint_refit")
+
+    def final(self, name):
+        self.budget.event("double_model", "started", family=name)
+        model = self.fit(name, self.data, self.weights, self.folds)
+        self.budget.event("double_model", "finished", family=name)
+        return model
 
     def run(self):
         from mboostrs.staged import _normalize_groups, _resolve_fold_splits, _validate_time_col
@@ -253,6 +276,9 @@ class _Search:
         name = self.names[0]
         evidence = {}
         use_crps = auto and "NBinomialLSS" in self.names
+        # Under a budget a named family is fitted first, so a spent budget can only
+        # cost the comparison with the joint refit. "auto_lss" compares families first.
+        model = None if auto or self.budget.budget_seconds is None else self.final(name)
         if auto or self.method != "none":
             groups = _normalize_groups(self.groups, self.data.columns, self.target)
             time = _validate_time_col(self.time, self.data.columns, self.target)
@@ -262,7 +288,7 @@ class _Search:
             candidates = list(self.names)
             for family in candidates:
                 try:
-                    result = self.compare(family, y, splits, scheme, use_crps=use_crps)
+                    result = self.compare(family, y, splits, scheme, use_crps=use_crps, required=auto)
                 except _FIT_ERRORS as exc:
                     evidence[family] = dict(score=float("inf"), note=str(exc), double_nll=None,
                                             joint_nll=None, folds=[])
@@ -274,7 +300,8 @@ class _Search:
             selected = evidence[name]
             if auto and not np.isfinite(selected["score"]):
                 raise ValueError(f"Every distributional candidate failed: {evidence}")
-        model = self.fit(name, self.data, self.weights, self.folds)
+        if model is None:
+            model = self.final(name)
         if auto:
             metric = "crps" if use_crps else "nll"
             model.family_selection = {
@@ -288,7 +315,10 @@ class _Search:
         info = dict(requested=self.method, selected="none", metric="negative log-likelihood",
                     double_score=selected["double_nll"], joint_score=candidate,
                     folds=selected["folds"], note=selected["note"])
-        if candidate is not None and candidate < selected["double_nll"]:
+        if candidate is not None and candidate < selected["double_nll"] and self.budget.expired():
+            info["note"] = f"budget_seconds={self.budget.budget_seconds:g} spent before the final joint fit"
+            self._skip_joint()
+        elif candidate is not None and candidate < selected["double_nll"]:
             try:
                 joint_folds = scheme if scheme is not None else self.folds
                 model._joint = self.joint(model, self.data, self.weights, joint_folds)
@@ -302,7 +332,7 @@ class _Search:
 
 
 def search_double_model(data, target, *, family, name, weights, folds, groups, time,
-                        seed, surrogate, copula, options, method, constraints):
+                        seed, surrogate, copula, options, method, constraints, budget):
     auto = name == "auto_lss"
     if auto:
         family = name
@@ -313,4 +343,4 @@ def search_double_model(data, target, *, family, name, weights, folds, groups, t
     else:
         names = (name,)
     return _Search(data, target, family, names, weights, folds, groups, time, seed,
-                   surrogate, copula, options, method, constraints).run()
+                   surrogate, copula, options, method, constraints, budget).run()

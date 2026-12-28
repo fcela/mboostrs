@@ -321,9 +321,21 @@ class DoubleModel:
         self.weighted = weighted
         self._joint: JointFit | None = None
         self.joint_refit: dict[str, Any] | None = None
+        self.budget_note: str | None = None
+        self.phase_seconds: dict[str, float] | None = None
         self.family_selection: dict[str, Any] | None = None
         self.spread_evidence: dict[str, Any] = {"source": "residuals"}
         self._df = 100.0
+
+    @property
+    def surrogate_used(self) -> str:
+        """``"kumo"`` when Kumo proposed the terms of the mean model, else ``"none"``."""
+        return self.mean_model.surrogate_used
+
+    @property
+    def surrogate_note(self) -> str | None:
+        """Why Kumo was not used under ``surrogate="auto"``, or None."""
+        return self.mean_model.surrogate_note
 
     @property
     def joint_model(self):
