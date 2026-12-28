@@ -124,4 +124,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `ValueError`
 - `NotImplementedError`
 
-Source: [`python/mboostrs/explore.py` lines 1460-1684](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1460-L1684)
+Source: [`python/mboostrs/explore.py` lines 1468-1692](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L1468-L1692)

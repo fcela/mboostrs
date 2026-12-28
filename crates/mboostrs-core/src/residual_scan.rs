@@ -1888,6 +1888,64 @@ fn exact_step(x: &[f64], r: &[f64]) -> Option<(f64, f64, f64)> {
     best.1
 }
 
+/// Columns the size of the residual depends on, strongest first. The size is
+/// `|r|` over its mean, so a fitted value of 0.2 is a spread 20% above average.
+/// Each column found is divided out of the residual before the next search, so
+/// a column that only follows an earlier one is not listed again.
+fn spread_drivers(
+    scan: &Scan,
+    columns: &[ScanColumn],
+    residual: &[f64],
+    options: &ScanOptions,
+) -> Vec<Value> {
+    let n = residual.len() as f64;
+    let mut size: Vec<f64> = residual.iter().map(|v| v.abs()).collect();
+    let mut taken = vec![false; columns.len()];
+    let mut found = Vec::new();
+    while found.len() < options.max_findings {
+        let mean = size.iter().sum::<f64>() / n;
+        if mean.is_nan() || mean <= 0.0 {
+            break;
+        }
+        size.iter_mut().for_each(|v| *v /= mean);
+        let centred: Vec<f64> = size.iter().map(|v| v - 1.0).collect();
+        let noise = centred.iter().map(|v| v * v).sum::<f64>() / n;
+        let best = (0..columns.len())
+            .into_par_iter()
+            .filter(|&c| !taken[c])
+            .map(|c| (c, scan.column(c, &centred, noise)))
+            .filter(|(_, s)| s.z() >= options.threshold)
+            .max_by(|a, b| a.1.gain.total_cmp(&b.1.gain).then(b.0.cmp(&a.0)));
+        let Some((c, s)) = best else { break };
+        let level: Vec<f64> = s.fitted.iter().map(|v| (1.0 + v).max(0.05)).collect();
+        let (low, high) = level
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        let mut row = scan.describe(Candidate::Column(c), &s);
+        row["ratio"] = json!(high / low);
+        row["detail"] = s.detail.clone();
+        if let Some(edge) = s.detail.get("from").and_then(Value::as_f64) {
+            let (mut up, mut down) = ((0.0, 0.0), (0.0, 0.0));
+            for (v, x) in size.iter().zip(&columns[c].values) {
+                if x.is_finite() {
+                    let side = if *x >= edge { &mut up } else { &mut down };
+                    side.0 += v;
+                    side.1 += 1.0;
+                }
+            }
+            if up.1 > 0.0 && down.0 > 0.0 {
+                row["detail"]["factor"] = json!((up.0 / up.1) / (down.0 / down.1));
+            }
+        }
+        for (v, l) in size.iter_mut().zip(&level) {
+            *v /= l;
+        }
+        taken[c] = true;
+        found.push(row);
+    }
+    found
+}
+
 /// Scan a residual for structure; see the module description. `group` holds
 /// codes `0..groups` and `time` a whole-number step per row. The result is a
 /// JSON object with `findings` (in the order taken), `spread` (columns the
@@ -2082,33 +2140,7 @@ pub fn residual_scan(
     }
 
     let end = r.iter().map(|v| v * v).sum::<f64>() / n as f64;
-    let floor = 1e-6 * end;
-    let mut size: Vec<f64> = r.iter().map(|v| (v * v + floor).ln()).collect();
-    let centre = size.iter().sum::<f64>() / n as f64;
-    size.iter_mut().for_each(|v| *v -= centre);
-    let noise = size.iter().map(|v| v * v).sum::<f64>() / n as f64;
-    let mut spread: Vec<Value> = (0..columns.len())
-        .into_par_iter()
-        .filter_map(|c| {
-            let s = scan.column(c, &size, noise);
-            (s.z() >= options.threshold).then(|| {
-                let (low, high) = s
-                    .fitted
-                    .iter()
-                    .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
-                let mut row = scan.describe(Candidate::Column(c), &s);
-                row["ratio"] = json!((0.5 * (high - low)).exp());
-                row["detail"] = s.detail;
-                row
-            })
-        })
-        .collect();
-    spread.sort_by(|a, b| {
-        b["gain"]
-            .as_f64()
-            .unwrap_or(0.0)
-            .total_cmp(&a["gain"].as_f64().unwrap_or(0.0))
-    });
+    let spread = spread_drivers(&scan, columns, &r, options);
     let carry_over = scan.panel.as_ref().map(|panel| {
         let (mut xy, mut xx, mut yy, mut m) = (0.0, 0.0, 0.0, 0.0f64);
         for i in 0..n {

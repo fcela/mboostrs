@@ -413,7 +413,8 @@ CASE_TOLERANCES = {
     "gam/gamlss_refit": (1e-8, 4e-7),
     "gam/gaussian": (1e-8, 4e-8),
     "gam/gam_refit": (5e-9, 1e-9),
-    "uncertainty/autofit_bodyfat/fold_ensemble": (1e-8, 1e-10),
+    # Changing the inputs by 1e-15 moves `epistemic` by up to 6e-8 here.
+    "uncertainty/autofit_bodyfat/fold_ensemble": (1e-7, 1e-10),
 }
 
 

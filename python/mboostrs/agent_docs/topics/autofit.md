@@ -68,6 +68,12 @@ trials, pass the rate as the target and the trials as `weights`. Check the famil
 chose against the response support. Distributional families
 (`family="gaussianlss"`, `"lognormallss"`, and relatives) return a
 double model for mean and spread; see "distributional-branch".
+By default this route also fits the double model again in every outer fold, to
+decide whether a joint refit predicts better. That comparison took most of the
+6 to 9 minutes on tables of 3,300 to 6,000 rows. `joint_refit="none"` skips it;
+`budget_seconds=` ends it when the time is spent and returns the double model;
+`progress=print` reports each fold. `model.joint_refit["note"]` says what was
+skipped.
 
 ## `cv_risk` is conditional, not an honest estimate
 

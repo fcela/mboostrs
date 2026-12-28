@@ -426,10 +426,13 @@ def _clamped_for(data, interaction, clamp):
     """``data`` with the clamped marginal columns of ``interaction`` replaced.
 
     The replacement is a new mapping; the frame the caller holds is unchanged.
+    The clamp is computed from the raw column. Where that is missing, the value
+    in ``data`` is kept, because the recipe may have imputed it since.
     """
     if not clamp:
         return data
-    overrides = {column: clamp[column]
+    overrides = {column: np.where(np.isnan(clamp[column]),
+                                  np.asarray(data[column], dtype=float), clamp[column])
                  for column in (interaction.left.column, interaction.right.column)
                  if column in clamp}
     return {**data, **overrides} if overrides else data

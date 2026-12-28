@@ -2782,6 +2782,8 @@ def stages_from_spec(
         for key in ("main", "pairs", "surface", "tree"):
             if key in raw_map and raw_map[key].strip():
                 rhs = _normalize_rhs(raw_map[key])
+                if key == "pairs":
+                    rhs = _uncenter_tensors(rhs)
                 if key == "tree" and rhs.startswith("btree(") and rhs.endswith(")"):
                     if "random_seed=" not in rhs:
                         rhs = rhs[:-1] + f", random_seed={int(seed)})"
@@ -2808,7 +2810,7 @@ def stages_from_spec(
             include_residual_tree=False,
         )
     )
-    pair_terms = [t for t in _split_top_level_terms(f_ga2m) if t not in main_set]
+    pair_terms = [_uncenter_tensors(t) for t in _split_top_level_terms(f_ga2m) if t not in main_set]
 
     rad_terms: list[str] = []
     if include_radial:
@@ -2863,6 +2865,23 @@ def stages_from_spec(
     return stages, ard_full
 
 
+def _tensor_pair(left: str, right: str, k_left: int, k_right: int) -> str:
+    """The surface of two numeric columns for the pairs stage.
+
+    The margins are not centered. ``center=TRUE`` removes the unpenalized
+    functions of the tensor, and the product of the two columns is one of them,
+    so a centered surface cannot fit the most common interaction.
+    """
+    return (f"bbs({left}, knots={k_left}, knot_placement='quantile') "
+            f"%X% bbs({right}, knots={k_right}, knot_placement='quantile')")
+
+
+def _uncenter_tensors(rhs: str) -> str:
+    """``rhs`` with ``center=TRUE`` removed from its ``%X%`` terms (see `_tensor_pair`)."""
+    return " + ".join(re.sub(r",\s*center\s*=\s*(TRUE|True)", "", term) if "%X%" in term else term
+                      for term in _split_top_level_terms(rhs))
+
+
 def _rescue_pair_term(
     left: str, right: str, col_kinds: dict[str, str], col_nunique: dict[str, int]
 ) -> str | None:
@@ -2872,8 +2891,7 @@ def _rescue_pair_term(
         k_1 = min(7, max(4, col_nunique[left] // 4))
         k_2 = min(7, max(4, col_nunique[right] // 4))
         return (
-            f"bbs({left}, knots={k_1}, knot_placement='quantile', center=TRUE) "
-            f"%X% bbs({right}, knots={k_2}, knot_placement='quantile', center=TRUE)"
+            _tensor_pair(left, right, k_1, k_2)
         )
     if (k_left == "num" and k_right == "cat") or (k_left == "cat" and k_right == "num"):
         num_col, cat_col = (left, right) if k_left == "num" else (right, left)
@@ -4439,8 +4457,7 @@ def _pure_mboostrs_autofit(  # noqa: C901
                             k_1 = min(7, max(4, col_nunique[c1] // 4))
                             k_2 = min(7, max(4, col_nunique[c2] // 4))
                             term = (
-                                f"bbs({c1}, knots={k_1}, knot_placement='quantile', center=TRUE) "
-                                f"%X% bbs({c2}, knots={k_2}, knot_placement='quantile', center=TRUE)"
+                                _tensor_pair(c1, c2, k_1, k_2)
                             )
                             pair_hits.append((corr, term))
                 elif (k1 == "num" and k2 == "cat") or (k1 == "cat" and k2 == "num"):
@@ -4486,8 +4503,7 @@ def _pure_mboostrs_autofit(  # noqa: C901
                     k_1 = min(7, max(4, col_nunique[left] // 4))
                     k_2 = min(7, max(4, col_nunique[right] // 4))
                     chosen_pairs.append(
-                        f"bbs({left}, knots={k_1}, knot_placement='quantile', center=TRUE) "
-                        f"%X% bbs({right}, knots={k_2}, knot_placement='quantile', center=TRUE)"
+                        _tensor_pair(left, right, k_1, k_2)
                     )
                     seen_pair_keys.add(pk)
                 elif (k1 == "num" and k2 == "cat") or (k1 == "cat" and k2 == "num"):
@@ -5087,9 +5103,13 @@ def autofit(  # noqa: C901
     event -- ``{"stage", "status", "elapsed_seconds", "budget_seconds"}``,
     with ``n`` and ``p`` on the setup event and ``seconds``/``cv_risk`` on a
     finished stage -- so a long fit can log which stage is consuming the
-    time instead of running silent. Neither argument is supported with a
-    distributional (LSS) family, whose search has no optional stages to
-    skip; passing either there raises.
+    time instead of running silent. With a distributional (LSS) family the
+    optional step is the comparison with a joint refit, which fits the whole
+    double model again in every outer fold. Under a budget, the double model for a
+    named family is fitted first; the budget is checked before each fold, and when
+    it is spent the double model is returned and ``model.joint_refit["note"]``
+    says how many folds had run. ``joint_refit="none"`` skips the comparison
+    altogether. The family comparison of ``family="auto_lss"`` always runs.
 
     Each stage picks its number of steps by predicting its held-out folds at a
     grid of steps, all in one pass. Setting the environment variable
@@ -5120,21 +5140,16 @@ def autofit(  # noqa: C901
     budget = _StageBudget(budget_seconds, progress)
     budget.event("setup", "started", n=raw_df.height, p=raw_df.width - 1)
     if lss_name is not None:
-        if budget.active:
-            raise ValueError(
-                "budget_seconds and progress are not supported with a "
-                "distributional (LSS) family: that search has no optional "
-                "stages to skip within a budget. Pass neither, or fit a "
-                "scalar family.")
         from mboostrs._double_search import search_double_model
 
-        return search_double_model(
+        return budget.finish(search_double_model(
             raw_df, target, family=family, name=lss_name, weights=weights, folds=folds, groups=groups,
             time=time, seed=seed, surrogate=surrogate, copula=copula, method=method, constraints=constraints,
             options=dict(radial_kernel=radial_kernel, include_radial=include_radial,
                          include_tree=include_tree, tree_maxdepth=tree_maxdepth,
                          max_pairs=max_pairs, max_mstop=max_mstop, nu=nu, gate=gate,
-                         retain_fold_models=retain_fold_models))
+                         retain_fold_models=retain_fold_models),
+            budget=budget))
 
     # Screening before the folds (term typing, interaction radar, surrogate
     # specification) sees the target warped on all rows; the fitted stages warp

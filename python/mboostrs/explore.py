@@ -30,7 +30,15 @@ from mboostrs._comparison_identity import check_evaluations
 from mboostrs._control import boost_control
 from mboostrs._extrapolation import one_summary
 from mboostrs._names import NAME_SRC as N
-from mboostrs._names import mask_names, partition_tilde, quote_name, quote_response, split_top_level, unquote_name
+from mboostrs._names import (
+    mask_names,
+    partition_tilde,
+    quote_name,
+    quote_response,
+    share_response,
+    split_top_level,
+    unquote_name,
+)
 from mboostrs._names import split_terms as _split_terms
 from mboostrs._output import export_result, output_frame
 from mboostrs._validate import check_fit_budget, check_int_at_least, check_unit_interval
@@ -1829,14 +1837,14 @@ def _tune_mstop_lss(formulas, data, family, *, folds, start, nu, extensions,
     steps. The core fits each fold once and resumes its path
     from one grid to the next, so a search that doubles k times still costs one
     fit per fold. The one full-data fit supplies the refit arguments of the
-    specification. `formulas` is the mapping `gamboostLSS` itself takes, full
-    ``y ~ ...`` right-hand sides sharing one response.
+    specification. `formulas` is the mapping `gamboostLSS` itself takes:
+    ``y ~ ...`` formulas sharing one response, which may be named once.
     """
     from mboostrs.cvrisk import cv_weights
     from mboostrs.formula import parse_response
     from mboostrs.gamlss import gamboostLSS, make_grid_lss
 
-    formulas = {name: str(f) for name, f in formulas.items()}
+    formulas = {name: str(f) for name, f in share_response(formulas).items()}
     responses = {parse_response(f) for f in formulas.values()}
     if len(responses) != 1 or not all(isinstance(r, str) for r in responses):
         raise ValueError(
@@ -2197,7 +2205,18 @@ def _term_report_setup(formula, data, response, family, score):  # noqa: ARG001
                 "a distributional specification is scored by its own joint "
                 "proper score (score='family'); the single-quantity scores "
                 "name a different target")
-        per_param_rhs = {name: str(rhs) for name, rhs in formula.items()}
+        # Whole formulas for one response are read as their right-hand sides.
+        per_param_rhs = {}
+        for name, part in share_response({k: str(v) for k, v in formula.items()}).items():
+            left, tilde, right = partition_tilde(part)
+            if tilde:
+                left = left.strip()
+                response = left if response is None else response
+                if left != str(response):
+                    raise ValueError(
+                        f"the formula for {name!r} has the response {left!r}, "
+                        f"but the response is {str(response)!r}")
+            per_param_rhs[name] = right.strip() if tilde else part
         unknown = [name for name in per_param_rhs
                    if name not in tuple(family.param_names)]
         if unknown:
@@ -3750,7 +3769,7 @@ def _compare_plan(specifications, data, response, family, folds, mstop, seed,
         # A whole formula for the same response is read as its right-hand
         # side: agents and people write the formula they would fit.
         if isinstance(rhs, dict):
-            return {param: right_hand_side(part) for param, part in rhs.items()}
+            return {param: right_hand_side(part) for param, part in share_response(rhs).items()}
         if not isinstance(rhs, str) or "~" not in rhs:
             return rhs
         lhs, _, right = partition_tilde(rhs)

@@ -66,4 +66,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 
 - `ValueError`
 
-Source: [`python/mboostrs/explore.py` lines 2733-2828](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2733-L2828)
+Source: [`python/mboostrs/explore.py` lines 2752-2847](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2752-L2847)

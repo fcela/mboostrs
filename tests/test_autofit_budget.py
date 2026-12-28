@@ -89,10 +89,33 @@ def test_budget_and_progress_are_validated():
         mb.autofit(_frame(), "y", progress=True, **FAST)
 
 
-def test_budget_refused_for_distributional_family():
-    with pytest.raises(ValueError, match="distributional"):
-        mb.autofit(_frame(), "y", family="gaussianlss",
-                   budget_seconds=10, **FAST)
+def test_zero_budget_returns_the_double_model_without_the_joint_comparison():
+    events = []
+    with pytest.warns(RuntimeWarning, match="joint_refit"):
+        model = mb.autofit(_frame(), "y", family="gaussianlss",
+                           budget_seconds=0, progress=events.append, **FAST)
+    assert model.joint_refit["selected"] == "none"
+    assert "0 of 3 comparison folds" in model.joint_refit["note"]
+    assert "joint_refit" in model.budget_note
+    assert [e["status"] for e in events if e["stage"] == "double_model"] == ["started", "finished"]
+    assert not any(e["stage"] == "joint_refit" for e in events)
+    assert model.surrogate_used == "none"
+    params = model.params(_frame(20, seed=1).drop("y"))
+    assert np.all(params["sigma"] > 0)
+    plain = mb.autofit(_frame(), "y", family="gaussianlss", joint_refit="none", **FAST)
+    np.testing.assert_allclose(params["mu"], plain.params(_frame(20, seed=1).drop("y"))["mu"])
+
+
+def test_unspent_budget_does_not_change_the_distributional_fit():
+    events = []
+    new = _frame(20, seed=1).drop("y")
+    timed = mb.autofit(_frame(), "y", family="gaussianlss", budget_seconds=3600,
+                       progress=events.append, **FAST)
+    plain = mb.autofit(_frame(), "y", family="gaussianlss", **FAST)
+    assert timed.budget_note is None
+    assert timed.joint_refit == plain.joint_refit
+    np.testing.assert_allclose(timed.params(new)["sigma"], plain.params(new)["sigma"])
+    assert sum(e["stage"] == "joint_refit" for e in events) == 3
 
 
 def test_phase_seconds_account_for_the_whole_call():

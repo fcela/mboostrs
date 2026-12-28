@@ -165,4 +165,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 - `NotImplementedError`
 - `FoldError`
 
-Source: [`python/mboostrs/explore.py` lines 471-1090](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L471-L1090)
+Source: [`python/mboostrs/explore.py` lines 479-1098](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L479-L1098)

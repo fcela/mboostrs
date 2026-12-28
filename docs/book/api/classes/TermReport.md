@@ -22,7 +22,7 @@ TermReport(
 
 Held-out contribution and alternative-shape scores for each term.
 
-Source: [`python/mboostrs/explore.py` lines 2127-2174](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2127-L2174)
+Source: [`python/mboostrs/explore.py` lines 2135-2182](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2135-L2182)
 
 ## Members
 
@@ -41,4 +41,4 @@ TermReport.to_dict(*, include_arrays=False)
 
 A JSON-safe record of what each term is worth, and in what shape.
 
-Source: [`python/mboostrs/explore.py` lines 2172-2174](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2172-L2174)
+Source: [`python/mboostrs/explore.py` lines 2180-2182](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/explore.py#L2180-L2182)
