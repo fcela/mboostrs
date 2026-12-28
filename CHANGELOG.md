@@ -16,6 +16,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The pairs stage of `mb.autofit` can fit the product of two numeric columns. Its
+  surfaces were written with `center=TRUE`, which removes that product from the
+  term, so a strong `a * b` effect was reported as no gain and left to the later
+  stages. On four simulated tables, each fitted with and without the Kumo
+  surrogate, the holdout error of the predicted mean fell in five of eight fits,
+  by up to 40%, and did not change in the other three.
+- A model with a `bbs(x, by=factor)` term and a `%X%` term can predict rows where
+  `x` is missing under `extrapolation="clip"`. The clipped values were taken
+  before imputation and put the missing values back, so the prediction failed.
+  `mb.autofit` uses this policy, and lost its pairs stage when it happened.
 - `mb.scan_residuals` finds more of the columns that the spread depends on. It
   tested the logarithm of the squared residual, which is a noisy measure of
   size. It now tests the absolute residual, and divides each column out before
