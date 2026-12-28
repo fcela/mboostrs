@@ -359,6 +359,41 @@ def _pure_interaction_findings(data, residual, response, family_used, top_pairs,
     return findings
 
 
+def _main_terms(data, response, columns):
+    """The additive terms for the screened columns.
+
+    Each column gets the learner :func:`mboostrs.terms.classify_columns`
+    names for it, the same dispatch ``suggest_terms`` and ``discover`` use:
+    a two-valued column gets ``bols``, an unordered categorical column gets
+    ``bols`` up to ``CATEGORICAL_BOLS_MAX_LEVELS`` levels and ``brandom``
+    beyond that, and a measurement gets ``bbs``. A string categorical
+    column never reaches ``bbs``, so the discovery entry point does not
+    raise a formula-authoring error for a call that contains no formula
+    (#168).
+    """
+    from mboostrs.discover import CATEGORICAL_BOLS_MAX_LEVELS
+    from mboostrs.terms import DEFAULT_DF, classify_columns
+
+    kinds = {kind.name: kind
+             for kind in classify_columns(data, response=response)}
+    terms = []
+    for column in columns:
+        kind = kinds.get(column)
+        if kind is None:
+            learner = "bols" if read_column(data, column).n_levels <= 2 else "bbs"
+            terms.append(f"{learner}({column})")
+        elif kind.kind == "categorical":
+            if not kind.ordered and kind.levels <= CATEGORICAL_BOLS_MAX_LEVELS:
+                terms.append(f"bols({quote_name(column)})")
+            else:
+                terms.append(f"brandom({quote_name(column)}, df={DEFAULT_DF})")
+        elif kind.kind == "binary":
+            terms.append(f"bols({quote_name(column)})")
+        else:
+            terms.append(f"bbs({quote_name(column)})")
+    return terms
+
+
 def _fit_additive(data, response, columns, family=None, seed=0, offset=None):
     """Fit the screened mains and return (model, mstop, formula).
 
@@ -414,8 +449,7 @@ def _coordinate_surface_finding(data, response, columns, family, mstop, seed):
         return None
     x, y = pair
     others = [c for c in columns if c not in pair]
-    rest = [f"{'bols' if read_column(data, c).n_levels <= 2 else 'bbs'}({c})"
-            for c in others]
+    rest = _main_terms(data, response, others)
 
     def with_pair(term):
         return f"{quote_response(response)} ~ " + " + ".join(rest + [term])
