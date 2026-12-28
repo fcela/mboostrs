@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   skipped and the double model is returned; `budget_note` says so.
 - The result of a distributional `mb.autofit` has `surrogate_used` and
   `surrogate_note`, as the other results do.
+- The result of `mb.gamlss` and `mb.gamlss_refit` has `predict_parameters`, as a
+  `mb.gamboostLSS` fit does.
 
 ### Fixed
 
@@ -32,6 +34,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   it searches for the next. In simulation with 5,000 rows and normal noise, a
   column that changes the spread by 10% per standard deviation is found in 68%
   of data sets instead of 14%.
+- `mb.scan_residuals` measures the spread around a gamma model on deviance
+  residuals. The relative residual is skewed, and a few large values hid the
+  columns that change the spread. In simulation with 5,000 rows and a
+  coefficient of variation of 0.8, a column that changes the spread by 10% per
+  standard deviation is found in 87% of data sets instead of 24%. The R function
+  `scan_residuals` keeps the absolute residual.
 - `mb.tune_mstop`, `mb.compare_specifications` and `mb.term_report` accept a
   mapping of formulas that names the response once, such as
   `{"mu": "y ~ bbs(x)", "sigma": "~ bbs(z)"}`. `mb.gamboostLSS` and `mb.gamlss`

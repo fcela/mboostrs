@@ -269,6 +269,14 @@ def _scaled_residual(model):
     return left
 
 
+def _is_relative(model, residual):
+    """Whether the residual is ``y / mu - 1`` of a gamma model."""
+    family = getattr(model, "family", None)
+    names = {family if isinstance(family, str) else type(family).__name__,
+             type(getattr(model, "_family", None)).__name__}
+    return bool(names & {"Gamma", "GammaReg"}) and float(np.min(residual, initial=0.0)) > -1.0
+
+
 def _model_parts(model, data, response):
     """``(residual, right-hand side, response name)`` of a fitted model."""
     from mboostrs._residuals import available_kinds, residuals
@@ -325,7 +333,8 @@ def scan_residuals(model, data, *, response=None, groups=None, time=None, exclud
     it: they stood in for it.
 
     The scan also reports columns that the size of the residuals depends on,
-    measured by their absolute value. The strongest is divided out before the
+    measured by their absolute value (of the deviance residuals for a gamma
+    model). The strongest is divided out before the
     next is searched for, so a column that only follows another is not listed.
     The last result is the correlation of what is left with the previous step of
     its group.
@@ -388,8 +397,10 @@ def scan_residuals(model, data, *, response=None, groups=None, time=None, exclud
         if unknown := sorted(n for n in names if n is not None and n not in frame.columns):
             raise ValueError(f"{what} names no column of data: {', '.join(map(repr, unknown))}")
     formula = None
+    relative = False
     if hasattr(model, "predict"):
         residual, formula, response = _model_parts(model, frame, response)
+        relative = _is_relative(model, residual)
     else:
         residual = np.asarray(model, dtype=float).ravel()
     if len(residual) != frame.height:
@@ -419,7 +430,7 @@ def scan_residuals(model, data, *, response=None, groups=None, time=None, exclud
         columns.names.index(time) if time is not None else None, codes,
         len(labels), None if steps is None else steps.tolist(), int(max_lag),
         int(max_event_lag), float(threshold),
-        int(max_findings), int(seed)))
+        int(max_findings), int(seed), relative))
     words = _Words(frame, columns, groups, labels, time, first, step, formula)
     rows = [words.finding(row) for row in raw["findings"]]
     spread = [{"column": columns.names[r["columns"][0]], "ratio": r["ratio"],

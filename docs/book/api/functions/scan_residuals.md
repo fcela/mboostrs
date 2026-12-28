@@ -50,7 +50,8 @@ Candidates that lose their gain when a finding is removed are listed with
 it: they stood in for it.
 
 The scan also reports columns that the size of the residuals depends on,
-measured by their absolute value. The strongest is divided out before the
+measured by their absolute value (of the deviance residuals for a gamma
+model). The strongest is divided out before the
 next is searched for, so a column that only follows another is not listed.
 The last result is the correlation of what is left with the previous step of
 its group.
@@ -100,4 +101,4 @@ Found by reading the function's `raise` statements; conditions are in the source
 ...                           estimator="reml", folds=folds)
 ```
 
-Source: [`python/mboostrs/residual_scan.py` lines 297-431](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/residual_scan.py#L297-L431)
+Source: [`python/mboostrs/residual_scan.py` lines 305-442](https://github.com/fcela/mboostrs/blob/main/python/mboostrs/residual_scan.py#L305-L442)
